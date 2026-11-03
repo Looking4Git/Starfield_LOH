@@ -9,7 +9,8 @@ bietet eine mehrstufige Fallback-Kaskade sowie dynamische Platzhalter-Formatieru
 
 import os
 import sqlite3
-from typing import Optional, List, Dict, Tuple, Any
+import logging
+from typing import Optional, List, Dict, Any
 
 from PySide6.QtCore import QObject, Signal
 from Structure.Paths import DATABASE_FILE, get_setting, set_setting
@@ -34,8 +35,8 @@ class LanguageManager(QObject):
         super().__init__(parent)
         self._active_code: str = "de"
         self._primary_fallback_code: str = "de"  # In Phase 1–3 de, ab AP 5 en
-        self._cache: Dict[Tuple[str, str], str] = {}
-        self._fallback_cache: Dict[Tuple[str, str], str] = {}
+        self._cache: Dict[int, str] = {}
+        self._fallback_cache: Dict[int, str] = {}
         self._languages: List[Dict[str, Any]] = []
 
         self.reload_configuration()
@@ -140,11 +141,11 @@ class LanguageManager(QObject):
                     "nexus": bool(row[4])
                 })
         except Exception as e:
-            print(f"[DE] Fehler beim Laden der Sprachen aus DB: {e} / [EN] Error loading languages from DB: {e}")
+            logging.getLogger("Starfield_LOH").error(f"Fehler beim Laden der Sprachen aus DB: {e}")
 
-    def _load_translations_for_code(self, code: str) -> Dict[Tuple[str, str], str]:
-        """Lädt alle Übersetzungen für einen Sprachcode in ein In-Memory Dictionary."""
-        cache: Dict[Tuple[str, str], str] = {}
+    def _load_translations_for_code(self, code: str) -> Dict[int, str]:
+        """Lädt alle Übersetzungen für einen Sprachcode in ein In-Memory Dictionary {ID_Node: Content}."""
+        cache: Dict[int, str] = {}
         if not os.path.exists(DATABASE_FILE):
             return cache
 
@@ -152,71 +153,70 @@ class LanguageManager(QObject):
             conn = sqlite3.connect(DATABASE_FILE)
             cur = conn.cursor()
             cur.execute("""
-                SELECT n.Module, n.Node, t.Content
+                SELECT t.ID_Node, t.Content
                 FROM LOH_Languages_Translations t
-                JOIN LOH_Languages_Nodes n ON t.ID_Node = n.ID
                 JOIN LOH_Languages l ON t.ID_Language = l.ID
                 WHERE LOWER(l.Language_Code) = LOWER(?);
             """, (code,))
             rows = cur.fetchall()
             conn.close()
 
-            for mod, node, content in rows:
-                cache[(str(mod).strip(), str(node).strip())] = str(content)
+            for node_id, content in rows:
+                cache[int(node_id)] = str(content)
         except Exception as e:
-            print(f"[DE] Fehler beim Laden der Übersetzungen für '{code}': {e} / [EN] Error loading translations for '{code}': {e}")
+            logging.getLogger("Starfield_LOH").error(f"Fehler beim Laden der Übersetzungen für '{code}': {e}")
 
         return cache
 
-    def tr(self, node: str, default: str = "", module: str = "") -> str:
+    def tr(self, node_id: int) -> str:
         """
-        Zentraler Übersetzungsabruf (O(1) im RAM):
+        Zentraler Übersetzungsabruf (O(1) im RAM) über relationale Node-ID:
         1. Aktive Sprache im Cache
         2. Primärer Fallback im Fallback-Cache
-        3. Hardcodierter Default-Text
+        3. Fehlend: Warnung im Logfile und Rückgabe "*NA*"
         """
-        clean_node = str(node).strip()
-        clean_mod = str(module).strip()
-        key = (clean_mod, clean_node)
-
         # 1. Zielsprache
-        val = self._cache.get(key)
+        val = self._cache.get(node_id)
         if val is not None and val != "":
             return val
 
         # 2. Primärer Fallback
         if self._fallback_cache:
-            val_fallback = self._fallback_cache.get(key)
+            val_fallback = self._fallback_cache.get(node_id)
             if val_fallback is not None and val_fallback != "":
                 return val_fallback
 
-        # 3. Default
-        return default
+        # 3. Fallback nicht vorhanden -> Warnung und *NA*
+        logging.getLogger("Starfield_LOH").warning(
+            f"Fehlende Übersetzung für Node-ID {node_id} in Sprache '{self._active_code}' und Fallback '{self._primary_fallback_code}'."
+        )
+        return "*NA*"
 
-    def tr_fmt(self, node: str, default: str = "", module: str = "", **kwargs) -> str:
+    def tr_fmt(self, node_id: int, **kwargs) -> str:
         """
-        Übersetzungsabruf mit dynamischer String-Formatierung für Option A:
+        Übersetzungsabruf mit dynamischer String-Formatierung:
         Löst geschweifte Klammern {variable} mit den übergebenen kwargs auf.
         """
-        raw_text = self.tr(node, default=default, module=module)
-        if not kwargs:
+        raw_text = self.tr(node_id)
+        if not kwargs or raw_text == "*NA*":
             return raw_text
         try:
             return raw_text.format(**kwargs)
-        except Exception:
+        except Exception as e:
+            logging.getLogger("Starfield_LOH").warning(f"Fehler beim Formatieren von Node-ID {node_id}: {e}")
             return raw_text
 
 
 # --- Globale Hilfsfunktionen für schnellen Direktzugriff ---
 
-def tr(node: str, default: str = "", module: str = "") -> str:
-    """Zentraler Direktaufruf für statische Texte."""
-    return LanguageManager.get_instance().tr(node=node, default=default, module=module)
+def tr(node_id: int) -> str:
+    """Zentraler Direktaufruf für statische Texte über relationale Node-ID."""
+    return LanguageManager.get_instance().tr(node_id=node_id)
 
 
-def tr_fmt(node: str, default: str = "", module: str = "", **kwargs) -> str:
-    """Zentraler Direktaufruf für formatierte dynamische Texte."""
-    return LanguageManager.get_instance().tr_fmt(node=node, default=default, module=module, **kwargs)
+def tr_fmt(node_id: int, **kwargs) -> str:
+    """Zentraler Direktaufruf für formatierte dynamische Texte über relationale Node-ID."""
+    return LanguageManager.get_instance().tr_fmt(node_id=node_id, **kwargs)
 
 
 def get_language_manager() -> LanguageManager:

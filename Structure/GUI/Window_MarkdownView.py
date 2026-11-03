@@ -15,6 +15,7 @@ from PySide6.QtUiTools import QUiLoader
 from Structure.Paths import APP_ROOT, GRAPHICS_DIR
 from Structure.GUI.UI_Theme import setup_starfield_theme, set_dark_title_bar, get_starfield_stylesheet, get_theme_color_hex
 from Structure.GUI.UI_Theme_Tokens import TYPOGRAPHY_TOKENS
+from Structure.Language_Manager import tr
 
 
 def get_markdown_doc_style() -> str:
@@ -50,7 +51,7 @@ class Window_MarkdownView(QDialog):
     def __init__(self, parent=None, title: str = "Markdown-Ansicht", markdown_text: str = ""):
         super().__init__(parent)
         self.setObjectName("Window_MarkdownView")
-        self.setWindowTitle("Starfield LOH – Markdown-Ansicht")
+        self.setWindowTitle(tr(73))
         self.setWindowFlags(
             Qt.WindowType.Dialog | 
             Qt.WindowType.WindowMinMaxButtonsHint | 
@@ -136,7 +137,7 @@ class Window_MarkdownView(QDialog):
     def set_title(self, title: str):
         """Setzt den Mod-/Dokumentennamen im Kopfbereich."""
         if self.lbl_title:
-            self.lbl_title.setText(title if title else "Markdown-Ansicht")
+            self.lbl_title.setText(title if title else tr(73))
 
     def set_markdown(self, markdown_text: str):
         """Formatiert und visualisiert den übergebenen Markdown-Text."""

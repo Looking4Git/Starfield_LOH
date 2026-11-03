@@ -17,6 +17,7 @@ from PySide6.QtGui import QTextOption, QIcon
 
 from Structure.Paths import GRAPHICS_DIR
 from Structure.GUI.Window_MarkdownView import Window_MarkdownView, get_markdown_doc_style
+from Structure.Language_Manager import tr, get_language_manager
 
 
 def _prepare_markdown(text: str) -> str:
@@ -60,7 +61,8 @@ class _LOH_ZoomButton(QPushButton):
         self.setObjectName("btn_zoom")
         self.setFixedSize(24, 24)
         self.setCursor(Qt.CursorShape.PointingHandCursor)
-        self.setToolTip("Markdown-Ansicht vergrößern")
+        self.setToolTip(tr(72))
+        get_language_manager().language_changed.connect(lambda _: self.setToolTip(tr(72)))
 
         icon_normal_path = os.path.join(GRAPHICS_DIR, "Icon_Magnifier.svg")
         icon_hover_path = os.path.join(GRAPHICS_DIR, "Icon_Magnifier_Hover.svg")
@@ -204,7 +206,7 @@ class LOH_Control_MarkdownView(QWidget):
         """Öffnet das vergrößerte Zoom-Fenster als modaler Dialog."""
         dlg = Window_MarkdownView(
             parent=self.window(),
-            title=self._title if self._title else "Markdown-Ansicht",
+            title=self._title if self._title else tr(73),
             markdown_text=self._markdown_text
         )
         dlg.exec()

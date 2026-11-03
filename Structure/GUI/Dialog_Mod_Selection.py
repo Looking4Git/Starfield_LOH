@@ -10,6 +10,7 @@ from PySide6.QtGui import QIcon, QStandardItemModel, QStandardItem
 from Structure.Paths import APP_ROOT, GRAPHICS_DIR, SETTINGS_FILE
 from Structure.Database import get_installed_mods_with_components, get_db_connection
 from Structure.GUI.UI_Theme import setup_starfield_theme, set_dark_title_bar, get_starfield_stylesheet
+from Structure.Language_Manager import tr
 
 class ModFilterProxyModel(QSortFilterProxyModel):
     """Proxy-Model für Live-Volltextsuche über Mod-Name und Masterfile sowie optionale Konflikt-Filterung."""
@@ -80,19 +81,19 @@ class ModSelectionDialog(QDialog):
 
         # Standard-Texte & Icons je nach Modus
         if self.mode == self.MODE_REQUIREMENT:
-            def_title = "Voraussetzung auswählen"
-            def_header = "Voraussetzung auswählen"
-            def_confirm_text = "Hinzufügen"
+            def_title = tr(58)
+            def_header = tr(59)
+            def_confirm_text = tr(60)
             def_confirm_icon = "Icon_Add.svg"
         elif self.mode == self.MODE_COMPARISON:
-            def_title = "Vergleichsmod auswählen"
-            def_header = "Vergleichsmod auswählen"
-            def_confirm_text = "Vergleichen"
+            def_title = tr(61)
+            def_header = tr(62)
+            def_confirm_text = tr(63)
             def_confirm_icon = "Icon_Diagram.svg"
         else:
-            def_title = "Mod Auswahl"
-            def_header = "Mod auswählen"
-            def_confirm_text = "Auswählen"
+            def_title = tr(64)
+            def_header = tr(65)
+            def_confirm_text = tr(66)
             def_confirm_icon = "Icon_Check.svg"
 
         self.setWindowTitle(title or def_title)
@@ -171,7 +172,7 @@ class ModSelectionDialog(QDialog):
         self.header_layout.addStretch()
 
         if self.mode == self.MODE_COMPARISON:
-            self.chk_only_conflicts = QCheckBox("Nur Konflikte anzeigen")
+            self.chk_only_conflicts = QCheckBox(tr(67))
             self.chk_only_conflicts.setObjectName("chk_only_conflicts")
             self.chk_only_conflicts.setChecked(ModSelectionDialog._last_conflicts_only)
             self.chk_only_conflicts.toggled.connect(self.on_conflicts_toggled)
@@ -183,7 +184,7 @@ class ModSelectionDialog(QDialog):
         self.search_layout = QHBoxLayout()
         self.search_layout.setContentsMargins(0, 0, 0, 0)
         self.search_layout.setSpacing(8)
-        self.lbl_search = QLabel("Suche:")
+        self.lbl_search = QLabel(tr(68))
         self.inp_search = QLineEdit()
         self.inp_search.textChanged.connect(self.on_search_changed)
         self.search_layout.addWidget(self.lbl_search)
@@ -209,7 +210,7 @@ class ModSelectionDialog(QDialog):
         self.spacer = QSpacerItem(40, 20, QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Minimum)
         self.btn_layout.addItem(self.spacer)
 
-        self.btn_cancel = QPushButton("Abbrechen")
+        self.btn_cancel = QPushButton(tr(69))
         icon_discard_path = os.path.join(GRAPHICS_DIR, "Icon_Discard.svg")
         if os.path.exists(icon_discard_path):
             self.btn_cancel.setIcon(QIcon(icon_discard_path))
@@ -281,7 +282,7 @@ class ModSelectionDialog(QDialog):
 
     def load_data(self):
         self.source_model = QStandardItemModel()
-        self.source_model.setHorizontalHeaderLabels(["Name", "Masterfile"])
+        self.source_model.setHorizontalHeaderLabels([tr(70), tr(71)])
 
         mods = get_installed_mods_with_components()
 

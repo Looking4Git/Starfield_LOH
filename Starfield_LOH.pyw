@@ -21,6 +21,7 @@ from Structure.Controls.LOH_Control_Dropdown import setup_dropdown_wheel_guard
 from Structure.Paths import SETTINGS_FILE, MAIN_LOG_FILE, LOGS_DIR, get_setting
 from Structure.LOH_Logging import write_log_header
 from Structure.Database import ensure_default_database_mode
+from Structure.Language_Manager import tr, tr_fmt, get_language_manager
 
 DEFAULT_SETTINGS = {
     "window": {"width": 1600, "height": 900, "x": 100, "y": 100},
@@ -115,11 +116,12 @@ class StarfieldLOH(QMainWindow):
         
         # 1. Manifest und Settings laden
         if splash_callback:
-            splash_callback("Lade Programmeinstellungen & Konfiguration ...")
+            splash_callback(tr(13))
         self.manifest = self.load_manifest()
         self.settings = self.load_settings()
         from Structure.Language_Manager import get_language_manager
         get_language_manager().reload_configuration()
+        get_language_manager().language_changed.connect(self.retranslate_ui)
         
         paths_cfg = self.manifest.get("paths", {})
         self.graphics_path = paths_cfg.get("graphics", "Graphics")
@@ -162,26 +164,26 @@ class StarfieldLOH(QMainWindow):
         self.sidebar_layout = QVBoxLayout(self.sidebar)
         self.sidebar_layout.setContentsMargins(0, 10, 0, 10)
 
-        self.btn_toggle = SidebarButton("Menü", "Icon_Menu.svg", self.graphics_path)
+        self.btn_toggle = SidebarButton(tr(2), "Icon_Menu.svg", self.graphics_path)
         self.btn_toggle.clicked.connect(self.toggle_sidebar)
         self.sidebar_layout.addWidget(self.btn_toggle)
         self.sidebar_layout.addSpacing(20)
 
-        self.btn_mods = SidebarButton("Mods", "Icon_Mods.svg", self.graphics_path)
+        self.btn_mods = SidebarButton(tr(3), "Icon_Mods.svg", self.graphics_path)
         self.sidebar_layout.addWidget(self.btn_mods)
 
-        self.btn_lo = SidebarButton("Load Order", "Icon_LoadOrder.svg", self.graphics_path)
+        self.btn_lo = SidebarButton(tr(4), "Icon_LoadOrder.svg", self.graphics_path)
         self.sidebar_layout.addWidget(self.btn_lo)
         
-        self.btn_update = SidebarButton("Update", "Icon_Update.svg", self.graphics_path)
+        self.btn_update = SidebarButton(tr(5), "Icon_Update.svg", self.graphics_path)
         self.sidebar_layout.addWidget(self.btn_update)
 
-        self.btn_tools = SidebarButton("Tools", "Icon_Tools.svg", self.graphics_path)
+        self.btn_tools = SidebarButton(tr(6), "Icon_Tools.svg", self.graphics_path)
         self.sidebar_layout.addWidget(self.btn_tools)
 
         self.sidebar_layout.addStretch()
 
-        self.btn_settings = SidebarButton("Einstellungen", "Icon_Gear.svg", self.graphics_path)
+        self.btn_settings = SidebarButton(tr(7), "Icon_Gear.svg", self.graphics_path)
         self.sidebar_layout.addWidget(self.btn_settings)
 
         if self.sidebar_collapsed:
@@ -200,35 +202,35 @@ class StarfieldLOH(QMainWindow):
 
         # Seiten initialisieren und hinzufügen
         if splash_callback:
-            splash_callback("Initialisiere Mod-Verwaltung (Page_Mods) ...")
+            splash_callback(tr(14))
         self.page_mods = Page_Mods()
         self.page_mods.data_updated.connect(self.mark_data_changed)
         self.content_stack.addWidget(self.page_mods)
         self.btn_mods.clicked.connect(lambda: self.content_stack.setCurrentWidget(self.page_mods))
 
         if splash_callback:
-            splash_callback("Initialisiere Ladereihenfolge (Page_LoadOrder) ...")
+            splash_callback(tr(15))
         self.page_lo = Page_LoadOrder()
         self.page_lo.data_updated.connect(self.mark_data_changed)
         self.content_stack.addWidget(self.page_lo)
         self.btn_lo.clicked.connect(lambda: self.content_stack.setCurrentWidget(self.page_lo))
 
         if splash_callback:
-            splash_callback("Initialisiere Update-Modul (Page_Update) ...")
+            splash_callback(tr(16))
         self.page_update = Page_Update()
         self.page_update.data_updated.connect(self.mark_data_changed)
         self.content_stack.addWidget(self.page_update)
         self.btn_update.clicked.connect(lambda: self.content_stack.setCurrentWidget(self.page_update))
 
         if splash_callback:
-            splash_callback("Initialisiere Diagnose-Werkzeuge (Page_Tools) ...")
+            splash_callback(tr(17))
         self.page_tools = Page_Tools(splash_callback=splash_callback)
         self.page_tools.data_updated.connect(self.mark_data_changed)
         self.content_stack.addWidget(self.page_tools)
         self.btn_tools.clicked.connect(lambda: self.content_stack.setCurrentWidget(self.page_tools))
 
         if splash_callback:
-            splash_callback("Initialisiere Programmeinstellungen (Page_Settings) ...")
+            splash_callback(tr(18))
         self.page_settings = Page_Settings()
         self.page_settings.data_updated.connect(self.mark_data_changed)
         self.content_stack.addWidget(self.page_settings)
@@ -260,13 +262,13 @@ class StarfieldLOH(QMainWindow):
         dock_header_layout.setContentsMargins(12, 6, 8, 8)
         dock_header_layout.setSpacing(6)
 
-        self.lbl_dock_title = QLabel("Docking: Mod-Analyse & Statistiken", self.dock_header)
+        self.lbl_dock_title = QLabel(tr(8), self.dock_header)
         self.lbl_dock_title.setObjectName("lbl_dock_title")
         dock_header_layout.addWidget(self.lbl_dock_title, 1)
 
         self.btn_dock_float = QPushButton(self.dock_header)
         self.btn_dock_float.setObjectName("btn_dock_float")
-        self.btn_dock_float.setToolTip("In eigenständiges Fenster abdocken")
+        self.btn_dock_float.setToolTip(tr(9))
         icon_float_path = os.path.join(self.graphics_path, "Icon_Undock.svg")
         if os.path.exists(icon_float_path):
             self.btn_dock_float.setIcon(QIcon(icon_float_path))
@@ -274,14 +276,14 @@ class StarfieldLOH(QMainWindow):
 
         self.btn_dock_close = QPushButton("✕", self.dock_header)
         self.btn_dock_close.setObjectName("btn_dock_close")
-        self.btn_dock_close.setToolTip("Schließen")
+        self.btn_dock_close.setToolTip(tr(10))
         dock_header_layout.addWidget(self.btn_dock_close)
 
         self.dock_layout.addWidget(self.dock_header)
 
         # Mod-Analyse Begleitfenster & Dock-Manager initialisieren
         if splash_callback:
-            splash_callback("Bereite Diagnosezentrum & Mod-Statistiken vor ...")
+            splash_callback(tr(19))
         self.dock_statistics = Window_Mod_Statistics(self, splash_callback=splash_callback)
         self.dock_layout.addWidget(self.dock_statistics)
 
@@ -310,7 +312,7 @@ class StarfieldLOH(QMainWindow):
         self.dock_statistics.category_changed.connect(self.on_mod_category_changed)
 
         if splash_callback:
-            splash_callback("Lade Starfield Sci-Fi Stylesheets ...")
+            splash_callback(tr(20))
         self.load_stylesheet()
 
         self.previous_page = None
@@ -484,13 +486,9 @@ class StarfieldLOH(QMainWindow):
                 active_names = ", ".join(get_active_worker_descriptions()) or "Hintergrundprozess"
                 from PySide6.QtWidgets import QMessageBox
                 box = QMessageBox(self)
-                box.setWindowTitle("Prozess aktiv – Beenden nicht möglich")
-                box.setText(
-                    "Starfield LOH kann derzeit nicht beendet werden.\n\n"
-                    f"Aktuell wird noch folgender Vorgang ausgeführt:\n• {active_names}\n\n"
-                    "Um Dateninkonsistenzen und unvollständige Einträge in der Datenbank zu vermeiden, "
-                    "warten Sie bitte, bis dieser Vorgang abgeschlossen ist."
-                )
+                box.setWindowTitle(tr(11))
+                msg = tr_fmt(12, active_names=active_names)
+                box.setText(msg)
                 box.setIcon(QMessageBox.Icon.Warning)
                 box.setStandardButtons(QMessageBox.StandardButton.Ok)
                 btn_ok = box.button(QMessageBox.StandardButton.Ok)
@@ -620,6 +618,19 @@ class StarfieldLOH(QMainWindow):
         if combined_qss:
             QApplication.instance().setStyleSheet(combined_qss)
 
+    def retranslate_ui(self):
+        """Aktualisiert alle übersetzbaren Texte des Hauptfensters bei Sprachwechsel."""
+        self.btn_toggle.text_label.setText(tr(2))
+        self.btn_mods.text_label.setText(tr(3))
+        self.btn_lo.text_label.setText(tr(4))
+        self.btn_update.text_label.setText(tr(5))
+        self.btn_tools.text_label.setText(tr(6))
+        self.btn_settings.text_label.setText(tr(7))
+
+        self.lbl_dock_title.setText(tr(8))
+        self.btn_dock_float.setToolTip(tr(9))
+        self.btn_dock_close.setToolTip(tr(10))
+
 def setup_main_logging():
     """Initialisiert das zentrale Logging für das Hauptprogramm."""
     try:
@@ -670,12 +681,12 @@ if __name__ == "__main__":
     app.processEvents()
 
     # 2. System- & Autorisierungsprüfung
-    splash.set_status("Prüfe Systemumgebung & Rechner-Autorisierung ...")
+    splash.set_status(tr(21))
     from Structure.Environment_Controller import get_game_environment_status, is_primary_system
     is_primary = is_primary_system()
 
     # 3. Starfield-Spielumgebung & Spieldateien prüfen
-    splash.set_status("Prüfe Starfield-Spieleverzeichnis & Spielumgebung ...")
+    splash.set_status(tr(22))
     env_ready, env_reason = get_game_environment_status()
     if env_ready:
         logging.info("Systemprüfung: Autorisierung und Spielumgebung erfolgreich verifiziert (Primärsystem: Ja, Spielumgebung: Bereit).")
@@ -686,7 +697,7 @@ if __name__ == "__main__":
         )
 
     # 4. Datenbank-Integrität & WAL-Modus sicherstellen
-    splash.set_status("Prüfe Datenbank-Integrität & WAL-Modus ...")
+    splash.set_status(tr(23))
     ensure_default_database_mode()
 
     # 5. Hauptanwendungsfenster initialisieren (Submodule senden Status-Updates an Splash Screen)

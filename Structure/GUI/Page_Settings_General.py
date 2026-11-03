@@ -303,7 +303,7 @@ class Page_Settings_General(QWidget):
         # Sprache (Oberste Zeile im Abschnitt Allgemein)
         lang_row = QHBoxLayout()
         lang_row.setSpacing(8)
-        self.lbl_language = QLabel(tr("lbl_language", "Sprache:", "Page_Settings_General"))
+        self.lbl_language = QLabel(tr(1))
         self.lbl_language.setObjectName("lbl_language")
         self.lbl_language.setFixedWidth(lbl_col_width)
         lang_row.addWidget(self.lbl_language)
@@ -543,7 +543,7 @@ class Page_Settings_General(QWidget):
 
     def retranslate_ui(self):
         """Aktualisiert alle übersetzbaren Texte auf Page_Settings_General."""
-        self.lbl_language.setText(tr("lbl_language", "Sprache:", "Page_Settings_General"))
+        self.lbl_language.setText(tr(1))
 
     def on_auto_save_changed(self, state):
         """Speichert die Präferenz für automatisches Speichern in den Settings."""

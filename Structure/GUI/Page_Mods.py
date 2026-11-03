@@ -13,6 +13,7 @@ from Structure.Database import (get_mods_by_state, get_lookup_data,
 from Structure.Controls import LOH_Control_MarkdownView, LOH_Control_EmbeddedScrollTree
 from Structure.Paths import APP_ROOT
 from Structure.GUI.UI_Utils import load_mod_preview_pixmap, format_date_display, format_date_sort
+from Structure.Language_Manager import tr, get_language_manager
 
 class Page_Mods(QWidget):
     data_updated = Signal()
@@ -57,6 +58,7 @@ class Page_Mods(QWidget):
         self.cmb_state_filter = ui.findChild(QComboBox, "cmb_state_filter")
         
         self.lbl_filter = ui.findChild(QLabel, "lbl_filter")
+        self.lbl_state_filter_label = ui.findChild(QLabel, "lbl_state_filter_label")
         self.lbl_details = ui.findChild(QLabel, "lbl_details")
         self.detail_separator = ui.findChild(QFrame, "detail_separator")
         # Aktuell ausgewählte Mod ID im State speichern
@@ -64,6 +66,23 @@ class Page_Mods(QWidget):
         self.current_mod_data = None
 
         # Details-Felder referenzieren
+        self.lbl_name_label = ui.findChild(QLabel, "lbl_name_label")
+        self.lbl_name_catalog_label = ui.findChild(QLabel, "lbl_name_catalog_label")
+        self.lbl_id_catalog_label = ui.findChild(QLabel, "lbl_id_catalog_label")
+        self.lbl_author_label = ui.findChild(QLabel, "lbl_author_label")
+        self.lbl_id_nexus_label = ui.findChild(QLabel, "lbl_id_nexus_label")
+        self.lbl_url_label = ui.findChild(QLabel, "lbl_url_label")
+        self.lbl_description_label = ui.findChild(QLabel, "lbl_description_label")
+        self.lbl_platform_label = ui.findChild(QLabel, "lbl_platform_label")
+        self.lbl_date_inst_label = ui.findChild(QLabel, "lbl_date_inst_label")
+        self.lbl_date_avail_label = ui.findChild(QLabel, "lbl_date_avail_label")
+        self.lbl_ver_inst_label = ui.findChild(QLabel, "lbl_ver_inst_label")
+        self.lbl_ver_avail_label = ui.findChild(QLabel, "lbl_ver_avail_label")
+        self.lbl_note_label = ui.findChild(QLabel, "lbl_note_label")
+        self.lbl_assessment_label = ui.findChild(QLabel, "lbl_assessment_label")
+        self.lbl_category_label = ui.findChild(QLabel, "lbl_category_label")
+        self.lbl_components_label = ui.findChild(QLabel, "lbl_components_label")
+        self.lbl_image_label = ui.findChild(QLabel, "lbl_image_label")
         self.inp_id_catalog = ui.findChild(QLineEdit, "inp_id_catalog")
         self.cmb_platform = ui.findChild(QComboBox, "cmb_platform")
         self.inp_name_online = ui.findChild(QLineEdit, "inp_name_online")
@@ -89,17 +108,17 @@ class Page_Mods(QWidget):
         from Structure.GUI.UI_Utils import make_button_premium
         
         self.btn_save = ui.findChild(QPushButton, "btn_save_detail")
-        make_button_premium(self.btn_save, os.path.join(APP_ROOT, "Graphics", "Icon_Save.svg"), "Speichern")
+        make_button_premium(self.btn_save, os.path.join(APP_ROOT, "Graphics", "Icon_Save.svg"), tr(46))
         self.btn_save.clicked.connect(lambda: self.save_detail_data())
         
         self.btn_discard = ui.findChild(QPushButton, "btn_discard_detail")
         if self.btn_discard:
-            make_button_premium(self.btn_discard, os.path.join(APP_ROOT, "Graphics", "Icon_Discard.svg"), "Verwerfen")
+            make_button_premium(self.btn_discard, os.path.join(APP_ROOT, "Graphics", "Icon_Discard.svg"), tr(45))
             self.btn_discard.clicked.connect(self.discard_detail_data)
         
         self.btn_open_url = ui.findChild(QPushButton, "btn_open_url")
         if self.btn_open_url:
-            make_button_premium(self.btn_open_url, os.path.join(APP_ROOT, "Graphics", "Icon_Downstream.svg"), "Öffnen")
+            make_button_premium(self.btn_open_url, os.path.join(APP_ROOT, "Graphics", "Icon_Downstream.svg"), tr(44))
             self.btn_open_url.clicked.connect(self.open_mod_url)
         
         self.list_components = ui.findChild(QTreeView, "list_components")
@@ -128,6 +147,9 @@ class Page_Mods(QWidget):
         self.proxy_model.setSortRole(self.SORT_ROLE)  
         self.table_view.setModel(self.proxy_model)
         self.table_view.selectionModel().selectionChanged.connect(self.on_row_selected)
+        
+        get_language_manager().language_changed.connect(self.retranslate_ui)
+        self.retranslate_ui()
 
     def update_scrollbar_visibility(self, min_val, max_val):
         vsb = self.scroll_area_detail.verticalScrollBar()
@@ -223,7 +245,7 @@ class Page_Mods(QWidget):
 
         # Header nach dem Befüllen der Zeilen setzen (verbessert die direkte Zuordnung im Code)
         self.model.setHorizontalHeaderLabels([
-            "ID", "Name", "Kategorie", "Bewertung", "Installiert", "Version", "Plattform"
+            tr(49), tr(50), tr(51), tr(52), tr(53), tr(54), tr(55)
         ])
         
         self.proxy_model.setSourceModel(self.model)
@@ -272,7 +294,7 @@ class Page_Mods(QWidget):
             self.ctrl_description.clear()
             
         if hasattr(self, 'lbl_preview_image') and self.lbl_preview_image:
-            self.lbl_preview_image.setText("Kein Bild vorhanden")
+            self.lbl_preview_image.setText(tr(47))
             self.lbl_preview_image.setPixmap(QPixmap())
 
     def on_row_selected(self, selected, deselected):
@@ -336,7 +358,7 @@ class Page_Mods(QWidget):
             self.inp_id_nexus.setText(str(id_nexus_val) if id_nexus_val else "")
         if hasattr(self, 'ctrl_description') and self.ctrl_description:
             desc_text = mod_data.get("Description") or ""
-            mod_title = mod_data.get("Name_Online") or mod_data.get("Name_ContentCatalog") or "Mod-Beschreibung"
+            mod_title = mod_data.get("Name_Online") or mod_data.get("Name_ContentCatalog") or tr(48)
             self.ctrl_description.set_title(mod_title)
             self.ctrl_description.set_markdown(desc_text)
         if hasattr(self, 'inp_note') and self.inp_note:
@@ -351,7 +373,7 @@ class Page_Mods(QWidget):
         # Komponenten laden und in ListView anzeigen
         if hasattr(self, 'list_components') and self.list_components:
             comp_model = QStandardItemModel()
-            comp_model.setHorizontalHeaderLabels(["Datei", "Typ"])
+            comp_model.setHorizontalHeaderLabels([tr(56), tr(57)])
             
             components = get_component_details_for_ui(int(self.current_mod_id))
             
@@ -400,7 +422,7 @@ class Page_Mods(QWidget):
                 self.lbl_preview_image.setPixmap(scaled_pixmap)
                 self.lbl_preview_image.setText("")
             else:
-                self.lbl_preview_image.setText("Kein Bild vorhanden")
+                self.lbl_preview_image.setText(tr(47))
                 self.lbl_preview_image.setPixmap(QPixmap())
             
     def reload_preview_image(self):
@@ -412,7 +434,7 @@ class Page_Mods(QWidget):
                 self.lbl_preview_image.setPixmap(scaled_pixmap)
                 self.lbl_preview_image.setText("")
             else:
-                self.lbl_preview_image.setText("Kein Bild vorhanden")
+                self.lbl_preview_image.setText(tr(47))
                 self.lbl_preview_image.setPixmap(QPixmap())
 
     def set_combo_by_data(self, combo: QComboBox, data_value):
@@ -688,3 +710,61 @@ class Page_Mods(QWidget):
                         self.table_view.scrollTo(proxy_index, QAbstractItemView.ScrollHint.EnsureVisible)
                     return True
         return False
+
+    def retranslate_ui(self):
+        """Aktualisiert alle übersetzbaren Texte auf Page_Mods bei Sprachwechsel."""
+        # Abschnitts-Titel
+        if hasattr(self, 'lbl_filter') and self.lbl_filter:
+            self.lbl_filter.setText(tr(24))
+        if hasattr(self, 'lbl_details') and self.lbl_details:
+            self.lbl_details.setText(tr(25))
+
+        # Formular-Labels
+        labels_map = [
+            (getattr(self, 'lbl_state_filter_label', None), 26),
+            (getattr(self, 'lbl_name_label', None), 27),
+            (getattr(self, 'lbl_name_catalog_label', None), 28),
+            (getattr(self, 'lbl_id_catalog_label', None), 29),
+            (getattr(self, 'lbl_author_label', None), 30),
+            (getattr(self, 'lbl_id_nexus_label', None), 31),
+            (getattr(self, 'lbl_url_label', None), 32),
+            (getattr(self, 'lbl_description_label', None), 33),
+            (getattr(self, 'lbl_platform_label', None), 34),
+            (getattr(self, 'lbl_date_inst_label', None), 35),
+            (getattr(self, 'lbl_date_avail_label', None), 36),
+            (getattr(self, 'lbl_ver_inst_label', None), 37),
+            (getattr(self, 'lbl_ver_avail_label', None), 38),
+            (getattr(self, 'lbl_note_label', None), 39),
+            (getattr(self, 'lbl_assessment_label', None), 40),
+            (getattr(self, 'lbl_category_label', None), 41),
+            (getattr(self, 'lbl_components_label', None), 42),
+            (getattr(self, 'lbl_image_label', None), 43),
+        ]
+        for lbl_widget, node_id in labels_map:
+            if lbl_widget:
+                lbl_widget.setText(tr(node_id))
+
+        # Buttons
+        if hasattr(self, 'btn_open_url') and self.btn_open_url:
+            self.btn_open_url.setText(tr(44))
+        if hasattr(self, 'btn_discard') and self.btn_discard:
+            self.btn_discard.setText(tr(45))
+        if hasattr(self, 'btn_save') and self.btn_save:
+            self.btn_save.setText(tr(46))
+
+        # Platzhalter für Vorschaubild, wenn aktuell kein Bild geladen ist
+        if hasattr(self, 'lbl_preview_image') and self.lbl_preview_image:
+            if not self.lbl_preview_image.pixmap() or self.lbl_preview_image.pixmap().isNull():
+                self.lbl_preview_image.setText(tr(47))
+
+        # Header der Haupttabelle
+        if hasattr(self, 'model') and self.model:
+            self.model.setHorizontalHeaderLabels([
+                tr(49), tr(50), tr(51), tr(52), tr(53), tr(54), tr(55)
+            ])
+
+        # Header des Komponentenbaums
+        if hasattr(self, 'list_components') and self.list_components:
+            comp_m = self.list_components.model()
+            if comp_m and hasattr(comp_m, 'setHorizontalHeaderLabels'):
+                comp_m.setHorizontalHeaderLabels([tr(56), tr(57)])

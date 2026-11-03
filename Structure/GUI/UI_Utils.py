@@ -76,6 +76,10 @@ def make_button_premium(
     text_label.setText(text)
     text_label.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents)
 
+    # Standard-Qt-Methoden transparent an das interne Label weiterleiten
+    button.setText = text_label.setText
+    button.text = text_label.text
+
     if centered:
         layout.addStretch()
     layout.addWidget(icon_label)

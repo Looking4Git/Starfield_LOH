@@ -2,7 +2,7 @@
 
 > **Status:** Phase 13 (Qualitätstestphase für 1. Beta-Release) aktiv in Arbeit  
 > **Projekt:** Starfield Load Order Helper (LOH)  
-> **Übergeordnetes Manifest:** [ai-manifest.md](file:///d:/Starfield_LOH/ai-manifest.md)
+> **Übergeordnetes Regelwerk:** [AGENTS.md](file:///d:/Starfield_LOH/AGENTS.md) & Workspace-Skills unter [`.agents/skills/`](file:///d:/Starfield_LOH/.agents/skills/)
 
 ---
 

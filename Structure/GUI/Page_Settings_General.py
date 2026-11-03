@@ -20,6 +20,7 @@ from Structure.LOH_Reset import reset_database
 from Structure.GUI.UI_Theme import set_dark_title_bar, setup_starfield_theme, get_current_theme_mode
 from Structure.GUI.UI_Utils import make_button_premium, set_status_label
 from Structure.Controls.LOH_Control_TickSlider import LOH_Control_TickSlider
+from Structure.Language_Manager import get_language_manager, tr
 
 
 class NexusKeyValidatorWorker(QThread):
@@ -110,6 +111,7 @@ class Page_Settings_General(QWidget):
         self.setObjectName("Page_Settings_General")
         self._validator_thread: NexusKeyValidatorWorker | None = None
         self.setup_ui()
+        get_language_manager().language_changed.connect(self.on_language_manager_changed)
 
     def setup_ui(self):
         layout = QVBoxLayout(self)
@@ -297,6 +299,25 @@ class Page_Settings_General(QWidget):
         lbl_general_section.setObjectName("lbl_details")
         layout.addWidget(lbl_general_section)
         layout.addSpacing(6)
+
+        # Sprache (Oberste Zeile im Abschnitt Allgemein)
+        lang_row = QHBoxLayout()
+        lang_row.setSpacing(8)
+        self.lbl_language = QLabel(tr("lbl_language", "Sprache:", "Page_Settings_General"))
+        self.lbl_language.setObjectName("lbl_language")
+        self.lbl_language.setFixedWidth(lbl_col_width)
+        lang_row.addWidget(self.lbl_language)
+
+        self.cb_language = QComboBox()
+        self.cb_language.setObjectName("cb_language")
+        self.cb_language.setFixedWidth(242)
+        self._populate_language_combo()
+        self.cb_language.currentIndexChanged.connect(self.on_language_changed)
+        lang_row.addWidget(self.cb_language)
+        lang_row.addStretch()
+
+        layout.addLayout(lang_row)
+        layout.addSpacing(10)
 
         self.chk_auto_save = QCheckBox("Automatische Speicherung beim Wechsel des Mods oder der Anzeige.")
         self.chk_auto_save.setObjectName("chk_auto_save")
@@ -486,6 +507,43 @@ class Page_Settings_General(QWidget):
 
         # Vertikaler Spacer nach unten
         layout.addStretch()
+
+    def _populate_language_combo(self):
+        """Befüllt das Sprach-Dropdown mit den verfügbaren Sprachen aus der DB."""
+        self.cb_language.blockSignals(True)
+        self.cb_language.clear()
+        mgr = get_language_manager()
+        languages = mgr.get_available_languages()
+        active_code = mgr.active_code
+        for lang in languages:
+            # Zeigt die Spalte "Language" an (z. B. "Deutsch", "English")
+            self.cb_language.addItem(lang["name"], lang["code"])
+        idx = self.cb_language.findData(active_code)
+        if idx >= 0:
+            self.cb_language.setCurrentIndex(idx)
+        self.cb_language.blockSignals(False)
+
+    def on_language_changed(self, index: int):
+        """Reagiert auf Benutzerauswahl im Sprach-Dropdown."""
+        new_code = self.cb_language.currentData()
+        if new_code:
+            mgr = get_language_manager()
+            mgr.set_active_language(new_code)
+            self.retranslate_ui()
+            self.data_updated.emit()
+
+    def on_language_manager_changed(self, lang_code: str):
+        """Reagiert auf externe Sprachwechsel-Signale."""
+        idx = self.cb_language.findData(lang_code)
+        if idx >= 0 and self.cb_language.currentIndex() != idx:
+            self.cb_language.blockSignals(True)
+            self.cb_language.setCurrentIndex(idx)
+            self.cb_language.blockSignals(False)
+        self.retranslate_ui()
+
+    def retranslate_ui(self):
+        """Aktualisiert alle übersetzbaren Texte auf Page_Settings_General."""
+        self.lbl_language.setText(tr("lbl_language", "Sprache:", "Page_Settings_General"))
 
     def on_auto_save_changed(self, state):
         """Speichert die Präferenz für automatisches Speichern in den Settings."""

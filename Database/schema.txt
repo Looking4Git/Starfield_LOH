@@ -2243,3 +2243,31 @@ CREATE TABLE "Mods_Updates" (
     FOREIGN KEY("State_update") REFERENCES "Mods_Updates_States"("ID")
 );
 
+
+
+CREATE TABLE "LOH_Languages" (
+    "ID"                    INTEGER PRIMARY KEY,
+    "Language_Code"         TEXT NOT NULL UNIQUE,
+    "Language"              TEXT NOT NULL UNIQUE,
+    "IS_Supports_Creations" INTEGER NOT NULL DEFAULT 1,
+    "IS_Supports_Nexus"     INTEGER NOT NULL DEFAULT 1
+);
+
+CREATE TABLE "LOH_Languages_Nodes" (
+    "ID"      INTEGER PRIMARY KEY AUTOINCREMENT,
+    "Node"    TEXT NOT NULL,
+    "Module"  TEXT NOT NULL,
+    "Length"  INTEGER DEFAULT NULL,
+    UNIQUE("Module", "Node")
+);
+
+CREATE INDEX "idx_loh_languages_nodes_lookup" ON "LOH_Languages_Nodes" ("Module", "Node");
+
+CREATE TABLE "LOH_Languages_Translations" (
+    "ID_Node"     INTEGER NOT NULL REFERENCES "LOH_Languages_Nodes"("ID") ON DELETE CASCADE,
+    "ID_Language" INTEGER NOT NULL REFERENCES "LOH_Languages"("ID") ON DELETE CASCADE,
+    "Content"     TEXT NOT NULL,
+    PRIMARY KEY("ID_Node", "ID_Language")
+);
+
+CREATE INDEX "idx_loh_languages_translations_lang" ON "LOH_Languages_Translations" ("ID_Language");

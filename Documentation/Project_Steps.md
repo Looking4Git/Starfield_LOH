@@ -1,6 +1,6 @@
 # Starfield_LOH – Projekt-Roadmap & Entwicklungsphasen
 
-> **Status:** Phase 13 (Qualitätstestphase für 1. Beta-Release) aktiv in Arbeit  
+> **Status:** Phase 14 (Mehrsprachigkeit der Oberfläche) aktiv in Arbeit  
 > **Projekt:** Starfield Load Order Helper (LOH)  
 > **Übergeordnetes Regelwerk:** [AGENTS.md](file:///d:/Starfield_LOH/AGENTS.md) & Workspace-Skills unter [`.agents/skills/`](file:///d:/Starfield_LOH/.agents/skills/)
 
@@ -10,14 +10,14 @@
 
 Wir arbeiten iterativ und meilensteinorientiert. Die KI und der Entwickler generieren und testen Code stets fokussiert für die jeweils aktive Phase und nehmen keine zukünftigen Phasen vorweg.
 
-- **Realisierungsstand:** Die Phasen 1 bis 12 bilden das funktionale Fundament, die Kernmodule, die GUI, das abdockbare Analysezentrum sowie das Release-Tooling ab und sind vollständig abgeschlossen (`[X]`).
-- **Aktiver Fokus:** Phase 13 (Qualitätstestphase für den ersten Beta-Release).
+- **Realisierungsstand:** Die Phasen 1 bis 13 bilden das funktionale Fundament, die Kernmodule, die GUI, das abdockbare Analysezentrum sowie das Release-Tooling ab und sind mit dem ersten Beta-Release vollständig abgeschlossen (`[X]`).
+- **Aktiver Fokus:** Phase 14 (Mehrsprachigkeit der Oberfläche).
 - **Zukünftige Releases:** Vor jedem neuen geplanten Release (z. B. Beta 2, Release Candidate, Version 1.0) wird jeweils situativ eine dedizierte QA-Phase vorgeschaltet.
-- **Dynamisches Backlog:** Die Phasen ab Meilenstein 14 stellen ein flexibles Backlog dar; ihre Umsetzungsreihenfolge ist dynamisch und wird nach aktuellem Projektbedarf festgelegt.
+- **Dynamisches Backlog:** Die Themen im Backlog (gekennzeichnet mit `Phase ??`) stellen einen flexiblen Pool dar; ihre Umsetzungsreihenfolge ist dynamisch und erhält erst bei Aktivierung die nächste fortlaufende Phasennummer.
 
 ---
 
-## 2. Abgeschlossene Kernphasen (Meilensteine 1–12)
+## 2. Abgeschlossene Kernphasen (Meilensteine 1–13)
 
 - [X] **Phase 1: Konsolidierung**
   - [X] Kontrolle der Angaben im Manifest mit den tatsächlichen Projektstrukturen
@@ -144,18 +144,24 @@ Wir arbeiten iterativ und meilensteinorientiert. Die KI und der Entwickler gener
   - [X] GitHub REST API Integration ([Release/Release_GitHub_Manager.py](file:///d:/Starfield_LOH/Release/Release_GitHub_Manager.py))
   - [X] Automatisierte Release-Notes-Generierung mit HTML-Vorschau ([Release/Release_Notes_Builder.py](file:///d:/Starfield_LOH/Release/Release_Notes_Builder.py))
 
+- [X] **Phase 13: Qualitätstestphase für den ersten Beta-Release**
+  - [X] Testläufe in der Entwicklungsumgebung
+  - [X] Testläufe in der compilierten Version
+  - [X] Testläufe in der compilierten Version nach einem Transfer auf einen fremden Rechner
+  - [X] Beheben der aufgetretenen Fehler
+  - [X] Implementierung von direkten Verbesserungen
+  - [X] Erstellen der Betaversion
+    - [X] Release der Betaversion via `Build_Release.py`
+
 ---
 
-## 3. Aktuelle Phase: Qualitätstestphase & 1. Beta-Release
+## 3. Aktuelle Phase: Phase 14 – Mehrsprachigkeit der Oberfläche (i18n)
 
-- [ ] **Phase 13: Qualitätstestphase für den ersten Beta-Release**
-  - [ ] Testläufe in der Entwicklungsumgebung
-  - [ ] Testläufe in der compilierten Version
-  - [ ] Testläufe in der compilierten Version nach einem Transfer auf einen fremden Rechner
-  - [ ] Beheben der aufgetretenen Fehler
-  - [ ] Implementierung von direkten Verbesserungen
-  - [ ] Erstellen der Betaversion
-    - [ ] Release der Betaversion via `Build_Release.py`
+- [ ] **Phase 14: Mehrsprachigkeit (i18n) & Community-Sprachpakete**
+  - [ ] Konzeption und Bereitstellung einer mehrsprachigen Benutzeroberfläche (Deutsch & Englisch)
+  - [ ] Relationale Datenhaltung in `LOH_Languages`, `LOH_Languages_Nodes`, `LOH_Languages_Translations` mit In-Memory-Caching
+  - [ ] Dynamisches Umschalten der UI-Sprache über die Programmeinstellungen mit Fallback auf Englisch
+  - [ ] Mehrsprachige Generierung dynamischer Meldungen in Kernmodulen (Option A mit `{variablen}`)
 
 ---
 
@@ -163,43 +169,43 @@ Wir arbeiten iterativ und meilensteinorientiert. Die KI und der Entwickler gener
 
 *Hinweis: Die nachfolgenden Meilensteine bilden das strategische Feature-Backlog. Ihre Abarbeitung erfolgt bedarfsorientiert und dynamisch. Vor jedem weiteren geplanten Release (Beta 2, Release Candidate, Final Version) wird jeweils eine eigene QA-Phase vorgeschaltet.*
 
-- [ ] **Phase 14: Verbessern der Conflict-Analyzer-Prüfschritte**
+- [ ] **Phase ??: Verbessern der Conflict-Analyzer-Prüfschritte**
   - [ ] Verfeinerung der Erkennungsgenauigkeit für Subrecords
   - [ ] Weiterentwicklung der Override-Kaskaden und Feinabstimmung der CE2-Konfliktstufen
   - [ ] Optimierung der Laufzeit bei extrem großen Plugin-Sammlungen
 
-- [ ] **Phase 15: Statusprüfung über gesamten Inhalts- & Programm-Status**
+- [ ] **Phase ??: Statusprüfung über gesamten Inhalts- & Programm-Status**
   - [ ] Erstellen von zusammenhängenden Prozessabläufen und Prüfroutinen
   - [ ] Umfassender Integritäts-Check zwischen `Starfield_LOH.db`, Dateisystem (`Data/`), `Plugins.txt` und `ContentCatalog.txt`
   - [ ] Visuelle Konsistenzanzeige und Handlungsempfehlungen für den Benutzer
 
-- [ ] **Phase 16: Updatestrategie für die Release-Version**
+- [ ] **Phase ??: Updatestrategie für die Release-Version**
   - [ ] Konzeption eines Update-Mechanismus für die kompilierte, portable Anwendung
   - [ ] Automatische oder geführte Aktualisierung ohne Datenverlust der Benutzer-DB und Einstellungen
 
-- [ ] **Phase 17: Funktion zum Anlegen geplanter Mods**
+- [ ] **Phase ??: Funktion zum Anlegen geplanter Mods**
   - [ ] Manuelles und webbasiertes Anlegen von Mods im Status »geplant«
   - [ ] Vormerkung von Download-Links (Creations / Nexus) und gewünschten Kategorien
   - [ ] Nahtlose Übernahme in den aktiven Bestand bei späterer Installation
 
-- [ ] **Phase 18: JSON Export und Import von Profilen**
+- [ ] **Phase ??: JSON Export und Import von Profilen**
   - [ ] Exportieren von Ladereihenfolge-Profilen als portable JSON-Struktur
   - [ ] Importieren fremder oder gesicherter Profile
   - [ ] Intelligenter Abgleich der vorhandenen Moddaten mit dem importierten Profil (Fehlende Mods identifizieren, Mappings vorschlagen)
 
-- [ ] **Phase 19: Vollständige Integration von Nexus Mods**
+- [ ] **Phase ??: Vollständige Integration von Nexus Mods**
   - [ ] Geführte Installation von Nexus-Mods (Download-Verarbeitung, Archiv-Entpackung nach `Data/`)
   - [ ] Vollständige Update-Überwachung und Aktualisierungs-Workflows für Nexus-Komponenten
 
-- [ ] **Phase 20: Texturmods ohne ESM erkennen**
+- [ ] **Phase ??: Texturmods ohne ESM erkennen**
   - [ ] Auslesen und Auswerten der `StarfieldCustom.ini` (`[Archive]` InvalidateOlderFiles, Loose Files im Ordner `/Data/textures/`)
   - [ ] Auslesen und Auswerten der `Starfield.ini` (`sResourceIndexFileList` Analyse für modifizierte BA2-Texturarchive)
   - [ ] Erfassung und Abgleich in der Datenbank als Texturmods/Komponenten ohne ESM-Dateien
 
-- [ ] **Phase 21: Mehrsprachigkeit (i18n)**
-  - [ ] Konzeption und Bereitstellung einer mehrsprachigen Benutzeroberfläche
-  - [ ] Datenbanktabelle `LOH_Language` zur Speicherung von Übersetzungsschlüsseln und Textvarianten
-  - [ ] Dynamisches Umschalten der UI-Sprache über die Programmeinstellungen
+- [ ] **Phase ??: Community Translation Tooling:**
+  - [ ] Export-Funktion von Sprachdateien (JSON/XML) für Englisch und Deutsch direkt aus der Datenbank als Übersetzungsvorlage
+  - [ ] Bereitstellung eines eigenständigen Übersetzungs-Tools zur Bearbeitung und Validierung von Sprachdateien durch die Community
+  - [ ] In-App Import-Funktion innerhalb von Starfield LOH zum einfachen Einbinden und Aktivieren selbsterstellter Community-Sprachpakete (auf Anwenderverantwortung)
 
-- [ ] **Phase 22: Tooltips & UI-Bedienhilfen**
+- [ ] **Phase ??: Tooltips & UI-Bedienhilfen**
   - [ ] Flächendeckende Prüfung und Ergänzung von leicht verständlichen Tooltips für alle Kacheln, Buttons, Tabellenköpfe und Eingabefelder

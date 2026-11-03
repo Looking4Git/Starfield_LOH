@@ -118,6 +118,8 @@ class StarfieldLOH(QMainWindow):
             splash_callback("Lade Programmeinstellungen & Konfiguration ...")
         self.manifest = self.load_manifest()
         self.settings = self.load_settings()
+        from Structure.Language_Manager import get_language_manager
+        get_language_manager().reload_configuration()
         
         paths_cfg = self.manifest.get("paths", {})
         self.graphics_path = paths_cfg.get("graphics", "Graphics")

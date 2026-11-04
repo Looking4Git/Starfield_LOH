@@ -321,25 +321,30 @@ def step_uninstall_mods(selected_mods: list[dict], backup_dir: str, log_callback
         plugins_lines = new_plugins_lines
         set_mod_update_state(mod_id, 1)  # Status: aus Plugins.txt entfernt
 
-        # B. Aus ContentCatalog.txt austragen
-        key_to_delete = None
-        if creation_id and creation_id in catalog_data and creation_id != "ContentCatalog":
-            key_to_delete = creation_id
-        else:
-            # Fallback: Nach Titel oder Dateien suchen (Metadaten-Knoten 'ContentCatalog' strikt ausschließen)
-            for key, val in catalog_data.items():
-                if key == "ContentCatalog":
-                    continue
-                if isinstance(val, dict):
-                    title = (val.get("Title") or "").strip().lower()
-                    files = [f.lower() for f in val.get("Files", [])]
-                    if (catalog_name and title == catalog_name) or any(f in comp_files_lower for f in files):
-                        key_to_delete = key
-                        break
-        if key_to_delete and key_to_delete in catalog_data and key_to_delete != "ContentCatalog":
-            del catalog_data[key_to_delete]
-            catalog_changed = True
-            log_message(f"  -> Mod-Eintrag aus ContentCatalog.txt entfernt: {key_to_delete}", log_callback)
+        # B. Aus ContentCatalog.txt austragen (alle kollidierenden Einträge/Dubletten entfernen)
+        clean_creation_id = creation_id.replace("TM_", "").strip().lower() if creation_id else ""
+        keys_to_delete = set()
+
+        for key, val in catalog_data.items():
+            if key == "ContentCatalog" or not isinstance(val, dict):
+                continue
+            clean_key = key.replace("TM_", "").strip().lower()
+            title = (val.get("Title") or "").strip().lower()
+            files = [f.lower() for f in val.get("Files", [])]
+
+            match_id = bool(clean_creation_id and clean_key == clean_creation_id)
+            match_title = bool(catalog_name and title == catalog_name)
+            match_files = any(f in comp_files_lower for f in files)
+
+            if match_id or match_title or match_files:
+                keys_to_delete.add(key)
+
+        if keys_to_delete:
+            for k in keys_to_delete:
+                if k in catalog_data and k != "ContentCatalog":
+                    del catalog_data[k]
+                    catalog_changed = True
+                    log_message(f"  -> Mod-Eintrag aus ContentCatalog.txt entfernt: {k}", log_callback)
         else:
             log_message(f"  -> HINWEIS: Kein austragbarer Eintrag für Mod '{mod_name}' in ContentCatalog.txt gefunden.", log_callback)
 
@@ -999,38 +1004,38 @@ def _rollback_single_mod(mod: dict, backup_dir: str, log_callback=None) -> bool:
             with open(catalog_backup_path, "r", encoding="utf-8-sig") as f:
                 orig_cat = json.load(f)
 
-            # Unvollständigen / neuen Eintrag im Live-Katalog entfernen
-            key_to_del = None
-            if creation_id and creation_id in live_cat and creation_id != "ContentCatalog":
-                key_to_del = creation_id
-            else:
-                for k, v in live_cat.items():
-                    if k == "ContentCatalog" or not isinstance(v, dict):
-                        continue
-                    t = (v.get("Title") or "").strip().lower()
-                    files = [f.lower() for f in v.get("Files", [])]
-                    if (catalog_name and t == catalog_name) or any(f in comp_files_lower for f in files):
-                        key_to_del = k
-                        break
-            if key_to_del and key_to_del in live_cat:
-                del live_cat[key_to_del]
+            clean_creation_id = creation_id.replace("TM_", "").strip().lower() if creation_id else ""
 
-            # Originalen Eintrag aus dem Backup restaurieren
-            key_to_restore = None
-            if creation_id and creation_id in orig_cat and creation_id != "ContentCatalog":
-                key_to_restore = creation_id
-            else:
-                for k, v in orig_cat.items():
-                    if k == "ContentCatalog" or not isinstance(v, dict):
-                        continue
-                    t = (v.get("Title") or "").strip().lower()
-                    if catalog_name and t == catalog_name:
-                        key_to_restore = k
-                        break
+            # 1. Unvollständige / neue Einträge im Live-Katalog entfernen
+            keys_to_del = set()
+            for k, v in live_cat.items():
+                if k == "ContentCatalog" or not isinstance(v, dict):
+                    continue
+                clean_k = k.replace("TM_", "").strip().lower()
+                t = (v.get("Title") or "").strip().lower()
+                files = [f.lower() for f in v.get("Files", [])]
+                if (clean_creation_id and clean_k == clean_creation_id) or (catalog_name and t == catalog_name) or any(f in comp_files_lower for f in files):
+                    keys_to_del.add(k)
 
-            if key_to_restore and key_to_restore in orig_cat:
-                live_cat[key_to_restore] = orig_cat[key_to_restore]
-                log_message(f"  -> ContentCatalog-Eintrag restauriert: {key_to_restore}", log_callback)
+            for k in keys_to_del:
+                if k in live_cat and k != "ContentCatalog":
+                    del live_cat[k]
+
+            # 2. Originale Einträge aus dem Backup restaurieren
+            keys_to_restore = set()
+            for k, v in orig_cat.items():
+                if k == "ContentCatalog" or not isinstance(v, dict):
+                    continue
+                clean_k = k.replace("TM_", "").strip().lower()
+                t = (v.get("Title") or "").strip().lower()
+                files = [f.lower() for f in v.get("Files", [])]
+                if (clean_creation_id and clean_k == clean_creation_id) or (catalog_name and t == catalog_name) or any(f in comp_files_lower for f in files):
+                    keys_to_restore.add(k)
+
+            for k in keys_to_restore:
+                if k in orig_cat:
+                    live_cat[k] = orig_cat[k]
+                    log_message(f"  -> ContentCatalog-Eintrag restauriert: {k}", log_callback)
 
             with open(STARFIELD_CONTENT_CATALOG_PATH, "w", encoding="utf-8", newline="\n") as f:
                 json.dump(live_cat, f, indent=2, ensure_ascii=False)

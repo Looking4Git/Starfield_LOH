@@ -22,6 +22,7 @@ from Structure.Database import (get_profiles, get_load_order, update_load_order_
                                  get_mod_conflict_avoidance_for_ui,
                                  get_cascade_for_mod, get_cascade_for_deactivation)
 from Structure.Paths import APP_ROOT
+from Structure.Language_Manager import tr, tr_fmt, get_language_manager
 from Structure.GUI.Dialog_Profil import ProfileDialog
 from Structure.GUI.Dialog_Mod_Selection import ModSelectionDialog
 from Structure.GUI.Dialog_Mod_Activation_Cascade import Dialog_Mod_Activation_Cascade
@@ -357,7 +358,7 @@ class Page_LoadOrder(QWidget):
             make_button_premium(
                 self.btn_activate_profile,
                 os.path.join(APP_ROOT, "Graphics", "Icon_Activation.svg"),
-                "Aktivieren",
+                tr(91),
                 variant="green",
                 bold=True,
                 icon_size=18
@@ -367,7 +368,7 @@ class Page_LoadOrder(QWidget):
             make_button_premium(
                 self.btn_import_profile,
                 os.path.join(APP_ROOT, "Graphics", "Icon_Profile_Import.svg"),
-                "Einlesen",
+                tr(92),
                 bold=True,
                 icon_size=18
             )
@@ -376,7 +377,7 @@ class Page_LoadOrder(QWidget):
             make_button_premium(
                 self.btn_copy_profile,
                 os.path.join(APP_ROOT, "Graphics", "Icon_Profile_Add.svg"),
-                "Kopieren",
+                tr(93),
                 bold=True,
                 icon_size=18
             )
@@ -385,7 +386,7 @@ class Page_LoadOrder(QWidget):
             make_button_premium(
                 self.btn_delete_profile,
                 os.path.join(APP_ROOT, "Graphics", "Icon_Profile_Delete.svg"),
-                "Löschen",
+                tr(94),
                 bold=True,
                 icon_size=18
             )
@@ -399,11 +400,13 @@ class Page_LoadOrder(QWidget):
         self.btn_apply_classifier_mod = ui.findChild(QPushButton, "btn_apply_classifier_mod")
         self.btn_apply_classifier_all = ui.findChild(QPushButton, "btn_apply_classifier_all")
         if self.btn_apply_classifier_mod:
-            make_button_premium(self.btn_apply_classifier_mod, os.path.join(APP_ROOT, "Graphics", "Icon_Category_Single.svg"), "Mod", icon_size=18)
+            make_button_premium(self.btn_apply_classifier_mod, os.path.join(APP_ROOT, "Graphics", "Icon_Category_Single.svg"), tr(96), icon_size=18)
+            self.btn_apply_classifier_mod.setToolTip(tr(140))
             self.btn_apply_classifier_mod.setEnabled(False)
             self.btn_apply_classifier_mod.clicked.connect(self.on_apply_classifier_mod_clicked)
         if self.btn_apply_classifier_all:
-            make_button_premium(self.btn_apply_classifier_all, os.path.join(APP_ROOT, "Graphics", "Icon_Category_All.svg"), "Alle", icon_size=18)
+            make_button_premium(self.btn_apply_classifier_all, os.path.join(APP_ROOT, "Graphics", "Icon_Category_All.svg"), tr(97), icon_size=18)
+            self.btn_apply_classifier_all.setToolTip(tr(141))
             self.btn_apply_classifier_all.setEnabled(False)
             self.btn_apply_classifier_all.clicked.connect(self.on_apply_classifier_all_clicked)
         self.update_classifier_status()
@@ -423,36 +426,39 @@ class Page_LoadOrder(QWidget):
             
         self.btn_pos_up = ui.findChild(QPushButton, "btn_pos_up")
         if self.btn_pos_up:
+            self.btn_pos_up.setToolTip(tr(120))
             self.btn_pos_up.clicked.connect(self.on_pos_up_clicked)
             
         self.btn_pos_down = ui.findChild(QPushButton, "btn_pos_down")
         if self.btn_pos_down:
+            self.btn_pos_down.setToolTip(tr(121))
             self.btn_pos_down.clicked.connect(self.on_pos_down_clicked)
             
         self.btn_analysis = ui.findChild(QPushButton, "btn_analysis")
         if self.btn_analysis:
-            make_button_premium(self.btn_analysis, os.path.join(APP_ROOT, "Graphics", "Icon_Diagram.svg"), "Analyse")
+            make_button_premium(self.btn_analysis, os.path.join(APP_ROOT, "Graphics", "Icon_Diagram.svg"), tr(95))
+            self.btn_analysis.setToolTip(tr(122))
             self.btn_analysis.clicked.connect(self.on_analysis_clicked)
             
         self.btn_save = ui.findChild(QPushButton, "btn_save_detail")
         if self.btn_save:
-            make_button_premium(self.btn_save, os.path.join(APP_ROOT, "Graphics", "Icon_Save.svg"), "Speichern")
+            make_button_premium(self.btn_save, os.path.join(APP_ROOT, "Graphics", "Icon_Save.svg"), tr(101))
             self.btn_save.clicked.connect(lambda: self.save_detail_data())
             
         self.btn_discard = ui.findChild(QPushButton, "btn_discard_detail")
         if self.btn_discard:
-            make_button_premium(self.btn_discard, os.path.join(APP_ROOT, "Graphics", "Icon_Discard.svg"), "Verwerfen")
+            make_button_premium(self.btn_discard, os.path.join(APP_ROOT, "Graphics", "Icon_Discard.svg"), tr(100))
             self.btn_discard.clicked.connect(self.discard_detail_data)
 
         self.btn_add_requirement = ui.findChild(QPushButton, "btn_add_requirement")
         if self.btn_add_requirement:
-            make_button_premium(self.btn_add_requirement, os.path.join(APP_ROOT, "Graphics", "Icon_Add.svg"), "Hinzufügen")
+            make_button_premium(self.btn_add_requirement, os.path.join(APP_ROOT, "Graphics", "Icon_Add.svg"), tr(98))
             self.btn_add_requirement.setEnabled(False)
             self.btn_add_requirement.clicked.connect(self.on_add_requirement_clicked)
             
         self.btn_remove_requirement = ui.findChild(QPushButton, "btn_remove_requirement")
         if self.btn_remove_requirement:
-            make_button_premium(self.btn_remove_requirement, os.path.join(APP_ROOT, "Graphics", "Icon_Delete.svg"), "Entfernen")
+            make_button_premium(self.btn_remove_requirement, os.path.join(APP_ROOT, "Graphics", "Icon_Delete.svg"), tr(99))
             self.btn_remove_requirement.setEnabled(False)
             self.btn_remove_requirement.clicked.connect(self.on_remove_requirement_clicked)
 
@@ -462,15 +468,18 @@ class Page_LoadOrder(QWidget):
         self.inp_sorter_last_update = ui.findChild(QLineEdit, "inp_sorter_last_update")
         self.chk_sorter_show_columns = ui.findChild(QCheckBox, "chk_sorter_show_columns")
         if self.chk_sorter_show_columns:
+            self.chk_sorter_show_columns.setText(tr(104))
             self.chk_sorter_show_columns.toggled.connect(self.on_toggle_sorter_columns)
             
         self.btn_apply_sorter_profile = ui.findChild(QPushButton, "btn_apply_sorter_profile")
         self.btn_apply_sorter_all = ui.findChild(QPushButton, "btn_apply_sorter_all")
         if self.btn_apply_sorter_profile:
-            make_button_premium(self.btn_apply_sorter_profile, os.path.join(APP_ROOT, "Graphics", "Icon_Profile_Single.svg"), "Profil", icon_size=18)
+            make_button_premium(self.btn_apply_sorter_profile, os.path.join(APP_ROOT, "Graphics", "Icon_Profile_Single.svg"), tr(102), icon_size=18)
+            self.btn_apply_sorter_profile.setToolTip(tr(142))
             self.btn_apply_sorter_profile.clicked.connect(self.on_apply_sorter_profile_clicked)
         if self.btn_apply_sorter_all:
-            make_button_premium(self.btn_apply_sorter_all, os.path.join(APP_ROOT, "Graphics", "Icon_Profile_All.svg"), "Alle", icon_size=18)
+            make_button_premium(self.btn_apply_sorter_all, os.path.join(APP_ROOT, "Graphics", "Icon_Profile_All.svg"), tr(103), icon_size=18)
+            self.btn_apply_sorter_all.setToolTip(tr(143))
             self.btn_apply_sorter_all.clicked.connect(self.on_apply_sorter_all_clicked)
             
         # Zuweisung einer ID zur Zeilen-Identifikation
@@ -538,6 +547,143 @@ class Page_LoadOrder(QWidget):
         self.lbl_pointers_section = ui.findChild(QLabel, "lbl_pointers_section")
         self.bar_pointers = ui.findChild(LimitBar, "bar_pointers")
         self.lbl_pointers_val = ui.findChild(QLabel, "lbl_pointers_val")
+
+        # Weitere Formular- und Detail-Labels für Sprachunterstützung referenzieren
+        self.lbl_state_filter_label = ui.findChild(QLabel, "lbl_state_filter_label")
+        self.lbl_profile_desc_label = ui.findChild(QLabel, "lbl_profile_desc_label")
+        self.lbl_position_label = ui.findChild(QLabel, "lbl_position_label")
+        self.lbl_name_label = ui.findChild(QLabel, "lbl_name_label")
+        self.lbl_classifier_label = ui.findChild(QLabel, "lbl_classifier_label")
+        self.lbl_category_label = ui.findChild(QLabel, "lbl_category_label")
+        self.lbl_requirements_label = ui.findChild(QLabel, "lbl_requirements_label")
+        self.lbl_dependencies_label = ui.findChild(QLabel, "lbl_dependencies_label")
+        self.lbl_note_label = ui.findChild(QLabel, "lbl_note_label")
+        self.lbl_sorter_update_label = ui.findChild(QLabel, "lbl_sorter_update_label")
+
+        # Sprachwechsel-Signal verbinden & initiale Lokalisierung durchführen
+        get_language_manager().language_changed.connect(self.retranslate_ui)
+        self.retranslate_ui()
+
+    def retranslate_ui(self):
+        """Aktualisiert alle statischen und dynamischen UI-Texte auf Page_LoadOrder bei Sprachwechsel."""
+        # 1. Abschnitts-Überschriften (Standard Length = 35)
+        if hasattr(self, 'lbl_display_section') and self.lbl_display_section:
+            self.lbl_display_section.setText(tr(74))
+        if hasattr(self, 'lbl_filter') and self.lbl_filter:
+            self.lbl_filter.setText(tr(75))
+        if hasattr(self, 'lbl_details') and self.lbl_details:
+            self.lbl_details.setText(tr(76))
+        if hasattr(self, 'lbl_sorter_section') and self.lbl_sorter_section:
+            self.lbl_sorter_section.setText(tr(77))
+
+        # 2. Formular- und Detail-Labels (Length = 15)
+        if hasattr(self, 'lbl_dynamic_label') and self.lbl_dynamic_label:
+            self.lbl_dynamic_label.setText(tr(78))
+        if hasattr(self, 'lbl_state_filter_label') and self.lbl_state_filter_label:
+            self.lbl_state_filter_label.setText(tr(79))
+        if hasattr(self, 'lbl_profile_desc_label') and self.lbl_profile_desc_label:
+            self.lbl_profile_desc_label.setText(tr(80))
+        if hasattr(self, 'lbl_masterfiles_section') and self.lbl_masterfiles_section:
+            self.lbl_masterfiles_section.setText(tr(81))
+        if hasattr(self, 'lbl_pointers_section') and self.lbl_pointers_section:
+            self.lbl_pointers_section.setText(tr(82))
+        if hasattr(self, 'lbl_position_label') and self.lbl_position_label:
+            self.lbl_position_label.setText(tr(83))
+        if hasattr(self, 'lbl_name_label') and self.lbl_name_label:
+            self.lbl_name_label.setText(tr(84))
+        if hasattr(self, 'lbl_classifier_label') and self.lbl_classifier_label:
+            self.lbl_classifier_label.setText(tr(85))
+        if hasattr(self, 'lbl_category_label') and self.lbl_category_label:
+            self.lbl_category_label.setText(tr(86))
+        if hasattr(self, 'lbl_requirements_label') and self.lbl_requirements_label:
+            self.lbl_requirements_label.setText(tr(87))
+        if hasattr(self, 'lbl_dependencies_label') and self.lbl_dependencies_label:
+            self.lbl_dependencies_label.setText(tr(88))
+        if hasattr(self, 'lbl_note_label') and self.lbl_note_label:
+            self.lbl_note_label.setText(tr(89))
+        if hasattr(self, 'lbl_sorter_update_label') and self.lbl_sorter_update_label:
+            self.lbl_sorter_update_label.setText(tr(90))
+
+        # 3. Aktions- & Funktionsbuttons (Length = 11)
+        if hasattr(self, 'btn_activate_profile') and self.btn_activate_profile:
+            self.btn_activate_profile.setText(tr(91))
+        if hasattr(self, 'btn_import_profile') and self.btn_import_profile:
+            self.btn_import_profile.setText(tr(92))
+        if hasattr(self, 'btn_copy_profile') and self.btn_copy_profile:
+            self.btn_copy_profile.setText(tr(93))
+        if hasattr(self, 'btn_delete_profile') and self.btn_delete_profile:
+            self.btn_delete_profile.setText(tr(94))
+        if hasattr(self, 'btn_analysis') and self.btn_analysis:
+            self.btn_analysis.setText(tr(95))
+            self.btn_analysis.setToolTip(tr(122))
+        if hasattr(self, 'btn_apply_classifier_mod') and self.btn_apply_classifier_mod:
+            self.btn_apply_classifier_mod.setText(tr(96))
+            self.btn_apply_classifier_mod.setToolTip(tr(140))
+        if hasattr(self, 'btn_apply_classifier_all') and self.btn_apply_classifier_all:
+            self.btn_apply_classifier_all.setText(tr(97))
+            self.btn_apply_classifier_all.setToolTip(tr(141))
+        if hasattr(self, 'btn_add_requirement') and self.btn_add_requirement:
+            self.btn_add_requirement.setText(tr(98))
+        if hasattr(self, 'btn_remove_requirement') and self.btn_remove_requirement:
+            self.btn_remove_requirement.setText(tr(99))
+        if hasattr(self, 'btn_discard') and self.btn_discard:
+            self.btn_discard.setText(tr(100))
+        if hasattr(self, 'btn_save') and self.btn_save:
+            self.btn_save.setText(tr(101))
+        if hasattr(self, 'btn_apply_sorter_profile') and self.btn_apply_sorter_profile:
+            self.btn_apply_sorter_profile.setText(tr(102))
+            self.btn_apply_sorter_profile.setToolTip(tr(142))
+        if hasattr(self, 'btn_apply_sorter_all') and self.btn_apply_sorter_all:
+            self.btn_apply_sorter_all.setText(tr(103))
+            self.btn_apply_sorter_all.setToolTip(tr(143))
+
+        # 4. Checkbox (Length = 30)
+        if hasattr(self, 'chk_sorter_show_columns') and self.chk_sorter_show_columns:
+            self.chk_sorter_show_columns.setText(tr(104))
+
+        # 5. Combobox Dynamik (Length = 25)
+        if hasattr(self, 'cmb_dynamic_mode') and self.cmb_dynamic_mode and self.cmb_dynamic_mode.count() >= 3:
+            cur_idx = self.cmb_dynamic_mode.currentIndex()
+            self.cmb_dynamic_mode.blockSignals(True)
+            self.cmb_dynamic_mode.setItemText(0, tr(105))
+            self.cmb_dynamic_mode.setItemText(1, tr(106))
+            self.cmb_dynamic_mode.setItemText(2, tr(107))
+            self.cmb_dynamic_mode.setCurrentIndex(cur_idx)
+            self.cmb_dynamic_mode.blockSignals(False)
+
+        # 6. Button-Tooltips
+        if hasattr(self, 'btn_pos_up') and self.btn_pos_up:
+            self.btn_pos_up.setToolTip(tr(120))
+        if hasattr(self, 'btn_pos_down') and self.btn_pos_down:
+            self.btn_pos_down.setToolTip(tr(121))
+
+        # 7. Tabellen-Header: Profil-Tabelle
+        if hasattr(self, 'profile_model') and self.profile_model and self.profile_model.columnCount() >= 3:
+            self.profile_model.setHorizontalHeaderLabels(["", tr(117), tr(118)])
+            if self.profile_model.horizontalHeaderItem(0):
+                self.profile_model.horizontalHeaderItem(0).setToolTip(tr(126))
+
+        # 8. Tabellen-Header: Haupttabelle (master_table)
+        if hasattr(self, 'model') and self.model and self.model.columnCount() >= 9:
+            self.model.setHorizontalHeaderLabels([
+                tr(108), tr(109), tr(110), tr(111), tr(112), tr(113), tr(114), tr(115), tr(116)
+            ])
+            item_h_new = self.model.horizontalHeaderItem(self.COL_NEW)
+            if item_h_new:
+                item_h_new.setToolTip(tr(123))
+            item_h_pos = self.model.horizontalHeaderItem(self.COL_POS)
+            if item_h_pos:
+                item_h_pos.setToolTip(tr(124))
+
+        # 9. Bäume: Voraussetzungen & Abhängigkeiten
+        if hasattr(self, 'tree_requirements') and self.tree_requirements and self.tree_requirements.model():
+            self.tree_requirements.model().setHorizontalHeaderLabels([tr(119)])
+        if hasattr(self, 'tree_dependencies') and self.tree_dependencies and self.tree_dependencies.model():
+            self.tree_dependencies.model().setHorizontalHeaderLabels([tr(119)])
+
+        # 10. Balken-Beschriftung aktualisieren
+        if hasattr(self, 'lbl_pointers_val') and self.lbl_pointers_val:
+            self.update_limit_bars()
 
     def update_scrollbar_visibility(self, min_val, max_val):
         vsb = self.scroll_area_detail.verticalScrollBar()
@@ -629,7 +775,7 @@ class Page_LoadOrder(QWidget):
             
         formatted_total = format_p(total_pointers)
         formatted_limit = format_p(pointer_limit)
-        self.lbl_pointers_val.setText(f"Dynamisch: {formatted_total} / {formatted_limit}")
+        self.lbl_pointers_val.setText(tr_fmt(125, current=formatted_total, limit=formatted_limit))
 
     def on_profile_selected(self, selected, deselected):
         if getattr(self, '_loading_lookups', False):
@@ -676,9 +822,9 @@ class Page_LoadOrder(QWidget):
         # Profile laden
         self.tree_profile.blockSignals(True)
         self.profile_model.clear()
-        self.profile_model.setHorizontalHeaderLabels(["", "ID", "Name"])
+        self.profile_model.setHorizontalHeaderLabels(["", tr(117), tr(118)])
         if self.profile_model.horizontalHeaderItem(0):
-            self.profile_model.horizontalHeaderItem(0).setToolTip("Aktivierungsstatus (Aktives Profil)")
+            self.profile_model.horizontalHeaderItem(0).setToolTip(tr(126))
         
         profiles = get_profiles()
         target_row = 0
@@ -793,7 +939,7 @@ class Page_LoadOrder(QWidget):
         if hasattr(self, 'btn_import_profile') and self.btn_import_profile:
             if not env_ready:
                 self.btn_import_profile.setEnabled(False)
-                self.btn_import_profile.setToolTip(reason if reason else "Auf diesem System gesperrt")
+                self.btn_import_profile.setToolTip(reason if reason else tr(127))
             else:
                 self.btn_import_profile.setEnabled(True)
                 self.btn_import_profile.setToolTip("")
@@ -803,7 +949,7 @@ class Page_LoadOrder(QWidget):
 
         if not env_ready:
             self.btn_activate_profile.setEnabled(False)
-            self.btn_activate_profile.setToolTip(reason if reason else "Auf diesem System gesperrt")
+            self.btn_activate_profile.setToolTip(reason if reason else tr(127))
             return
         else:
             self.btn_activate_profile.setToolTip("")
@@ -996,7 +1142,7 @@ class Page_LoadOrder(QWidget):
             if profile_id is None:
                 # Header trotzdem setzen, damit die Tabelle hübsch aussieht
                 self.model.setHorizontalHeaderLabels([
-                    "Neu", "Pos.", "Aktiv", "Name", "Masterfile", "Kategorie", "Kategorisierer", "Subkategorie", "Beschreibung"
+                    tr(108), tr(109), tr(110), tr(111), tr(112), tr(113), tr(114), tr(115), tr(116)
                 ])
                 self.apply_column_visibility()
                 self.update_sorter_status()
@@ -1065,7 +1211,7 @@ class Page_LoadOrder(QWidget):
  
         # Header nach dem Befüllen der Zeilen setzen
         self.model.setHorizontalHeaderLabels([
-            "Neu", "Pos.", "Aktiv", "Name", "Masterfile", "Kategorie", "Kategorisierer", "Subkategorie", "Beschreibung"
+            tr(108), tr(109), tr(110), tr(111), tr(112), tr(113), tr(114), tr(115), tr(116)
         ])
         
         header = self.table_view.horizontalHeader()
@@ -1075,10 +1221,10 @@ class Page_LoadOrder(QWidget):
         
         item_h_new = self.model.horizontalHeaderItem(self.COL_NEW)
         if item_h_new:
-            item_h_new.setToolTip("Klicken, um nach neuer Sorter-Position zu sortieren")
+            item_h_new.setToolTip(tr(123))
         item_h_pos = self.model.horizontalHeaderItem(self.COL_POS)
         if item_h_pos:
-            item_h_pos.setToolTip("Klicken, um nach Profil-Position zu sortieren")
+            item_h_pos.setToolTip(tr(124))
         
         # Spaltenbreiten einrichten
         self.table_view.setColumnWidth(self.COL_NEW, 50)
@@ -1135,7 +1281,7 @@ class Page_LoadOrder(QWidget):
         
         if hasattr(self, 'tree_requirements') and self.tree_requirements:
             req_model = QStandardItemModel()
-            req_model.setHorizontalHeaderLabels(["Mod"])
+            req_model.setHorizontalHeaderLabels([tr(119)])
             self.tree_requirements.setModel(req_model)
             from PySide6.QtWidgets import QHeaderView
             req_header = self.tree_requirements.header()
@@ -1143,7 +1289,7 @@ class Page_LoadOrder(QWidget):
 
         if hasattr(self, 'tree_dependencies') and self.tree_dependencies:
             dep_model = QStandardItemModel()
-            dep_model.setHorizontalHeaderLabels(["Mod"])
+            dep_model.setHorizontalHeaderLabels([tr(119)])
             self.tree_dependencies.setModel(dep_model)
             from PySide6.QtWidgets import QHeaderView
             dep_header = self.tree_dependencies.header()
@@ -1209,7 +1355,7 @@ class Page_LoadOrder(QWidget):
         requirements = []
         if hasattr(self, 'tree_requirements') and self.tree_requirements:
             req_model = QStandardItemModel()
-            req_model.setHorizontalHeaderLabels(["Mod"])
+            req_model.setHorizontalHeaderLabels([tr(119)])
             
             requirements = get_mod_requirements_for_ui(int(self.current_mod_id))
             for req in requirements:
@@ -1229,7 +1375,7 @@ class Page_LoadOrder(QWidget):
         dependencies = []
         if hasattr(self, 'tree_dependencies') and self.tree_dependencies:
             dep_model = QStandardItemModel()
-            dep_model.setHorizontalHeaderLabels(["Mod"])
+            dep_model.setHorizontalHeaderLabels([tr(119)])
             
             dependencies = get_mod_dependencies_for_ui(int(self.current_mod_id))
             for dep in dependencies:
@@ -1813,10 +1959,10 @@ class Page_LoadOrder(QWidget):
             header_detection = selected_rows[0].data(Qt.ItemDataRole.UserRole)
             if header_detection and int(header_detection) == 1:
                 self.btn_remove_requirement.setEnabled(False)
-                self.btn_remove_requirement.setToolTip("Automatisch über Plugin-Header erkannt (Master) – kann nicht manuell entfernt werden.")
+                self.btn_remove_requirement.setToolTip(tr(128))
             else:
                 self.btn_remove_requirement.setEnabled(True)
-                self.btn_remove_requirement.setToolTip("Ausgewählte Voraussetzung entfernen")
+                self.btn_remove_requirement.setToolTip(tr(129))
 
     def on_remove_requirement_clicked(self):
         if not self.current_mod_id:
@@ -1836,15 +1982,15 @@ class Page_LoadOrder(QWidget):
         # Controller-Guard: Verhindern, dass Header-erkannte Voraussetzungen entfernt werden
         if header_detection and int(header_detection) == 1:
             self.show_message_box(
-                "Voraussetzung geschützt",
-                f"Die Voraussetzung '{req_name}' ist fest im Header des Plugins (Master-Abhängigkeit) hinterlegt und kann nicht manuell entfernt werden.",
+                tr(134),
+                tr_fmt(137, req_name=req_name),
                 QMessageBox.Icon.Information
             )
             return
             
         reply = self.show_message_box(
-            "Voraussetzung entfernen",
-            f"Möchten Sie die Voraussetzung '{req_name}' für dieses Mod wirklich entfernen?",
+            tr(133),
+            tr_fmt(136, req_name=req_name),
             QMessageBox.Icon.Question,
             yes_no=True
         )
@@ -1853,7 +1999,7 @@ class Page_LoadOrder(QWidget):
             if delete_mod_requirement(int(self.current_mod_id), req_name):
                 # Refresh requirements treeview
                 req_model = QStandardItemModel()
-                req_model.setHorizontalHeaderLabels(["Mod"])
+                req_model.setHorizontalHeaderLabels([tr(119)])
                 
                 requirements = get_mod_requirements_for_ui(int(self.current_mod_id))
                 for req in requirements:
@@ -1873,16 +2019,16 @@ class Page_LoadOrder(QWidget):
                 dependencies = get_mod_dependencies_for_ui(int(self.current_mod_id))
                 self.highlight_requirements_and_dependencies(requirements, dependencies)
             else:
-                self.show_message_box("Fehler", "Die Voraussetzung konnte nicht entfernt werden.", QMessageBox.Icon.Critical)
+                self.show_message_box(tr(135), tr(138), QMessageBox.Icon.Critical)
 
     def on_add_requirement_clicked(self):
         if not self.current_mod_id:
             return
             
         dialog = ModSelectionDialog(self, current_mod_id=int(self.current_mod_id), mode=ModSelectionDialog.MODE_REQUIREMENT,
-                                    title="Voraussetzung auswählen",
-                                    header_text="Voraussetzung auswählen",
-                                    confirm_text="Hinzufügen",
+                                    title=tr(58),
+                                    header_text=tr(59),
+                                    confirm_text=tr(60),
                                     confirm_icon="Icon_Add.svg")
         if dialog.exec() == ModSelectionDialog.DialogCode.Accepted:
             req_mod_id = dialog.get_selected_mod_id()
@@ -1890,7 +2036,7 @@ class Page_LoadOrder(QWidget):
                 if add_mod_requirement(int(self.current_mod_id), int(req_mod_id)):
                     # Refresh requirements treeview
                     req_model = QStandardItemModel()
-                    req_model.setHorizontalHeaderLabels(["Mod"])
+                    req_model.setHorizontalHeaderLabels([tr(119)])
                     
                     requirements = get_mod_requirements_for_ui(int(self.current_mod_id))
                     for req in requirements:
@@ -1910,7 +2056,7 @@ class Page_LoadOrder(QWidget):
                     dependencies = get_mod_dependencies_for_ui(int(self.current_mod_id))
                     self.highlight_requirements_and_dependencies(requirements, dependencies)
                 else:
-                    self.show_message_box("Fehler", "Die Voraussetzung konnte nicht hinzugefügt werden.", QMessageBox.Icon.Critical)
+                    self.show_message_box(tr(135), tr(139), QMessageBox.Icon.Critical)
 
     def on_analysis_clicked(self):
         """Öffnet das Mod-Analyse-Dockfenster für die aktuelle Mod."""
@@ -1956,9 +2102,9 @@ class Page_LoadOrder(QWidget):
         if not self.current_mod_id:
             return
 
-        mode = "Abhängigkeiten"
+        mode_idx = 0
         if hasattr(self, 'cmb_dynamic_mode') and self.cmb_dynamic_mode:
-            mode = self.cmb_dynamic_mode.currentText()
+            mode_idx = self.cmb_dynamic_mode.currentIndex()
 
         try:
             mod_id_int = int(self.current_mod_id)
@@ -1984,7 +2130,7 @@ class Page_LoadOrder(QWidget):
         color_conflict_resolved_bg = get_theme_color("ROW_HIGHLIGHT_CONFLICT_RESOLVED_BG", "#1F7343")
         color_conflict_resolved_fg = get_theme_color("ROW_HIGHLIGHT_CONFLICT_RESOLVED_FG", "#FFFFFF")
 
-        if mode == "Abhängigkeiten":
+        if mode_idx == 0:
             if not req_ids and not dep_ids:
                 return
             for r in range(self.model.rowCount()):
@@ -2006,7 +2152,7 @@ class Page_LoadOrder(QWidget):
                 if bg_color:
                     self._apply_row_color(r, bg_color, fg_color)
 
-        elif mode == "Konflikte":
+        elif mode_idx == 1:
             conflicts = get_mod_conflicts_for_ui(mod_id_int)
             if not conflicts:
                 return
@@ -2037,7 +2183,7 @@ class Page_LoadOrder(QWidget):
                         fg_color = color_conflict_type2_fg
                     self._apply_row_color(r, bg_color, fg_color)
 
-        elif mode in ("Konfliktvermeidung", "Kombiniert"):
+        elif mode_idx == 2:
             req_conflicts, dep_conflicts = get_mod_conflict_avoidance_for_ui(mod_id_int)
             for r in range(self.model.rowCount()):
                 item_pos = self.model.item(r, self.COL_POS)

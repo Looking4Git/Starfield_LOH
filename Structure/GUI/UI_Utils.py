@@ -298,13 +298,15 @@ def show_starfield_message_box(
                 return btn_text
         return ""
     elif yes_no:
-        btn_yes = msg_box.addButton("Ja", QMessageBox.ButtonRole.YesRole)
-        btn_no = msg_box.addButton("Nein", QMessageBox.ButtonRole.NoRole)
+        from Structure.Language_Manager import tr
+        btn_yes = msg_box.addButton(tr(130), QMessageBox.ButtonRole.YesRole)
+        btn_no = msg_box.addButton(tr(131), QMessageBox.ButtonRole.NoRole)
         msg_box.setDefaultButton(btn_no)
         msg_box.exec()
         return msg_box.clickedButton() == btn_yes
     else:
-        msg_box.addButton("OK", QMessageBox.ButtonRole.AcceptRole)
+        from Structure.Language_Manager import tr
+        msg_box.addButton(tr(132), QMessageBox.ButtonRole.AcceptRole)
         msg_box.exec()
         return True
 

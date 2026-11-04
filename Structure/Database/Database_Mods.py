@@ -102,6 +102,9 @@ def get_mods_for_update_view(mode: str = "updates") -> list[dict]:
     - 'reinstall': Alle installierten Mods der Plattform Creations (Platform = 1, State = 1).
     - 'restore': Alle deinstallierten/entfernten Mods der Plattform Creations (Platform = 1, State = 2).
     """
+    from Structure.Language_Manager import get_language_manager
+    lang_code = get_language_manager().active_code
+
     base_select = """
         SELECT 
             m.ID, 
@@ -128,7 +131,7 @@ def get_mods_for_update_view(mode: str = "updates") -> list[dict]:
             mu.Date_update,
             mu.Version_update,
             mu.State_update,
-            mus.State AS State_update_name
+            t_mus.Content AS State_update_name
         FROM Mods m
         JOIN Mods_State ms ON m.State = ms.ID
         LEFT JOIN Platforms p ON m.Platform = p.ID
@@ -136,6 +139,8 @@ def get_mods_for_update_view(mode: str = "updates") -> list[dict]:
         LEFT JOIN Assessments a ON m.Assessment = a.ID
         LEFT JOIN Mods_Updates mu ON m.ID = mu.Mod_ID
         LEFT JOIN Mods_Updates_States mus ON mu.State_update = mus.ID
+        LEFT JOIN LOH_Languages l ON l.Language_Code = ?
+        LEFT JOIN LOH_Languages_Translations t_mus ON mus.ID_Node = t_mus.ID_Node AND t_mus.ID_Language = l.ID
     """
 
     mode_clean = (mode or "updates").lower().strip()
@@ -193,7 +198,7 @@ def get_mods_for_update_view(mode: str = "updates") -> list[dict]:
     try:
         conn = get_db_connection()
         cursor = conn.cursor()
-        cursor.execute(query)
+        cursor.execute(query, (lang_code,))
         return [dict(row) for row in cursor.fetchall()]
     except sqlite3.Error as e:
         logging.error(f"Fehler beim Abrufen der Mods für Modus '{mode_clean}': {e}")

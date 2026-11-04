@@ -49,14 +49,15 @@ def _resolve_state_id(val: str | int) -> int | None:
 
 
 def get_execution_state_text(state_id: int | None) -> str:
-    """Liefert den Klartext-Status aus LOH_Executions_States zur übergebenen ID."""
+    """Liefert den lokalisierten Status aus LOH_Executions_States zur übergebenen ID."""
     if state_id is None:
         return ""
     try:
+        from Structure.Language_Manager import tr
         with db_cursor(auto_commit=False) as cursor:
-            cursor.execute("SELECT State FROM LOH_Executions_States WHERE ID = ?", (state_id,))
+            cursor.execute("SELECT ID_Node FROM LOH_Executions_States WHERE ID = ?", (state_id,))
             row = cursor.fetchone()
-            return row["State"] if row else ""
+            return tr(row["ID_Node"]) if row and row["ID_Node"] else ""
     except Exception:
         return ""
 
@@ -171,17 +172,22 @@ def update_script_execution_state(script_name: str, state: int | None, reason: s
 def get_script_last_execution(script_name: str) -> dict | None:
     """
     Liest den letzten protokollierten Ausführungszeitpunkt eines Skripts aus LOH_Executions aus,
-    inklusive aufgelöstem State-Namen.
+    inklusive relational gejointem State-Namen in aktiver Sprache.
     """
     init_loh_executions_table()
     try:
+        from Structure.Language_Manager import get_language_manager
+        lang_code = get_language_manager().active_code
         with db_cursor(auto_commit=False) as cursor:
             cursor.execute("""
-                SELECT e.Script_Name, e.Date, e.Time_Start, e.Time_End, e.State, s.State AS State_name
+                SELECT e.Script_Name, e.Date, e.Time_Start, e.Time_End, e.State,
+                       s.ID_Node, t.Content AS State_name
                 FROM LOH_Executions e
                 LEFT JOIN LOH_Executions_States s ON e.State = s.ID
+                LEFT JOIN LOH_Languages l ON l.Language_Code = ?
+                LEFT JOIN LOH_Languages_Translations t ON s.ID_Node = t.ID_Node AND t.ID_Language = l.ID
                 WHERE e.Script_Name = ?
-            """, (script_name,))
+            """, (lang_code, script_name))
             row = cursor.fetchone()
             if row:
                 d = dict(row)
@@ -197,13 +203,17 @@ def get_incomplete_mods_updates() -> list[dict]:
     """Prüft, ob in Mods_Updates Zeilen existieren, welche einen Status eingetragen haben."""
     ensure_mods_updates_schema()
     try:
+        from Structure.Language_Manager import get_language_manager
+        lang_code = get_language_manager().active_code
         with db_cursor(auto_commit=False) as cur:
             cur.execute("""
-                SELECT mu.*, mus.State AS State_name 
+                SELECT mu.*, mus.ID_Node, t.Content AS State_name 
                 FROM Mods_Updates mu
                 LEFT JOIN Mods_Updates_States mus ON mu.State_update = mus.ID
+                LEFT JOIN LOH_Languages l ON l.Language_Code = ?
+                LEFT JOIN LOH_Languages_Translations t ON mus.ID_Node = t.ID_Node AND t.ID_Language = l.ID
                 WHERE mu.State_update IS NOT NULL
-            """)
+            """, (lang_code,))
             return [dict(row) for row in cur.fetchall()]
     except sqlite3.Error as e:
         logging.error(f"Fehler bei get_incomplete_mods_updates: {e}")

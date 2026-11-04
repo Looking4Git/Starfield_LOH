@@ -17,6 +17,7 @@ from PySide6.QtCore import Qt, QPoint, Signal, QEvent
 from Structure.Paths import APP_ROOT
 from Structure.Database import get_mod_image
 from Structure.GUI.UI_Utils import load_mod_preview_pixmap
+from Structure.Language_Manager import tr, tr_fmt, get_language_manager
 
 
 class ModUpdateCard(QFrame):
@@ -85,7 +86,7 @@ class ModUpdateCard(QFrame):
 
     def _load_thumbnail(self):
         if not self.mod_id:
-            self.lbl_thumbnail.setText("Kein Bild")
+            self.lbl_thumbnail.setText(tr(199))
             return
 
         try:
@@ -98,7 +99,12 @@ class ModUpdateCard(QFrame):
                 return
         except Exception:
             pass
-        self.lbl_thumbnail.setText("Kein Bild")
+        self.lbl_thumbnail.setText(tr(199))
+
+    def retranslate_ui(self):
+        """Aktualisiert dynamische Texte der Kachel bei Sprachwechsel."""
+        if not self.lbl_thumbnail.pixmap():
+            self.lbl_thumbnail.setText(tr(199))
 
     def set_status_updating(self):
         """Aktualisiert das Statusfeld auf Update gestartet (Icon_Update in Starfield Gelb)."""
@@ -150,6 +156,7 @@ class Window_Mod_Update_Overlay(QWidget):
 
         self.setup_window_properties()
         self.setup_ui()
+        get_language_manager().language_changed.connect(self.retranslate_ui)
 
     def setup_window_properties(self):
         # Always on top + Frameless Window + kein Fokus-Raub (Starfield behält permanent den Fokus)
@@ -207,7 +214,7 @@ class Window_Mod_Update_Overlay(QWidget):
         header_text_layout.setSpacing(2)
 
         # Titel "Starfield LOH Mod Update"
-        self.lbl_title = QLabel("Starfield LOH Mod Update", self.main_container)
+        self.lbl_title = QLabel(tr(195), self.main_container)
         self.lbl_title.setStyleSheet("""
             color: #D7A64B;
             font-size: 15px;
@@ -218,7 +225,7 @@ class Window_Mod_Update_Overlay(QWidget):
 
         # Zähler "0 von X Mods aktualisiert" in Starfield Creations Cyan (#25A4BA)
         total = len(self.selected_mods)
-        self.lbl_counter = QLabel(f"0 von {total} Mods aktualisiert", self.main_container)
+        self.lbl_counter = QLabel(tr_fmt(196, completed=0, total=total), self.main_container)
         self.lbl_counter.setStyleSheet("""
             color: #25A4BA;
             font-size: 13px;
@@ -232,7 +239,7 @@ class Window_Mod_Update_Overlay(QWidget):
         self.btn_close = QPushButton("✕", self.main_container)
         self.btn_close.setFixedSize(26, 24)
         self.btn_close.setCursor(Qt.CursorShape.PointingHandCursor)
-        self.btn_close.setToolTip("Overlay schließen")
+        self.btn_close.setToolTip(tr(197))
         self.btn_close.setStyleSheet("""
             QPushButton {
                 background-color: rgba(220, 53, 69, 0.15);
@@ -328,7 +335,7 @@ class Window_Mod_Update_Overlay(QWidget):
         container_layout.addWidget(self.stacked_widget)
 
         # Footer-Hinweis in Starfield Creations Cyan (#25A4BA)
-        self.lbl_footer = QLabel("Ziehen zum Verschieben  •  Unterer Rand zum Skalieren", self.main_container)
+        self.lbl_footer = QLabel(tr(198), self.main_container)
         self.lbl_footer.setAlignment(Qt.AlignmentFlag.AlignCenter)
         self.lbl_footer.setStyleSheet("color: #25A4BA; font-size: 11px; font-weight: 500; padding-top: 2px;")
         container_layout.addWidget(self.lbl_footer)
@@ -358,40 +365,33 @@ class Window_Mod_Update_Overlay(QWidget):
         card_layout.setSpacing(10)
 
         # Überschrift (weiß, fett, 13px)
-        lbl_headline = QLabel("Wollen Sie wirklich beenden?", card)
-        lbl_headline.setStyleSheet("""
+        self.lbl_abort_headline = QLabel(tr(200), card)
+        self.lbl_abort_headline.setStyleSheet("""
             color: #ffffff;
             font-size: 13px;
             font-weight: bold;
         """)
-        card_layout.addWidget(lbl_headline)
+        card_layout.addWidget(self.lbl_abort_headline)
 
         # Absatz 1 (hellgrau #ECECEC, normal, 13px)
-        lbl_p1 = QLabel(
-            "Wenn Sie diesen Dialog beenden, dann kann der Starfield LOH das Update nicht mehr weiter überwachen. "
-            "Es besteht die Gefahr, dass es zu Dateninkonsistenzen zwischen Starfield und der Starfield LOH Datenbank kommt.",
-            card
-        )
-        lbl_p1.setWordWrap(True)
-        lbl_p1.setStyleSheet("""
+        self.lbl_abort_p1 = QLabel(tr(201), card)
+        self.lbl_abort_p1.setWordWrap(True)
+        self.lbl_abort_p1.setStyleSheet("""
             color: #ECECEC;
             font-size: 13px;
             font-weight: normal;
         """)
-        card_layout.addWidget(lbl_p1)
+        card_layout.addWidget(self.lbl_abort_p1)
 
         # Absatz 2 (hellgrau #ECECEC, normal, 13px)
-        lbl_p2 = QLabel(
-            "Der Starfield LOH versucht nach Möglichkeit ein automatisches Rollback der deinstallierten Mods durchzuführen.",
-            card
-        )
-        lbl_p2.setWordWrap(True)
-        lbl_p2.setStyleSheet("""
+        self.lbl_abort_p2 = QLabel(tr(202), card)
+        self.lbl_abort_p2.setWordWrap(True)
+        self.lbl_abort_p2.setStyleSheet("""
             color: #ECECEC;
             font-size: 13px;
             font-weight: normal;
         """)
-        card_layout.addWidget(lbl_p2)
+        card_layout.addWidget(self.lbl_abort_p2)
 
         layout.addWidget(card)
 
@@ -401,7 +401,7 @@ class Window_Mod_Update_Overlay(QWidget):
         btn_layout.setSpacing(8)
 
         # Button 'Fortfahren' im Starfield Cyan (#25A4BA)
-        self.btn_resume = QPushButton("Fortfahren", page)
+        self.btn_resume = QPushButton(tr(203), page)
         self.btn_resume.setCursor(Qt.CursorShape.PointingHandCursor)
         self.btn_resume.setFixedHeight(34)
         self.btn_resume.setStyleSheet("""
@@ -423,7 +423,7 @@ class Window_Mod_Update_Overlay(QWidget):
         btn_layout.addWidget(self.btn_resume)
 
         # Button 'Beenden' im Starfield Rot (#C72138)
-        self.btn_abort_confirm = QPushButton("Beenden", page)
+        self.btn_abort_confirm = QPushButton(tr(204), page)
         self.btn_abort_confirm.setCursor(Qt.CursorShape.PointingHandCursor)
         self.btn_abort_confirm.setFixedHeight(34)
         self.btn_abort_confirm.setStyleSheet("""
@@ -473,45 +473,38 @@ class Window_Mod_Update_Overlay(QWidget):
         card_layout.setSpacing(10)
 
         # Überschrift (weiß, fett, 13px)
-        lbl_headline = QLabel("Alle Updates abgeschlossen", card)
-        lbl_headline.setStyleSheet("""
+        self.lbl_comp_headline = QLabel(tr(205), card)
+        self.lbl_comp_headline.setStyleSheet("""
             color: #ffffff;
             font-size: 13px;
             font-weight: bold;
         """)
-        card_layout.addWidget(lbl_headline)
+        card_layout.addWidget(self.lbl_comp_headline)
 
         # Absatz 1 (hellgrau #ECECEC, normal, 13px)
-        lbl_p1 = QLabel(
-            "Alle geplanten Mod Updates wurden erfolgreich abgeschlossen. "
-            "Wenn Sie wollen können Sie weitere neue Mods installieren.",
-            card
-        )
-        lbl_p1.setWordWrap(True)
-        lbl_p1.setStyleSheet("""
+        self.lbl_comp_p1 = QLabel(tr(206), card)
+        self.lbl_comp_p1.setWordWrap(True)
+        self.lbl_comp_p1.setStyleSheet("""
             color: #ECECEC;
             font-size: 13px;
             font-weight: normal;
         """)
-        card_layout.addWidget(lbl_p1)
+        card_layout.addWidget(self.lbl_comp_p1)
 
         # Absatz 2 (hellgrau #ECECEC, normal, 13px)
-        lbl_p2 = QLabel(
-            "Beenden Sie danach bitte Starfield und kehren Sie in den Starfield LOH zurück.",
-            card
-        )
-        lbl_p2.setWordWrap(True)
-        lbl_p2.setStyleSheet("""
+        self.lbl_comp_p2 = QLabel(tr(207), card)
+        self.lbl_comp_p2.setWordWrap(True)
+        self.lbl_comp_p2.setStyleSheet("""
             color: #ECECEC;
             font-size: 13px;
             font-weight: normal;
         """)
-        card_layout.addWidget(lbl_p2)
+        card_layout.addWidget(self.lbl_comp_p2)
 
         layout.addWidget(card)
 
         # 2. Schaltfläche 'Beenden' im Starfield Cyan (#25A4BA)
-        self.btn_completed_close = QPushButton("Beenden", page)
+        self.btn_completed_close = QPushButton(tr(208), page)
         self.btn_completed_close.setCursor(Qt.CursorShape.PointingHandCursor)
         self.btn_completed_close.setFixedHeight(34)
         self.btn_completed_close.setStyleSheet("""
@@ -569,13 +562,38 @@ class Window_Mod_Update_Overlay(QWidget):
                     card._is_completed = True
         completed = sum(1 for c in self.card_widgets if getattr(c, "_is_completed", False))
         total = len(self.card_widgets)
-        self.lbl_counter.setText(f"{completed} von {total} Mods aktualisiert")
+        self.lbl_counter.setText(tr_fmt(196, completed=completed, total=total))
 
     def show_completion_view(self):
         """Schaltet auf die Abschlussmeldung im Overlay um."""
         total = len(self.selected_mods)
-        self.lbl_counter.setText(f"{total} von {total} Mods aktualisiert")
+        self.lbl_counter.setText(tr_fmt(196, completed=total, total=total))
         self.stacked_widget.setCurrentIndex(2)
+
+    def retranslate_ui(self):
+        """Aktualisiert alle UI-Texte des Overlays bei Sprachwechsel."""
+        self.lbl_title.setText(tr(195))
+        completed = sum(1 for c in self.card_widgets if getattr(c, "_is_completed", False))
+        total = len(self.card_widgets)
+        self.lbl_counter.setText(tr_fmt(196, completed=completed, total=total))
+        self.btn_close.setToolTip(tr(197))
+        self.lbl_footer.setText(tr(198))
+
+        for card in self.card_widgets:
+            card.retranslate_ui()
+
+        if hasattr(self, "lbl_abort_headline"):
+            self.lbl_abort_headline.setText(tr(200))
+            self.lbl_abort_p1.setText(tr(201))
+            self.lbl_abort_p2.setText(tr(202))
+            self.btn_resume.setText(tr(203))
+            self.btn_abort_confirm.setText(tr(204))
+
+        if hasattr(self, "lbl_comp_headline"):
+            self.lbl_comp_headline.setText(tr(205))
+            self.lbl_comp_p1.setText(tr(206))
+            self.lbl_comp_p2.setText(tr(207))
+            self.btn_completed_close.setText(tr(208))
 
     def _is_on_bottom_border(self, local_y: int) -> bool:
         """Prüft, ob sich die Maus im unteren Resize-Bereich befindet."""
@@ -626,6 +644,10 @@ class Window_Mod_Update_Overlay(QWidget):
         return super().eventFilter(watched, event)
 
     def closeEvent(self, event):
+        try:
+            get_language_manager().language_changed.disconnect(self.retranslate_ui)
+        except Exception:
+            pass
         self.closed.emit()
         super().closeEvent(event)
 

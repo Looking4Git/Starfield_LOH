@@ -209,3 +209,8 @@ Wir arbeiten iterativ und meilensteinorientiert. Die KI und der Entwickler gener
 
 - [ ] **Phase ??: Tooltips & UI-Bedienhilfen**
   - [ ] Flächendeckende Prüfung und Ergänzung von leicht verständlichen Tooltips für alle Kacheln, Buttons, Tabellenköpfe und Eingabefelder
+
+- [ ] **Phase ??: Technische Code-Bereinigung & Pfad-Harmonisierung (GRAPHICS_DIR)**
+  - [ ] Projektweites Ersetzen von historisch gewachsenem `os.path.join(APP_ROOT, "Graphics", ...)` durch die offizielle Pfadkonstante `GRAPHICS_DIR` aus [`Structure/Paths.py`](file:///d:/Starfield_LOH/Structure/Paths.py)
+  - [ ] Betrifft gezielt `Page_Mods.py`, `Page_LoadOrder.py`, `Page_Update.py` und `Window_Mod_Update_Overlay.py`
+  - [ ] Sicherstellung einer durchgängigen Pfad-Disziplin ohne hardcodierte Verzeichnisstrings im GUI-Code

@@ -223,3 +223,7 @@ def get_language_manager() -> LanguageManager:
     """Gibt die Singleton-Instanz des LanguageManagers zurück."""
     return LanguageManager.get_instance()
 
+
+# Globale Modul-Instanz für bequemen Direktimport (z. B. language_manager.language_changed)
+language_manager = LanguageManager.get_instance()
+

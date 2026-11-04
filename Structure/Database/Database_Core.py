@@ -159,22 +159,21 @@ def ensure_mods_updates_schema(conn: sqlite3.Connection = None) -> None:
         cur.execute("""
             CREATE TABLE IF NOT EXISTS Mods_Updates_States (
                 ID INTEGER PRIMARY KEY,
-                State TEXT NOT NULL
+                ID_Node INTEGER NOT NULL REFERENCES LOH_Languages_Nodes(ID)
             );
         """)
         cur.executemany("""
-            INSERT OR REPLACE INTO Mods_Updates_States (ID, State) VALUES (?, ?);
+            INSERT OR REPLACE INTO Mods_Updates_States (ID, ID_Node) VALUES (?, ?);
         """, [
-            (1, 'aus Plugins.txt entfernt'),
-            (2, 'aus Plugins.txt und ContentCatalog.txt entfernt'),
-            (3, 'Mod deinstalliert'),
-            (4, 'Update wird installiert'),
-            (5, 'Update abgeschlossen'),
-            (6, 'Plugins.txt fehlt'),
-            (7, 'Spieledateien fehlen'),
-            (8, 'ContentCatalog.txt fehlt'),
-            (9, 'Plugins.txt ergänzt'),
-            (10, 'Rollback erfolgreich')
+            (1, 222),
+            (2, 223),
+            (3, 224),
+            (4, 225),
+            (5, 226),
+            (6, 227),
+            (7, 228),
+            (8, 229),
+            (9, 230)
         ])
         cur.execute("""
             CREATE TABLE IF NOT EXISTS Mods_Updates (
@@ -320,26 +319,26 @@ def init_loh_executions_table() -> bool:
             # 1. Stammdatentabelle LOH_Executions_States anlegen und befüllen
             cursor.execute("""
                 CREATE TABLE IF NOT EXISTS LOH_Executions_States (
-                    ID    INTEGER PRIMARY KEY,
-                    State TEXT NOT NULL
+                    ID      INTEGER PRIMARY KEY,
+                    ID_Node INTEGER NOT NULL REFERENCES LOH_Languages_Nodes(ID)
                 );
             """)
             seed_states = [
-                (1, "Mods deinstalliert"),
-                (2, "Updates unvollständig"),
-                (3, "Updates vollständig"),
-                (4, "Update erfolgreich"),
-                (5, "Update manuell abgebrochen"),
-                (6, "Rollback gestartet"),
-                (7, "Rollback Mods wieder hergestellt"),
-                (8, "Rollback ContentCatalog.txt wieder hergestellt"),
-                (9, "Rollback Plugins.txt wieder hergestellt"),
-                (10, "Rollback erfolgreich"),
-                (11, "Validierung fehlerhaft"),
-                (12, "Validierung erfolgreich"),
-                (13, "Update / Rollback erfolgreich"),
+                (1, 209),
+                (2, 210),
+                (3, 211),
+                (4, 212),
+                (5, 213),
+                (6, 214),
+                (7, 215),
+                (8, 216),
+                (9, 217),
+                (10, 218),
+                (11, 219),
+                (12, 220),
+                (13, 221),
             ]
-            cursor.executemany("INSERT OR REPLACE INTO LOH_Executions_States (ID, State) VALUES (?, ?);", seed_states)
+            cursor.executemany("INSERT OR REPLACE INTO LOH_Executions_States (ID, ID_Node) VALUES (?, ?);", seed_states)
 
             # 2. LOH_Executions anlegen bzw. migrieren
             cursor.execute("PRAGMA table_info(LOH_Executions)")

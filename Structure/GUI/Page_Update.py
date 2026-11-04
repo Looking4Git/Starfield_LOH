@@ -16,7 +16,9 @@ from Structure.Database import (
     update_mod_nexus_id,
     get_all_mods_updates,
 )
-from Structure.Paths import APP_ROOT
+from Structure.Paths import APP_ROOT, GRAPHICS_DIR
+from Structure.Language_Manager import tr, tr_fmt, get_language_manager
+from Structure.GUI.UI_Theme import get_theme_color
 from Structure.GUI.UI_Utils import (
     make_button_premium,
     load_mod_preview_pixmap,
@@ -44,10 +46,10 @@ class CheckboxHeaderView(QHeaderView):
         super().__init__(orientation, parent)
         self.target_column = target_column
         self.is_checked = True
-        self.check_icon_path = os.path.join(APP_ROOT, "Graphics", "Icon_Check.svg")
+        self.check_icon_path = os.path.join(GRAPHICS_DIR, "Icon_Check.svg")
         self.check_pixmap = None
         if os.path.exists(self.check_icon_path):
-            self.check_pixmap = QPixmap(self.check_icon_path).scaled(10, 10, Qt.AspectRatioMode.KeepAspectRatio, Qt.TransformationMode.SmoothTransformation)
+            self.check_pixmap = QPixmap(self.check_icon_path).scaled(12, 12, Qt.AspectRatioMode.KeepAspectRatio, Qt.TransformationMode.SmoothTransformation)
 
     def set_checked(self, checked: bool):
         if self.is_checked != checked:
@@ -61,7 +63,7 @@ class CheckboxHeaderView(QHeaderView):
 
         if logicalIndex == self.target_column:
             box_size = 14
-            x = rect.x() + 8
+            x = rect.x() + 4
             y = rect.y() + (rect.height() - box_size) // 2
             box_rect = QRect(x, y, box_size, box_size)
 
@@ -69,18 +71,24 @@ class CheckboxHeaderView(QHeaderView):
             painter.setRenderHint(QPainter.RenderHint.Antialiasing)
             if not self.isEnabled():
                 painter.setOpacity(0.5)
+
+            color_brand = get_theme_color("ACCENT_BRAND", "#D7A64B")
+            color_hover = get_theme_color("ACCENT_ACTION_HOVER", "#5B7A9E")
+            color_surface = get_theme_color("SURFACE_PRIMARY", "#FFFFFF")
+            color_disabled = get_theme_color("SURFACE_DISABLED", "#30363D")
+
             if self.is_checked:
-                painter.setBrush(QColor("#D7A64B"))  # Starfield Gelb
-                painter.setPen(QColor("#5b7a9e"))
-                painter.drawRoundedRect(box_rect, 2, 2)
+                painter.setBrush(color_brand)
+                painter.setPen(color_hover)
+                painter.drawRect(box_rect)
                 if self.check_pixmap:
                     px = x + (box_size - self.check_pixmap.width()) // 2
                     py = y + (box_size - self.check_pixmap.height()) // 2
                     painter.drawPixmap(px, py, self.check_pixmap)
             else:
-                painter.setBrush(QColor("#ffffff") if self.isEnabled() else QColor("#30363d"))
-                painter.setPen(QColor("#5b7a9e"))
-                painter.drawRoundedRect(box_rect, 2, 2)
+                painter.setBrush(color_surface if self.isEnabled() else color_disabled)
+                painter.setPen(color_hover)
+                painter.drawRect(box_rect)
             painter.restore()
 
     def mousePressEvent(self, event):
@@ -127,6 +135,7 @@ class Page_Update(QWidget):
         self.setObjectName("Page_Update")
         self.current_mode = "updates"
         self.setup_ui()
+        get_language_manager().language_changed.connect(self.retranslate_ui)
 
     def showEvent(self, event):
         super().showEvent(event)
@@ -155,7 +164,7 @@ class Page_Update(QWidget):
                 self.btn_resolve_update_status.setEnabled(False)
             if hasattr(self, "btn_start_update") and self.btn_start_update:
                 self.btn_start_update.setEnabled(False)
-                self.btn_start_update.setToolTip("Update läuft bereits")
+                self.btn_start_update.setToolTip(tr(171))
             return
 
         # 2. Warteposition / Validierungsfehler
@@ -164,7 +173,7 @@ class Page_Update(QWidget):
                 self.btn_resolve_update_status.setEnabled(True)
             if hasattr(self, "btn_start_update") and self.btn_start_update:
                 self.btn_start_update.setEnabled(False)
-                self.btn_start_update.setToolTip("Update-Prüfung erforderlich")
+                self.btn_start_update.setToolTip(tr(172))
             return
 
         # In allen regulären Zuständen ist 'Update prüfen' deaktiviert
@@ -177,7 +186,7 @@ class Page_Update(QWidget):
         if not env_ready:
             if hasattr(self, "btn_start_update") and self.btn_start_update:
                 self.btn_start_update.setEnabled(False)
-                self.btn_start_update.setToolTip(reason if reason else "Auf diesem System gesperrt")
+                self.btn_start_update.setToolTip(reason if reason else tr(174))
             return
 
         # 4. Checkbox-Auswahl prüfen
@@ -192,7 +201,7 @@ class Page_Update(QWidget):
         if not has_checked_mods:
             if hasattr(self, "btn_start_update") and self.btn_start_update:
                 self.btn_start_update.setEnabled(False)
-                self.btn_start_update.setToolTip("Keine Mods für das Update ausgewählt")
+                self.btn_start_update.setToolTip(tr(173))
             return
 
         # 5. Normalzustand / Bereit
@@ -227,12 +236,34 @@ class Page_Update(QWidget):
         self.current_mod_id = ""
         self.current_mod_data = None
 
+        # Überschriften referenzieren
+        self.lbl_filter = ui.findChild(QLabel, "lbl_filter")
+        self.lbl_details = ui.findChild(QLabel, "lbl_details")
+        self.lbl_install_process = ui.findChild(QLabel, "lbl_install_process")
+
+        # Labels referenzieren
+        self.lbl_mode_filter_label = ui.findChild(QLabel, "lbl_mode_filter_label")
+        self.lbl_name_label = ui.findChild(QLabel, "lbl_name_label")
+        self.lbl_name_catalog_label = ui.findChild(QLabel, "lbl_name_catalog_label")
+        self.lbl_id_catalog_label = ui.findChild(QLabel, "lbl_id_catalog_label")
+        self.lbl_author_label = ui.findChild(QLabel, "lbl_author_label")
+        self.lbl_id_nexus_label = ui.findChild(QLabel, "lbl_id_nexus_label")
+        self.lbl_url_label = ui.findChild(QLabel, "lbl_url_label")
+        self.lbl_date_inst_label = ui.findChild(QLabel, "lbl_date_inst_label")
+        self.lbl_date_avail_label = ui.findChild(QLabel, "lbl_date_avail_label")
+        self.lbl_ver_inst_label = ui.findChild(QLabel, "lbl_ver_inst_label")
+        self.lbl_ver_avail_label = ui.findChild(QLabel, "lbl_ver_avail_label")
+        self.lbl_note_label = ui.findChild(QLabel, "lbl_note_label")
+        self.lbl_image_label = ui.findChild(QLabel, "lbl_image_label")
+        self.lbl_update_label = ui.findChild(QLabel, "lbl_update_label")
+
         # Filter "Anzeige" initialisieren
         self.cmb_mode_filter = ui.findChild(QComboBox, "cmb_mode_filter")
         if self.cmb_mode_filter:
-            self.cmb_mode_filter.addItem("Updates", "updates")
-            self.cmb_mode_filter.addItem("Reinstallation", "reinstall")
-            self.cmb_mode_filter.addItem("Wiederherstellung", "restore")
+            self.cmb_mode_filter.addItem(tr(161), "updates")
+            self.cmb_mode_filter.addItem(tr(162), "reinstall")
+            self.cmb_mode_filter.addItem(tr(163), "restore")
+            self.cmb_mode_filter.setCurrentIndex(0)
             self.cmb_mode_filter.currentIndexChanged.connect(self.on_mode_filter_changed)
 
         # Details-Felder referenzieren
@@ -255,17 +286,17 @@ class Page_Update(QWidget):
 
         self.btn_open_url = ui.findChild(QPushButton, "btn_open_url")
         if self.btn_open_url:
-            make_button_premium(self.btn_open_url, os.path.join(APP_ROOT, "Graphics", "Icon_Downstream.svg"), "Öffnen")
+            make_button_premium(self.btn_open_url, os.path.join(APP_ROOT, "Graphics", "Icon_Downstream.svg"), tr(164))
             self.btn_open_url.clicked.connect(self.open_mod_url)
 
         self.btn_save = ui.findChild(QPushButton, "btn_save_detail")
         if self.btn_save:
-            make_button_premium(self.btn_save, os.path.join(APP_ROOT, "Graphics", "Icon_Save.svg"), "Speichern")
+            make_button_premium(self.btn_save, os.path.join(APP_ROOT, "Graphics", "Icon_Save.svg"), tr(166))
             self.btn_save.clicked.connect(self.save_detail_data)
 
         self.btn_discard = ui.findChild(QPushButton, "btn_discard_detail")
         if self.btn_discard:
-            make_button_premium(self.btn_discard, os.path.join(APP_ROOT, "Graphics", "Icon_Discard.svg"), "Verwerfen")
+            make_button_premium(self.btn_discard, os.path.join(APP_ROOT, "Graphics", "Icon_Discard.svg"), tr(165))
             self.btn_discard.clicked.connect(self.discard_detail_data)
 
         self.btn_start_update = ui.findChild(QPushButton, "btn_start_update")
@@ -273,7 +304,7 @@ class Page_Update(QWidget):
             make_button_premium(
                 self.btn_start_update,
                 os.path.join(APP_ROOT, "Graphics", "Icon_Update.svg"),
-                "Update starten",
+                tr(167),
                 centered=False,
                 variant="blue"
             )
@@ -285,7 +316,7 @@ class Page_Update(QWidget):
             make_button_premium(
                 self.btn_resolve_update_status,
                 os.path.join(APP_ROOT, "Graphics", "Icon_Update.svg"),
-                "Update prüfen",
+                tr(168),
                 centered=False,
                 variant="red"
             )
@@ -312,6 +343,80 @@ class Page_Update(QWidget):
         self.table_view.setModel(self.proxy_model)
         self.table_view.selectionModel().selectionChanged.connect(self.on_row_selected)
 
+    def retranslate_ui(self):
+        """Aktualisiert alle UI-Texte, Labels, Buttons und Tooltips bei Sprachwechsel."""
+        # 1. Abschnittsüberschriften (Length = 35)
+        if hasattr(self, 'lbl_filter') and self.lbl_filter:
+            self.lbl_filter.setText(tr(144))
+        if hasattr(self, 'lbl_details') and self.lbl_details:
+            self.lbl_details.setText(tr(145))
+        if hasattr(self, 'lbl_install_process') and self.lbl_install_process:
+            self.lbl_install_process.setText(tr(146))
+
+        # 2. Formular-Labels (Length = 13)
+        if hasattr(self, 'lbl_mode_filter_label') and self.lbl_mode_filter_label:
+            self.lbl_mode_filter_label.setText(tr(147))
+        if hasattr(self, 'lbl_name_label') and self.lbl_name_label:
+            self.lbl_name_label.setText(tr(148))
+        if hasattr(self, 'lbl_name_catalog_label') and self.lbl_name_catalog_label:
+            self.lbl_name_catalog_label.setText(tr(149))
+        if hasattr(self, 'lbl_id_catalog_label') and self.lbl_id_catalog_label:
+            self.lbl_id_catalog_label.setText(tr(150))
+        if hasattr(self, 'lbl_author_label') and self.lbl_author_label:
+            self.lbl_author_label.setText(tr(151))
+        if hasattr(self, 'lbl_id_nexus_label') and self.lbl_id_nexus_label:
+            self.lbl_id_nexus_label.setText(tr(152))
+        if hasattr(self, 'lbl_url_label') and self.lbl_url_label:
+            self.lbl_url_label.setText(tr(153))
+        if hasattr(self, 'lbl_date_inst_label') and self.lbl_date_inst_label:
+            self.lbl_date_inst_label.setText(tr(154))
+        if hasattr(self, 'lbl_date_avail_label') and self.lbl_date_avail_label:
+            self.lbl_date_avail_label.setText(tr(155))
+        if hasattr(self, 'lbl_ver_inst_label') and self.lbl_ver_inst_label:
+            self.lbl_ver_inst_label.setText(tr(156))
+        if hasattr(self, 'lbl_ver_avail_label') and self.lbl_ver_avail_label:
+            self.lbl_ver_avail_label.setText(tr(157))
+        if hasattr(self, 'lbl_note_label') and self.lbl_note_label:
+            self.lbl_note_label.setText(tr(158))
+        if hasattr(self, 'lbl_image_label') and self.lbl_image_label:
+            self.lbl_image_label.setText(tr(159))
+        if hasattr(self, 'lbl_update_label') and self.lbl_update_label:
+            self.lbl_update_label.setText(tr(160))
+
+        # 3. Combobox Filter-Modus (Length = 25)
+        if hasattr(self, 'cmb_mode_filter') and self.cmb_mode_filter and self.cmb_mode_filter.count() >= 3:
+            cur_idx = self.cmb_mode_filter.currentIndex()
+            self.cmb_mode_filter.blockSignals(True)
+            self.cmb_mode_filter.setItemText(0, tr(161))
+            self.cmb_mode_filter.setItemText(1, tr(162))
+            self.cmb_mode_filter.setItemText(2, tr(163))
+            self.cmb_mode_filter.setCurrentIndex(cur_idx)
+            self.cmb_mode_filter.blockSignals(False)
+
+        # 4. Buttons
+        if hasattr(self, 'btn_open_url') and self.btn_open_url:
+            self.btn_open_url.setText(tr(164))
+        if hasattr(self, 'btn_discard') and self.btn_discard:
+            self.btn_discard.setText(tr(165))
+        if hasattr(self, 'btn_save') and self.btn_save:
+            self.btn_save.setText(tr(166))
+        if hasattr(self, 'btn_start_update') and self.btn_start_update:
+            self.btn_start_update.setText(tr(167))
+        if hasattr(self, 'btn_resolve_update_status') and self.btn_resolve_update_status:
+            self.btn_resolve_update_status.setText(tr(168))
+
+        # 5. Tabellen-Header & Tooltips
+        self.update_header_labels()
+        self.apply_environment_security()
+
+        # 6. Fallback Vorschaubild wenn leer
+        if hasattr(self, 'lbl_preview_image') and self.lbl_preview_image:
+            if not self.lbl_preview_image.pixmap() or self.lbl_preview_image.pixmap().isNull():
+                self.lbl_preview_image.setText(tr(170))
+
+        # 7. Daten neu laden (aktualisiert Tabelle mit SQL-Join-Status & Update-Feedback in aktiver Sprache)
+        self.load_data()
+
     def update_scrollbar_visibility(self, min_val, max_val):
         vsb = self.scroll_area_detail.verticalScrollBar()
         needed = min_val < max_val
@@ -337,8 +442,19 @@ class Page_Update(QWidget):
             from Structure.Paths import get_setting
             if get_setting("Auto_Save", 0) == 1 and getattr(self, "current_mod_id", None):
                 self.save_detail_data()
-            self.current_mode = self.cmb_mode_filter.currentData() or "updates"
+            mode_map = {0: "updates", 1: "reinstall", 2: "restore"}
+            self.current_mode = mode_map.get(self.cmb_mode_filter.currentIndex(), "updates")
             self.load_data()
+
+    def update_header_labels(self):
+        """Aktualisiert die Tabellenkopf-Texte und den Tooltip der Checkbox-Spalte."""
+        if hasattr(self, 'model') and self.model:
+            self.model.setHorizontalHeaderLabels([
+                tr(175), "", tr(177), tr(178), tr(179),
+                tr(180), tr(181), tr(182), tr(183), tr(184)
+            ])
+            if hasattr(self, 'header') and self.header:
+                self.header.setToolTip(tr(176))
 
     def get_active_backup_path(self) -> str | None:
         """Findet das aktive Sicherungsverzeichnis für Starfield_Mod_Update."""
@@ -363,8 +479,8 @@ class Page_Update(QWidget):
         if not backup_path:
             QMessageBox.warning(
                 self,
-                "Kein Sicherungsverzeichnis",
-                "Es konnte kein aktives Update-Sicherungsverzeichnis mit ContentCatalog.txt gefunden werden."
+                tr(187),
+                tr(188)
             )
             return
 
@@ -374,8 +490,8 @@ class Page_Update(QWidget):
             logging.error(f"Fehler bei resolve_update_status: {e}", exc_info=True)
             QMessageBox.critical(
                 self,
-                "Fehler beim Prüfen",
-                f"Beim Prüfen des Update-Status ist ein Fehler aufgetreten:\n{str(e)}"
+                tr(189),
+                tr_fmt(190, error=str(e))
             )
 
         self.load_data()
@@ -410,7 +526,7 @@ class Page_Update(QWidget):
         elif state_id in (1, 2, 3, 6, 7, 8, 9, 12):
             set_status_label(self.lbl_last_update_reason, reason, "status_warning")
         else:
-            fail_reason = reason if reason else "Nicht abgeschlossen"
+            fail_reason = reason if reason else tr(169)
             variant = "status_success" if time_end else "status_critical"
             set_status_label(self.lbl_last_update_reason, fail_reason, variant)
 
@@ -511,17 +627,15 @@ class Page_Update(QWidget):
                     item_status_update
                 ])
 
-            # Header-Beschriftungen setzen (mit Abstand für die Checkbox in Spalte 1)
-            self.model.setHorizontalHeaderLabels([
-                "ID", "       Update", "Name", "Installiert", "Version", "Verfügbar", "Version", "Update", "Version", "Status"
-            ])
+            # Header-Beschriftungen setzen (Spalte 1 ohne Text für Checkbox)
+            self.update_header_labels()
 
             self.model.itemChanged.connect(self.on_item_changed)
             self.proxy_model.setSourceModel(self.model)
 
             # Spaltenbreiten einrichten
             self.table_view.hideColumn(0)  # ID verbergen
-            self.table_view.setColumnWidth(1, 95)  # Update Checkbox + Label
+            self.table_view.setColumnWidth(1, 35)  # Update Checkbox linksbündig gefluchtet
             self.table_view.resizeColumnToContents(2)  # Name
             self.table_view.resizeColumnToContents(3)  # Installiert
             self.table_view.resizeColumnToContents(4)  # Version
@@ -606,33 +720,6 @@ class Page_Update(QWidget):
         if hasattr(self, "table_view") and self.table_view:
             self.table_view.viewport().update()
 
-    def update_mods_status_in_table(self, selected_mods: list[dict], status_name: str = "Mod deinstalliert"):
-        """Aktualisiert die Tabellenspalten Datum und Status für die übergebenen Mods in-place ohne Model-Neuaufbau."""
-        if not hasattr(self, "model") or self.model is None:
-            return
-
-        target_ids = {str(m.get("ID")) for m in selected_mods if m.get("ID")}
-        today_str = datetime.now().strftime("%d.%m.%Y")
-        today_sort = datetime.now().strftime("%Y-%m-%d")
-
-        for r in range(self.model.rowCount()):
-            item_id = self.model.item(r, 0)
-            if item_id and item_id.text() in target_ids:
-                # Spalte 7: Update Datum
-                item_date_update = self.model.item(r, 7)
-                if item_date_update:
-                    item_date_update.setText(today_str)
-                    item_date_update.setData(today_sort, self.SORT_ROLE)
-
-                # Spalte 9: Status
-                item_status = self.model.item(r, 9)
-                if item_status:
-                    item_status.setText(status_name)
-                    item_status.setData(status_name, self.SORT_ROLE)
-
-        if hasattr(self, "table_view") and self.table_view:
-            self.table_view.viewport().update()
-
     def on_row_selected(self, selected, deselected):
         from Structure.Paths import get_setting
         if not getattr(self, '_loading_data', False) and get_setting("Auto_Save", 0) == 1 and getattr(self, "current_mod_id", None):
@@ -688,7 +775,7 @@ class Page_Update(QWidget):
                 self.lbl_preview_image.setPixmap(scaled_pixmap)
                 self.lbl_preview_image.setText("")
             else:
-                self.lbl_preview_image.setText("Kein Bild vorhanden")
+                self.lbl_preview_image.setText(tr(170))
                 self.lbl_preview_image.setPixmap(QPixmap())
 
     def clear_detail_form(self):
@@ -707,7 +794,7 @@ class Page_Update(QWidget):
         self.inp_date_avail.clear()
         self.inp_ver_avail.clear()
         if self.lbl_preview_image:
-            self.lbl_preview_image.setText("Kein Bild vorhanden")
+            self.lbl_preview_image.setText(tr(170))
             self.lbl_preview_image.setPixmap(QPixmap())
 
     def open_mod_url(self):
@@ -822,8 +909,8 @@ class Page_Update(QWidget):
         if not selected_mods:
             QMessageBox.information(
                 self,
-                "Keine Mods ausgewählt",
-                "Bitte wählen Sie in der Tabelle mindestens eine Mod für das Update aus (Checkbox 'Update')."
+                tr(185),
+                tr(186)
             )
             return
 
@@ -858,16 +945,13 @@ class Page_Update(QWidget):
                 self.load_data()
                 QMessageBox.critical(
                     self,
-                    "Fehler bei der Deinstallation",
-                    "Die Deinstallation der Mods wurde aus Sicherheitsgründen abgebrochen (Integritätsprüfung für ContentCatalog.txt fehlgeschlagen).\n\n"
-                    "Ein automatisches Rollback wurde durchgeführt, um Datenverlust zu verhindern."
+                    tr(191),
+                    tr(192)
                 )
                 return
 
-            # Nach Deinstallation: Tabelle in-place auf 'Mod deinstalliert' aktualisieren und Checkboxen sperren
-            self.update_mods_status_in_table(selected_mods, status_name="Mod deinstalliert")
-            self.set_checkboxes_enabled(False)
-            self.update_last_execution_display()
+            # Nach Deinstallation: Tabelle sauber aus der Datenbank neu laden (inkl. gesperrter Checkboxen & Sprachstatus)
+            self.load_data()
 
             # Schritt 5: Overlay & Scanner starten
             if self.overlay_window is not None:
@@ -909,8 +993,8 @@ class Page_Update(QWidget):
             logging.error(f"Fehler beim Starten des Mod-Updates: {e}")
             QMessageBox.critical(
                 self,
-                "Fehler beim Update-Start",
-                f"Beim Ausführen des Mod-Updates ist ein Fehler aufgetreten:\n{str(e)}"
+                tr(193),
+                tr_fmt(194, error=str(e))
             )
 
     def on_overlay_closed(self):

@@ -9,6 +9,7 @@ from PySide6.QtGui import QPixmap, QIcon, QDesktopServices
 from Structure.Paths import GRAPHICS_DIR, APP_ROOT
 from Structure.Version import load_version_info, format_version_string
 from Structure.GUI.UI_Utils import make_button_premium
+from Structure.Language_Manager import get_language_manager, tr, tr_fmt
 
 
 class Page_Settings_Info(QWidget):
@@ -22,6 +23,7 @@ class Page_Settings_Info(QWidget):
         super().__init__(parent)
         self.setObjectName("Page_Settings_Info")
         self.setup_ui()
+        get_language_manager().language_changed.connect(self.on_language_manager_changed)
 
     def setup_ui(self):
         layout = QVBoxLayout(self)
@@ -31,9 +33,9 @@ class Page_Settings_Info(QWidget):
         # =============================================================
         # 1. Abschnitt: Version
         # =============================================================
-        lbl_section_ver = QLabel("Version")
-        lbl_section_ver.setObjectName("lbl_details")
-        layout.addWidget(lbl_section_ver)
+        self.lbl_section_ver = QLabel(tr(342))
+        self.lbl_section_ver.setObjectName("lbl_details")
+        layout.addWidget(self.lbl_section_ver)
         layout.addSpacing(6)
 
         form_layout = QFormLayout()
@@ -53,18 +55,15 @@ class Page_Settings_Info(QWidget):
         app_name = info.get("app_name", "Starfield Load Order Helper (LOH)")
         ver_text = format_version_string(info)
 
-        lbl_app, self.inp_app = make_field("Anwendungsname:", app_name)
-        lbl_version, self.inp_version = make_field("Programmversion:", ver_text)
+        self.lbl_app, self.inp_app = make_field(tr(345), app_name)
+        self.lbl_version, self.inp_version = make_field(tr(346), ver_text)
 
-        lbl_col_width = max(
-            lbl_app.fontMetrics().horizontalAdvance(lbl_app.text()),
-            lbl_version.fontMetrics().horizontalAdvance(lbl_version.text())
-        )
-        lbl_app.setFixedWidth(lbl_col_width)
-        lbl_version.setFixedWidth(lbl_col_width)
+        lbl_col_width = 130
+        self.lbl_app.setFixedWidth(lbl_col_width)
+        self.lbl_version.setFixedWidth(lbl_col_width)
 
-        form_layout.addRow(lbl_app, self.inp_app)
-        form_layout.addRow(lbl_version, self.inp_version)
+        form_layout.addRow(self.lbl_app, self.inp_app)
+        form_layout.addRow(self.lbl_version, self.inp_version)
 
         # Schaltflächen: Release Notes & Changelog (linksbündig unter Programmversion)
         row_notes_layout = QHBoxLayout()
@@ -77,7 +76,7 @@ class Page_Settings_Info(QWidget):
         make_button_premium(
             self.btn_release_notes,
             os.path.join(GRAPHICS_DIR, "Icon_Downstream.svg"),
-            "Release Notes",
+            tr(347),
             variant="blue",
             icon_size=18,
             spacing=10,
@@ -92,7 +91,7 @@ class Page_Settings_Info(QWidget):
         make_button_premium(
             self.btn_changelog,
             os.path.join(GRAPHICS_DIR, "Icon_Downstream.svg"),
-            "Changelog",
+            tr(348),
             variant="blue",
             icon_size=18,
             spacing=10,
@@ -123,16 +122,16 @@ class Page_Settings_Info(QWidget):
         layout.addWidget(sep1)
         layout.addSpacing(8)
 
-        lbl_section_dev = QLabel("Entwickler")
-        lbl_section_dev.setObjectName("lbl_details")
-        layout.addWidget(lbl_section_dev)
+        self.lbl_section_dev = QLabel(tr(343))
+        self.lbl_section_dev.setObjectName("lbl_details")
+        layout.addWidget(self.lbl_section_dev)
         layout.addSpacing(8)
 
         # -------------------------------------------------------------
         # Block 1: Looking4 (Logo links, Text rechts)
         # -------------------------------------------------------------
         block_looking4 = QHBoxLayout()
-        block_looking4.setSpacing(18)
+        block_looking4.setSpacing(22)
         block_looking4.setContentsMargins(0, 4, 0, 8)
 
         lbl_logo_looking4 = QLabel()
@@ -150,24 +149,15 @@ class Page_Settings_Info(QWidget):
         text_layout_looking4.setSpacing(8)
         text_layout_looking4.setContentsMargins(0, 0, 0, 0)
 
-        lbl_title_looking4 = QLabel("Der Starfield Load Order Helper (LOH) wurde von Looking4 entwickelt.")
-        lbl_title_looking4.setProperty("variant", "subheading")
-        lbl_title_looking4.setWordWrap(True)
-        text_layout_looking4.addWidget(lbl_title_looking4)
+        self.lbl_title_looking4 = QLabel(tr(349))
+        self.lbl_title_looking4.setProperty("variant", "subheading")
+        self.lbl_title_looking4.setWordWrap(True)
+        text_layout_looking4.addWidget(self.lbl_title_looking4)
 
-        lbl_desc_looking4 = QLabel(
-            "Der Starfield Load Order Helper ist ein spezialisierter Mod-Manager und Analyse-Assistent "
-            "für das Rollenspiel Starfield. Die Anwendung arbeitet nicht mit nachgelagerten Wissensdatenbanken, "
-            "sondern untersucht installierte Mod-Dateien direkt auf Binärebene. Unterstützend werden automatisiert "
-            "Informationen vom Bethesda Creation Store und Nexus heruntergeladen. Damit erkennt der Starfield LOH "
-            "Daten- und Modkonflikte und unterstützt den Spieler bei der automatisierten Kategorisierung und der "
-            "Erstellung einer stabilen Ladereihenfolge nach Creation Engine 2 Anforderungen. Das Programm bietet "
-            "eine profilbasierte Mod-Verwaltung und kann so auf Spielstände abgestimmte Ladereihenfolgen "
-            "(Plugins.txt) aktivieren."
-        )
-        lbl_desc_looking4.setProperty("variant", "description")
-        lbl_desc_looking4.setWordWrap(True)
-        text_layout_looking4.addWidget(lbl_desc_looking4)
+        self.lbl_desc_looking4 = QLabel(tr(350))
+        self.lbl_desc_looking4.setProperty("variant", "description")
+        self.lbl_desc_looking4.setWordWrap(True)
+        text_layout_looking4.addWidget(self.lbl_desc_looking4)
 
         block_looking4.addLayout(text_layout_looking4, 1)
         layout.addLayout(block_looking4)
@@ -177,7 +167,7 @@ class Page_Settings_Info(QWidget):
         # -------------------------------------------------------------
         layout.addSpacing(8)
         block_ai = QHBoxLayout()
-        block_ai.setSpacing(18)
+        block_ai.setSpacing(22)
         block_ai.setContentsMargins(0, 4, 0, 8)
 
         lbl_logo_ai = QLabel()
@@ -194,25 +184,15 @@ class Page_Settings_Info(QWidget):
         text_layout_ai.setSpacing(8)
         text_layout_ai.setContentsMargins(0, 0, 0, 0)
 
-        lbl_title_ai = QLabel(
-            "Der Starfield Load Order Helper (LOH) wurde mit der Unterstützung von KI entwickelt. "
-            "Zum Einsatz kam die Google Antigravity IDE mit eingebundenen Gemini-Agenten."
-        )
-        lbl_title_ai.setProperty("variant", "subheading")
-        lbl_title_ai.setWordWrap(True)
-        text_layout_ai.addWidget(lbl_title_ai)
+        self.lbl_title_ai = QLabel(tr(351))
+        self.lbl_title_ai.setProperty("variant", "subheading")
+        self.lbl_title_ai.setWordWrap(True)
+        text_layout_ai.addWidget(self.lbl_title_ai)
 
-        lbl_desc_ai = QLabel(
-            "Die KI wurde hauptsächlich für die Datenanalyse der Mod-Dateien (binäres Parsing zur Datenanalyse) "
-            "und Codierungsunterstützung genutzt. Zusätzlich wurde diese auch für die Zusammenfassung der "
-            "Informationsquellen wie LLO oder LOOT genutzt. Dabei wurde stets auf einen Abgleich mit den "
-            "Quelldokumenten geachtet. Die Architektur und Programmlogik hingegen beruhen vollständig auf "
-            "der Konzeption und dem Entwurf von Looking4. Grafische Elemente wie die Icons wurden durch den "
-            "Entwickler per Hand selbst erstellt."
-        )
-        lbl_desc_ai.setProperty("variant", "description")
-        lbl_desc_ai.setWordWrap(True)
-        text_layout_ai.addWidget(lbl_desc_ai)
+        self.lbl_desc_ai = QLabel(tr(352))
+        self.lbl_desc_ai.setProperty("variant", "description")
+        self.lbl_desc_ai.setWordWrap(True)
+        text_layout_ai.addWidget(self.lbl_desc_ai)
 
         block_ai.addLayout(text_layout_ai, 1)
         layout.addLayout(block_ai)
@@ -229,31 +209,54 @@ class Page_Settings_Info(QWidget):
         layout.addWidget(sep2)
         layout.addSpacing(8)
 
-        lbl_section_legal = QLabel("Rechtliche Hinweise & Disclaimer")
-        lbl_section_legal.setObjectName("lbl_details")
-        layout.addWidget(lbl_section_legal)
+        self.lbl_section_legal = QLabel(tr(344))
+        self.lbl_section_legal.setObjectName("lbl_details")
+        layout.addWidget(self.lbl_section_legal)
         layout.addSpacing(8)
 
-        lbl_legal = QLabel(
-            "Starfield™ ist ein eingetragenes Warenzeichen von Bethesda Softworks LLC / ZeniMax Media Inc. "
-            "Nexus Mods™ ist ein eingetragenes Warenzeichen von Black Tree Gaming Ltd. "
-            "Der Starfield Load Order Helper ist ein inoffizielles Community-Projekt und steht in keiner geschäftlichen "
-            "Verbindung zu Bethesda Softworks, ZeniMax Media oder Black Tree Gaming Ltd.\n\n"
-            "LOOT (Load Order Optimisation Tool): Verwendet die Starfield-Masterlist, lizenziert unter Creative Commons Zero (CC0 1.0).\n\n"
-            "Bethesda Creations & Webdaten: Der Abruf öffentlich zugänglicher Mod-Metadaten erfolgt rein im lokalen "
-            "Browser-Kontext des Benutzers zur persönlichen Konfiguration seiner installierten Modifikationen.\n\n"
-            "Die Nutzung der Software erfolgt auf eigene Verantwortung. Vor Änderungen an Spieldateien und "
-            "Konfigurationen (wie der Plugins.txt) werden automatische Sicherheitskopien im Verzeichnis Data/Backups angelegt. "
-            "Für etwaige Datenverluste oder Beeinträchtigungen von Spielständen wird keine Haftung übernommen.\n\n"
-            "Entwickelt mit Python und PySide6 (Qt für Python – lizenziert unter LGPLv3). "
-            "Vollständige Lizenz- und Attributionsangaben aller Drittanbieter-Komponenten siehe Datei NOTICE."
-        )
-        lbl_legal.setProperty("variant", "description")
-        lbl_legal.setWordWrap(True)
-        layout.addWidget(lbl_legal)
+        self.lbl_legal = QLabel(tr(353))
+        self.lbl_legal.setProperty("variant", "description")
+        self.lbl_legal.setWordWrap(True)
+        layout.addWidget(self.lbl_legal)
 
         # Spacer nach unten
         layout.addStretch()
+
+    def on_language_manager_changed(self, lang_code: str):
+        """Reagiert auf externe Sprachwechsel-Signale."""
+        self.retranslate_ui()
+
+    def retranslate_ui(self):
+        """Aktualisiert alle übersetzbaren Texte auf Page_Settings_Info."""
+        self.lbl_section_ver.setText(tr(342))
+        self.lbl_section_dev.setText(tr(343))
+        self.lbl_section_legal.setText(tr(344))
+        self.lbl_app.setText(tr(345))
+        self.lbl_version.setText(tr(346))
+        make_button_premium(
+            self.btn_release_notes,
+            os.path.join(GRAPHICS_DIR, "Icon_Downstream.svg"),
+            tr(347),
+            variant="blue",
+            icon_size=18,
+            spacing=10,
+            padding_left=8
+        )
+        make_button_premium(
+            self.btn_changelog,
+            os.path.join(GRAPHICS_DIR, "Icon_Downstream.svg"),
+            tr(348),
+            variant="blue",
+            icon_size=18,
+            spacing=10,
+            padding_left=8
+        )
+        self.lbl_title_looking4.setText(tr(349))
+        self.lbl_desc_looking4.setText(tr(350))
+        self.lbl_title_ai.setText(tr(351))
+        self.lbl_desc_ai.setText(tr(352))
+        self.lbl_legal.setText(tr(353))
+        self.update_certificate_status()
 
     def update_certificate_status(self):
         """
@@ -272,7 +275,7 @@ class Page_Settings_Info(QWidget):
                 self.lbl_cert_status.setText("")
                 self.lbl_cert_status.setVisible(False)
         except Exception as e:
-            self.lbl_cert_status.setText(f"⚠ Signaturprüfung fehlgeschlagen: {e}")
+            self.lbl_cert_status.setText(tr_fmt(354, error=e))
             self.lbl_cert_status.setStyleSheet("color: #C72138; font-size: 14px; font-weight: bold;")
             self.lbl_cert_status.setVisible(True)
 

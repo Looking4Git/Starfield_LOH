@@ -2,6 +2,7 @@ import os
 import sys
 import ctypes
 import json
+import logging
 from PySide6.QtWidgets import (
     QWidget, QVBoxLayout, QHBoxLayout, QFormLayout, 
     QLabel, QLineEdit, QPushButton, QFileDialog, QMessageBox, QFrame, QCheckBox, QComboBox
@@ -20,7 +21,12 @@ from Structure.LOH_Reset import reset_database
 from Structure.GUI.UI_Theme import set_dark_title_bar, setup_starfield_theme, get_current_theme_mode
 from Structure.GUI.UI_Utils import make_button_premium, set_status_label
 from Structure.Controls.LOH_Control_TickSlider import LOH_Control_TickSlider
-from Structure.Language_Manager import get_language_manager, tr
+from Structure.Language_Manager import get_language_manager, tr, tr_fmt
+
+_set_dark_title_bar = set_dark_title_bar
+
+THEME_INDEX_MAP = {0: "light", 1: "mixed", 2: "dark"}
+THEME_CODE_TO_INDEX = {"light": 0, "mixed": 1, "dark": 2}
 
 
 class NexusKeyValidatorWorker(QThread):
@@ -51,7 +57,7 @@ class NexusKeyValidatorWorker(QThread):
 
             if attempt > 1:
                 self.status_signal.emit(
-                    f"⏳ Nexus API-Key wird geprüft ... (Versuch {attempt} von {self.max_attempts} nach Timeout)",
+                    tr_fmt(321, attempt=attempt, total=self.max_attempts),
                     "status_neutral"
                 )
                 # Kurze Pause (500 ms) vor dem Neuversuch, unterbrechbar
@@ -73,7 +79,7 @@ class NexusKeyValidatorWorker(QThread):
                 daily_rem = res.get("daily_remaining", 0)
                 daily_lim = res.get("daily_limit", 0)
                 self.status_signal.emit(
-                    f"✓ API-Key aktiv: {user_name} (Noch {daily_rem:,} / {daily_lim:,} Aufrufe heute frei).",
+                    tr_fmt(322, user=user_name, remaining=daily_rem, limit=daily_lim),
                     "status_success"
                 )
                 self.finished_result.emit(res)
@@ -94,7 +100,7 @@ class NexusKeyValidatorWorker(QThread):
         # Nach Ablauf aller Versuche
         if not self.isInterruptionRequested():
             self.status_signal.emit(
-                f"⚠ Validierung nach {self.max_attempts} Versuchen fehlgeschlagen ({last_error_msg}).",
+                tr_fmt(323, attempts=self.max_attempts, error=last_error_msg),
                 "status_warning"
             )
             self.finished_result.emit({"valid": False, "message": last_error_msg})
@@ -121,9 +127,11 @@ class Page_Settings_General(QWidget):
         # -------------------------------------------------------------
         # 1. Abschnitt: Dateipfade
         # -------------------------------------------------------------
-        lbl_section = QLabel("Dateipfade")
-        lbl_section.setObjectName("lbl_details")
-        layout.addWidget(lbl_section)
+        lbl_col_width = 185
+
+        self.lbl_section_paths = QLabel(tr(277))
+        self.lbl_section_paths.setObjectName("lbl_details")
+        layout.addWidget(self.lbl_section_paths)
         layout.addSpacing(6)
 
         form_layout = QFormLayout()
@@ -131,8 +139,8 @@ class Page_Settings_General(QWidget):
         form_layout.setSpacing(8)
         form_layout.setLabelAlignment(Qt.AlignmentFlag.AlignLeft)
 
-
-        lbl_path = QLabel("Starfield Spielverzeichnis:")
+        self.lbl_path = QLabel(tr(282))
+        self.lbl_path.setFixedWidth(lbl_col_width)
 
         path_row_layout = QHBoxLayout()
         path_row_layout.setSpacing(8)
@@ -152,7 +160,7 @@ class Page_Settings_General(QWidget):
         self.btn_browse.setCursor(Qt.CursorShape.PointingHandCursor)
         self.btn_browse.setIcon(QIcon(os.path.join(GRAPHICS_DIR, "Icon_Folder.svg")))
         self.btn_browse.setIconSize(QSize(20, 20))
-        self.btn_browse.setToolTip("Starfield Data-Verzeichnis durchsuchen...")
+        self.btn_browse.setToolTip(tr(298))
         self.btn_browse.clicked.connect(self.browse_directory)
         path_row_layout.addWidget(self.btn_browse)
 
@@ -162,18 +170,19 @@ class Page_Settings_General(QWidget):
         self.btn_reauthorize_system.setCursor(Qt.CursorShape.PointingHandCursor)
         self.btn_reauthorize_system.setIcon(QIcon(os.path.join(GRAPHICS_DIR, "Icon_Update.svg")))
         self.btn_reauthorize_system.setIconSize(QSize(22, 22))
-        self.btn_reauthorize_system.setToolTip("Spieleverzeichnis für das aktuelle System neu registrieren (Reautorisierung)...")
+        self.btn_reauthorize_system.setToolTip(tr(299))
         self.btn_reauthorize_system.clicked.connect(self.on_reauthorize_system)
         path_row_layout.addWidget(self.btn_reauthorize_system)
 
-        form_layout.addRow(lbl_path, path_row_layout)
+        form_layout.addRow(self.lbl_path, path_row_layout)
 
         # Statusanzeige (unter dem Eingabefeld ausgerichtet)
         self.lbl_status = QLabel()
         form_layout.addRow("", self.lbl_status)
 
         # Zeile 2: Datenverzeichnis
-        lbl_data_path = QLabel("Datenverzeichnis:")
+        self.lbl_data_path = QLabel(tr(283))
+        self.lbl_data_path.setFixedWidth(lbl_col_width)
 
         data_row_layout = QHBoxLayout()
         data_row_layout.setSpacing(8)
@@ -192,7 +201,7 @@ class Page_Settings_General(QWidget):
         self.btn_browse_data.setCursor(Qt.CursorShape.PointingHandCursor)
         self.btn_browse_data.setIcon(QIcon(os.path.join(GRAPHICS_DIR, "Icon_Folder.svg")))
         self.btn_browse_data.setIconSize(QSize(20, 20))
-        self.btn_browse_data.setToolTip("Datenverzeichnis durchsuchen...")
+        self.btn_browse_data.setToolTip(tr(300))
         self.btn_browse_data.clicked.connect(self.browse_data_directory)
         data_row_layout.addWidget(self.btn_browse_data)
 
@@ -202,11 +211,11 @@ class Page_Settings_General(QWidget):
         self.btn_reset_data_path.setCursor(Qt.CursorShape.PointingHandCursor)
         self.btn_reset_data_path.setIcon(QIcon(os.path.join(GRAPHICS_DIR, "Icon_Update.svg")))
         self.btn_reset_data_path.setIconSize(QSize(22, 22))
-        self.btn_reset_data_path.setToolTip("Standard wiederherstellen (relativ: ./Data)")
+        self.btn_reset_data_path.setToolTip(tr(301))
         self.btn_reset_data_path.clicked.connect(self.reset_default_data_path)
         data_row_layout.addWidget(self.btn_reset_data_path)
 
-        form_layout.addRow(lbl_data_path, data_row_layout)
+        form_layout.addRow(self.lbl_data_path, data_row_layout)
 
         self.lbl_data_status = QLabel()
         form_layout.addRow("", self.lbl_data_status)
@@ -228,9 +237,9 @@ class Page_Settings_General(QWidget):
         layout.addWidget(sep_nexus)
         layout.addSpacing(8)
 
-        lbl_nexus_section = QLabel("Nexus Mods")
-        lbl_nexus_section.setObjectName("lbl_details")
-        layout.addWidget(lbl_nexus_section)
+        self.lbl_section_nexus = QLabel(tr(278))
+        self.lbl_section_nexus.setObjectName("lbl_details")
+        layout.addWidget(self.lbl_section_nexus)
         layout.addSpacing(8)
 
         form_nexus_layout = QFormLayout()
@@ -238,17 +247,8 @@ class Page_Settings_General(QWidget):
         form_nexus_layout.setSpacing(8)
         form_nexus_layout.setLabelAlignment(Qt.AlignmentFlag.AlignLeft)
 
-        lbl_api_key = QLabel("Personal API Key:")
-
-        # Label-Breiten synchronisieren, damit alle Eingabefelder exakt bündig starten
-        lbl_col_width = max(
-            lbl_path.fontMetrics().horizontalAdvance(lbl_path.text()),
-            lbl_data_path.fontMetrics().horizontalAdvance(lbl_data_path.text()),
-            lbl_api_key.fontMetrics().horizontalAdvance(lbl_api_key.text()),
-        )
-        lbl_path.setFixedWidth(lbl_col_width)
-        lbl_data_path.setFixedWidth(lbl_col_width)
-        lbl_api_key.setFixedWidth(lbl_col_width)
+        self.lbl_api_key = QLabel(tr(284))
+        self.lbl_api_key.setFixedWidth(lbl_col_width)
 
         api_row_layout = QHBoxLayout()
         api_row_layout.setSpacing(8)
@@ -269,11 +269,11 @@ class Page_Settings_General(QWidget):
         self.btn_toggle_api_key.setCursor(Qt.CursorShape.PointingHandCursor)
         self.btn_toggle_api_key.setIcon(QIcon(os.path.join(GRAPHICS_DIR, "Icon_Eye.svg")))
         self.btn_toggle_api_key.setIconSize(QSize(22, 22))
-        self.btn_toggle_api_key.setToolTip("API-Key einblenden")
+        self.btn_toggle_api_key.setToolTip(tr(302))
         self.btn_toggle_api_key.clicked.connect(self.toggle_api_key_visibility)
         api_row_layout.addWidget(self.btn_toggle_api_key)
 
-        form_nexus_layout.addRow(lbl_api_key, api_row_layout)
+        form_nexus_layout.addRow(self.lbl_api_key, api_row_layout)
 
         self.lbl_nexus_status = QLabel()
         self.lbl_nexus_status.setObjectName("lbl_nexus_status")
@@ -295,9 +295,9 @@ class Page_Settings_General(QWidget):
         layout.addWidget(sep_general)
         layout.addSpacing(8)
 
-        lbl_general_section = QLabel("Allgemein")
-        lbl_general_section.setObjectName("lbl_details")
-        layout.addWidget(lbl_general_section)
+        self.lbl_general_section = QLabel(tr(279))
+        self.lbl_general_section.setObjectName("lbl_details")
+        layout.addWidget(self.lbl_general_section)
         layout.addSpacing(6)
 
         # Sprache (Oberste Zeile im Abschnitt Allgemein)
@@ -319,7 +319,7 @@ class Page_Settings_General(QWidget):
         layout.addLayout(lang_row)
         layout.addSpacing(10)
 
-        self.chk_auto_save = QCheckBox("Automatische Speicherung beim Wechsel des Mods oder der Anzeige.")
+        self.chk_auto_save = QCheckBox(tr(290))
         self.chk_auto_save.setObjectName("chk_auto_save")
         auto_save_val = get_setting("Auto_Save", 0)
         self.chk_auto_save.setChecked(auto_save_val == 1)
@@ -327,7 +327,7 @@ class Page_Settings_General(QWidget):
         layout.addWidget(self.chk_auto_save)
         layout.addSpacing(6)
 
-        self.chk_link_selection = QCheckBox("Mod Markierung koppeln.")
+        self.chk_link_selection = QCheckBox(tr(291))
         self.chk_link_selection.setObjectName("chk_link_selection")
         link_selection_val = get_setting("Link_Mod_Selection", 1)
         self.chk_link_selection.setChecked(link_selection_val in (1, True, "1"))
@@ -335,7 +335,7 @@ class Page_Settings_General(QWidget):
         layout.addWidget(self.chk_link_selection)
         layout.addSpacing(6)
 
-        self.chk_backup_strategy = QCheckBox("Sicherungen der Mod Dateien nach einem Starfield Mod Update aufbewahren.")
+        self.chk_backup_strategy = QCheckBox(tr(292))
         self.chk_backup_strategy.setObjectName("chk_backup_strategy")
         backup_strat_val = get_setting("Starfield_Mod_Update_Backup_Strategy", False)
         self.chk_backup_strategy.setChecked(bool(backup_strat_val))
@@ -355,30 +355,28 @@ class Page_Settings_General(QWidget):
         layout.addWidget(sep_display)
         layout.addSpacing(8)
 
-        lbl_display_section = QLabel("Anzeige")
-        lbl_display_section.setObjectName("lbl_details")
-        layout.addWidget(lbl_display_section)
+        self.lbl_display_section = QLabel(tr(280))
+        self.lbl_display_section.setObjectName("lbl_details")
+        layout.addWidget(self.lbl_display_section)
         layout.addSpacing(6)
 
         # Farbschema / Theme-Modus
         theme_row = QHBoxLayout()
         theme_row.setSpacing(8)
-        lbl_theme = QLabel("Farbschema:")
-        lbl_theme.setObjectName("lbl_theme")
-        lbl_theme.setFixedWidth(lbl_col_width)
-        theme_row.addWidget(lbl_theme)
+        self.lbl_theme = QLabel(tr(285))
+        self.lbl_theme.setObjectName("lbl_theme")
+        self.lbl_theme.setFixedWidth(lbl_col_width)
+        theme_row.addWidget(self.lbl_theme)
 
         self.combo_theme_mode = QComboBox()
         self.combo_theme_mode.setObjectName("combo_theme_mode")
-        self.combo_theme_mode.addItem("Light Mode", "light")
-        self.combo_theme_mode.addItem("Mixed Mode", "mixed")
-        self.combo_theme_mode.addItem("Dark Mode", "dark")
+        self.combo_theme_mode.addItem(tr(287), "light")
+        self.combo_theme_mode.addItem(tr(288), "mixed")
+        self.combo_theme_mode.addItem(tr(289), "dark")
         self.combo_theme_mode.setFixedWidth(242)
 
         current_theme = get_current_theme_mode()
-        idx = self.combo_theme_mode.findData(current_theme)
-        if idx >= 0:
-            self.combo_theme_mode.setCurrentIndex(idx)
+        self.combo_theme_mode.setCurrentIndex(THEME_CODE_TO_INDEX.get(current_theme, 1))
         self.combo_theme_mode.currentIndexChanged.connect(self.on_theme_mode_changed)
         theme_row.addWidget(self.combo_theme_mode)
         theme_row.addStretch()
@@ -389,10 +387,10 @@ class Page_Settings_General(QWidget):
         # Skalierung / UI Scale (LOH_Control_TickSlider)
         scale_row = QHBoxLayout()
         scale_row.setSpacing(8)
-        lbl_scale = QLabel("Skalierung:")
-        lbl_scale.setObjectName("lbl_scale")
-        lbl_scale.setFixedWidth(lbl_col_width)
-        scale_row.addWidget(lbl_scale, alignment=Qt.AlignmentFlag.AlignTop)
+        self.lbl_scale = QLabel(tr(286))
+        self.lbl_scale.setObjectName("lbl_scale")
+        self.lbl_scale.setFixedWidth(lbl_col_width)
+        scale_row.addWidget(self.lbl_scale, alignment=Qt.AlignmentFlag.AlignTop)
 
         current_scale = int(get_setting("ui_scale", 100))
         self.session_active_scale = current_scale
@@ -403,9 +401,9 @@ class Page_Settings_General(QWidget):
         self.scale_slider.scale_changed.connect(self.on_scale_changed)
         scale_row.addWidget(self.scale_slider, alignment=Qt.AlignmentFlag.AlignTop)
 
-        self.lbl_scale_restart_hint = QLabel("Die Anwendung muss neu gestartet werden!")
+        self.lbl_scale_restart_hint = QLabel(tr(304))
         self.lbl_scale_restart_hint.setObjectName("lbl_scale_restart_hint")
-        set_status_label(self.lbl_scale_restart_hint, "Die Anwendung muss neu gestartet werden!", "status_warning")
+        set_status_label(self.lbl_scale_restart_hint, tr(304), "status_warning")
         self.lbl_scale_restart_hint.setVisible(False)
         scale_row.addSpacing(16)
         scale_row.addWidget(self.lbl_scale_restart_hint, alignment=Qt.AlignmentFlag.AlignTop)
@@ -414,7 +412,7 @@ class Page_Settings_General(QWidget):
         layout.addLayout(scale_row)
         layout.addSpacing(10)
 
-        self.chk_dynamic_dock_expand = QCheckBox("Dockbereich dynamisch erweitern.")
+        self.chk_dynamic_dock_expand = QCheckBox(tr(293))
         self.chk_dynamic_dock_expand.setObjectName("chk_dynamic_dock_expand")
         dynamic_dock_val = get_setting("Dynamic_Dock_Expand", False)
         self.chk_dynamic_dock_expand.setChecked(bool(dynamic_dock_val))
@@ -422,7 +420,7 @@ class Page_Settings_General(QWidget):
         layout.addWidget(self.chk_dynamic_dock_expand)
         layout.addSpacing(6)
 
-        self.chk_replace_author_nexus = QCheckBox("Author durch Nexus Benutzer ersetzen.")
+        self.chk_replace_author_nexus = QCheckBox(tr(294))
         self.chk_replace_author_nexus.setObjectName("chk_replace_author_nexus")
         replace_author_val = get_setting("Replace_Author_With_Nexus_User", False)
         self.chk_replace_author_nexus.setChecked(bool(replace_author_val))
@@ -430,7 +428,7 @@ class Page_Settings_General(QWidget):
         layout.addWidget(self.chk_replace_author_nexus)
         layout.addSpacing(6)
 
-        self.chk_prefer_content_bar = QCheckBox("Balkendiagramme in Abschnitt Inhalte bevorzugen (Fenster: Mod-Analyse Statistiken)")
+        self.chk_prefer_content_bar = QCheckBox(tr(295))
         self.chk_prefer_content_bar.setObjectName("chk_prefer_content_bar")
         prefer_content_bar_val = get_setting("Prefer_Content_BarChart", False)
         self.chk_prefer_content_bar.setChecked(bool(prefer_content_bar_val))
@@ -438,7 +436,7 @@ class Page_Settings_General(QWidget):
         layout.addWidget(self.chk_prefer_content_bar)
         layout.addSpacing(6)
 
-        self.chk_prefer_classification_tiles = QCheckBox("Kachelanzeige in Abschnitt Kategorie Klassifikation bevorzugen (Fenster: Mod-Analyse Statistiken)")
+        self.chk_prefer_classification_tiles = QCheckBox(tr(296))
         self.chk_prefer_classification_tiles.setObjectName("chk_prefer_classification_tiles")
         prefer_class_val = get_setting("Prefer_Classification_Tiles", False)
         self.chk_prefer_classification_tiles.setChecked(bool(prefer_class_val))
@@ -446,7 +444,7 @@ class Page_Settings_General(QWidget):
         layout.addWidget(self.chk_prefer_classification_tiles)
         layout.addSpacing(6)
 
-        self.chk_prefer_tiles = QCheckBox("Kachelanzeige in Abschnitt Konflikte bevorzugen (Fenster: Mod-Analyse Statistiken)")
+        self.chk_prefer_tiles = QCheckBox(tr(297))
         self.chk_prefer_tiles.setObjectName("chk_prefer_tiles")
         prefer_val = get_setting("Prefer_Conflict_Tiles", False)
         self.chk_prefer_tiles.setChecked(bool(prefer_val))
@@ -466,21 +464,16 @@ class Page_Settings_General(QWidget):
         layout.addWidget(sep)
         layout.addSpacing(8)
 
-        lbl_reset_section = QLabel("Zurücksetzen")
-        lbl_reset_section.setObjectName("lbl_details")
-        layout.addWidget(lbl_reset_section)
+        self.lbl_reset_section = QLabel(tr(281))
+        self.lbl_reset_section.setObjectName("lbl_details")
+        layout.addWidget(self.lbl_reset_section)
         layout.addSpacing(4)
 
-        lbl_reset_desc = QLabel(
-            "Über die Schaltfläche „Starfield LOH Zurücksetzen“ werden alle Programmeinstellungen "
-            "auf den Standardwert zurückgesetzt. Sämtliche Datenbankinhalte (Bewegungsdaten wie Mods, "
-            "Profile, Ladereihenfolge und Cache-Dateien) mit allen individuellen Einträgen werden "
-            "unwiderruflich gelöscht."
-        )
-        lbl_reset_desc.setObjectName("lbl_reset_desc")
-        lbl_reset_desc.setProperty("variant", "description")
-        lbl_reset_desc.setWordWrap(True)
-        layout.addWidget(lbl_reset_desc)
+        self.lbl_reset_desc = QLabel(tr(305))
+        self.lbl_reset_desc.setObjectName("lbl_reset_desc")
+        self.lbl_reset_desc.setProperty("variant", "description")
+        self.lbl_reset_desc.setWordWrap(True)
+        layout.addWidget(self.lbl_reset_desc)
         layout.addSpacing(10)
 
         # Standardisierter Aktionsbutton: 32px Höhe, 242px Breite, linksbündig mit Discard-Icon
@@ -493,7 +486,7 @@ class Page_Settings_General(QWidget):
         make_button_premium(
             self.btn_reset,
             os.path.join(GRAPHICS_DIR, "Icon_DBreset.svg"),
-            "Starfield LOH Zurücksetzen",
+            tr(306),
             variant="red",
             icon_size=18,
             spacing=10,
@@ -543,7 +536,67 @@ class Page_Settings_General(QWidget):
 
     def retranslate_ui(self):
         """Aktualisiert alle übersetzbaren Texte auf Page_Settings_General."""
+        # Abschnitts-Labels
+        self.lbl_section_paths.setText(tr(277))
+        self.lbl_section_nexus.setText(tr(278))
+        self.lbl_general_section.setText(tr(279))
+        self.lbl_display_section.setText(tr(280))
+        self.lbl_reset_section.setText(tr(281))
+
+        # Formular-Labels
+        self.lbl_path.setText(tr(282))
+        self.lbl_data_path.setText(tr(283))
+        self.lbl_api_key.setText(tr(284))
         self.lbl_language.setText(tr(1))
+        self.lbl_theme.setText(tr(285))
+        self.lbl_scale.setText(tr(286))
+
+        # Farbschema-Dropdown
+        self.combo_theme_mode.blockSignals(True)
+        self.combo_theme_mode.setItemText(0, tr(287))
+        self.combo_theme_mode.setItemText(1, tr(288))
+        self.combo_theme_mode.setItemText(2, tr(289))
+        self.combo_theme_mode.blockSignals(False)
+
+        # Restart-Hinweis
+        self.lbl_scale_restart_hint.setText(tr(304))
+
+        # Checkboxen
+        self.chk_auto_save.setText(tr(290))
+        self.chk_link_selection.setText(tr(291))
+        self.chk_backup_strategy.setText(tr(292))
+        self.chk_dynamic_dock_expand.setText(tr(293))
+        self.chk_replace_author_nexus.setText(tr(294))
+        self.chk_prefer_content_bar.setText(tr(295))
+        self.chk_prefer_classification_tiles.setText(tr(296))
+        self.chk_prefer_tiles.setText(tr(297))
+
+        # Tooltips
+        self.btn_browse.setToolTip(tr(298))
+        self.btn_reauthorize_system.setToolTip(tr(299))
+        self.btn_browse_data.setToolTip(tr(300))
+        self.btn_reset_data_path.setToolTip(tr(301))
+        if self.inp_nexus_api_key.echoMode() == QLineEdit.EchoMode.Password:
+            self.btn_toggle_api_key.setToolTip(tr(302))
+        else:
+            self.btn_toggle_api_key.setToolTip(tr(303))
+
+        # Reset-Bereich
+        self.lbl_reset_desc.setText(tr(305))
+        make_button_premium(
+            self.btn_reset,
+            os.path.join(GRAPHICS_DIR, "Icon_DBreset.svg"),
+            tr(306),
+            variant="red",
+            icon_size=18,
+            spacing=10,
+            padding_left=8
+        )
+
+        # Statusanzeigen aktualisieren
+        self.update_status_display(self.inp_starfield_data.text())
+        self.update_data_status_display(self.inp_data_path.text())
+        self.update_nexus_status_display(self.inp_nexus_api_key.text())
 
     def on_auto_save_changed(self, state):
         """Speichert die Präferenz für automatisches Speichern in den Settings."""
@@ -595,7 +648,7 @@ class Page_Settings_General(QWidget):
 
     def on_theme_mode_changed(self, index: int):
         """Reagiert auf die Umschaltung des Farbschemas und aktiviert das Theme sofort."""
-        mode = self.combo_theme_mode.currentData()
+        mode = THEME_INDEX_MAP.get(index, "mixed")
         if mode:
             set_setting("settings", "theme_mode", mode)
             setup_starfield_theme(theme_mode=mode)
@@ -634,7 +687,7 @@ class Page_Settings_General(QWidget):
         if is_dpapi_hardware_mismatch():
             set_status_label(
                 self.lbl_nexus_status,
-                "⚠ Hardwarewechsel erkannt: Bitte hinterlegen Sie Ihren Nexus API-Key auf diesem Rechner neu.",
+                tr(318),
                 "status_warning"
             )
             return
@@ -643,12 +696,12 @@ class Page_Settings_General(QWidget):
         if not clean_key:
             set_status_label(
                 self.lbl_nexus_status,
-                "ℹ Kein API-Key hinterlegt (Nexus Fetch ist ohne API-Schlüssel deaktiviert).",
+                tr(319),
                 "status_warning"
             )
             return
 
-        set_status_label(self.lbl_nexus_status, "⏳ Nexus API-Key wird geprüft...", "status_neutral")
+        set_status_label(self.lbl_nexus_status, tr(320), "status_neutral")
 
         self._validator_thread = NexusKeyValidatorWorker(clean_key, self)
         self._validator_thread.status_signal.connect(self._on_nexus_status_updated)
@@ -681,57 +734,49 @@ class Page_Settings_General(QWidget):
         if self.inp_nexus_api_key.echoMode() == QLineEdit.EchoMode.Password:
             self.inp_nexus_api_key.setEchoMode(QLineEdit.EchoMode.Normal)
             self.btn_toggle_api_key.setIcon(QIcon(os.path.join(GRAPHICS_DIR, "Icon_Eye_Off.svg")))
-            self.btn_toggle_api_key.setToolTip("API-Key ausblenden")
+            self.btn_toggle_api_key.setToolTip(tr(303))
         else:
             self.inp_nexus_api_key.setEchoMode(QLineEdit.EchoMode.Password)
             self.btn_toggle_api_key.setIcon(QIcon(os.path.join(GRAPHICS_DIR, "Icon_Eye.svg")))
-            self.btn_toggle_api_key.setToolTip("API-Key einblenden")
+            self.btn_toggle_api_key.setToolTip(tr(302))
 
     def update_status_display(self, path: str):
         """Aktualisiert die Statusanzeige mit offiziellen Starfield-Statusfarben."""
         from Structure.Environment_Controller import is_primary_system
         if not is_primary_system():
-            set_status_label(self.lbl_status, "⚠ Fremdsystem: Spieleverzeichnis für einen anderen Rechner registriert.", "status_warning")
+            set_status_label(self.lbl_status, tr(307), "status_warning")
             return
 
         if not path or not path.strip():
-            set_status_label(self.lbl_status, "⚠ Kein Pfad angegeben.", "status_warning")
+            set_status_label(self.lbl_status, tr(308), "status_warning")
             return
 
         clean_path = path.strip()
         if not os.path.isdir(clean_path):
-            set_status_label(self.lbl_status, "⚠ Verzeichnis existiert derzeit nicht auf diesem Datenträger.", "status_warning")
+            set_status_label(self.lbl_status, tr(309), "status_warning")
             return
 
         from Structure.Paths import STARFIELD_PLUGINS_PATH, STARFIELD_CONTENT_CATALOG_PATH
         if not os.path.isfile(STARFIELD_PLUGINS_PATH):
-            set_status_label(self.lbl_status, "⚠ Verzeichnis erreichbar, aber Plugins.txt fehlt.", "status_warning")
+            set_status_label(self.lbl_status, tr(310), "status_warning")
             return
 
         if not os.path.isfile(STARFIELD_CONTENT_CATALOG_PATH):
-            set_status_label(self.lbl_status, "⚠ Verzeichnis erreichbar, aber ContentCatalog.txt fehlt.", "status_warning")
+            set_status_label(self.lbl_status, tr(311), "status_warning")
             return
 
-        set_status_label(self.lbl_status, "✓ Verzeichnis und Spieldateien vorhanden und erreichbar.", "status_success")
+        set_status_label(self.lbl_status, tr(312), "status_success")
 
     def on_reauthorize_system(self):
         """Öffnet den Bestätigungsdialog zur Reautorisierung des aktuellen Rechners als Primärsystem."""
         msg = QMessageBox(self)
-        msg.setWindowTitle("Rechner-Autorisierung")
+        msg.setWindowTitle(tr(324))
         msg.setIcon(QMessageBox.Icon.Warning)
         _set_dark_title_bar(msg)
 
-        dialog_text = (
-            "Das eingetragene Spieleverzeichnis ist für einen anderen Rechner registriert.\n\n"
-            "Wollen Sie das Spieleverzeichnis für das aktuelle System neu einlesen und registrieren lassen?\n\n"
-            "Stellen Sie hierfür bitte sicher, dass Ihre Starfield Installation inklusive der installierten "
-            "Mods Ihrer bisherigen Einrichtung entspricht und führen Sie eine Aktualisierung der in den "
-            "Starfield LOH eingelesenen Daten durch. Wird dieser Vorgang mit einer fremden Spieleinstallation "
-            "ausgeführt, kann es zu Fehlern in der Datenbank oder den Spieledateien kommen!"
-        )
-        msg.setText(dialog_text)
-        btn_yes = msg.addButton("Ja, neu registrieren", QMessageBox.ButtonRole.YesRole)
-        btn_cancel = msg.addButton("Abbrechen", QMessageBox.ButtonRole.RejectRole)
+        msg.setText(tr(325))
+        btn_yes = msg.addButton(tr(326), QMessageBox.ButtonRole.YesRole)
+        btn_cancel = msg.addButton(tr(271), QMessageBox.ButtonRole.RejectRole)
         msg.setDefaultButton(btn_cancel)
         msg.exec()
 
@@ -750,21 +795,13 @@ class Page_Settings_General(QWidget):
                 main_log.warning(f"System reautorisiert: Primärsystem=Ja, Spielumgebung=Nicht bereit ({reason}). Spielfunktionen bleiben gesperrt.")
 
             info = QMessageBox(self)
-            info.setWindowTitle("Registrierung erfolgreich")
+            info.setWindowTitle(tr(327))
             info.setIcon(QMessageBox.Icon.Information)
             _set_dark_title_bar(info)
             if env_ready:
-                info.setText(
-                    "Das aktuelle System wurde erfolgreich als autorisiertes Primärsystem registriert.\n\n"
-                    "Alle Funktionen sind nun freigegeben. Bitte führen Sie als nächsten Schritt unter "
-                    "'Tools' die Funktion 'Starfield Get Data' aus."
-                )
+                info.setText(tr(328))
             else:
-                info.setText(
-                    "Das aktuelle System wurde erfolgreich als autorisiertes Primärsystem registriert.\n\n"
-                    f"Hinweis: Die Spielumgebung ist jedoch noch nicht vollständig einsatzbereit ({reason}).\n\n"
-                    "Spielebezogene Funktionen bleiben gesperrt, bis ein gültiges Spieleverzeichnis mit allen erforderlichen Dateien vorliegt."
-                )
+                info.setText(tr_fmt(329, reason=reason))
             info.exec()
 
             self.data_updated.emit()
@@ -795,7 +832,7 @@ class Page_Settings_General(QWidget):
         
         selected_dir = QFileDialog.getExistingDirectory(
             self,
-            "Starfield Data-Verzeichnis auswählen",
+            tr(330),
             start_dir,
             QFileDialog.Option.ShowDirsOnly
         )
@@ -818,16 +855,16 @@ class Page_Settings_General(QWidget):
     def update_data_status_display(self, path: str):
         """Aktualisiert die Statusanzeige für das Datenverzeichnis."""
         if not path or not path.strip():
-            set_status_label(self.lbl_data_status, "⚠ Kein Datenverzeichnis angegeben.", "status_warning")
+            set_status_label(self.lbl_data_status, tr(313), "status_warning")
             return
 
         resolved = resolve_path(path, "Data")
         if os.path.isdir(resolved):
             is_rel = not os.path.isabs(path) or os.path.normpath(resolved).startswith(os.path.normpath(APP_ROOT))
-            mode_str = "Portabel im Programmordner" if is_rel else f"Extern: {resolved}"
-            set_status_label(self.lbl_data_status, f"✓ Datenverzeichnis aktiv ({mode_str}).", "status_success")
+            mode_str = tr(314) if is_rel else tr_fmt(315, path=resolved)
+            set_status_label(self.lbl_data_status, tr_fmt(316, mode=mode_str), "status_success")
         else:
-            set_status_label(self.lbl_data_status, f"⚠ Verzeichnis '{resolved}' existiert derzeit nicht.", "status_warning")
+            set_status_label(self.lbl_data_status, tr_fmt(317, path=resolved), "status_warning")
 
     def on_data_path_text_changed(self, text: str):
         self.update_data_status_display(text)
@@ -843,17 +880,13 @@ class Page_Settings_General(QWidget):
         if is_any_worker_running():
             active_names = ", ".join(get_active_worker_descriptions()) or "Hintergrundprozess"
             warn_box = QMessageBox(self)
-            warn_box.setWindowTitle("Aktion derzeit nicht möglich")
-            warn_box.setText(
-                "Das Datenverzeichnis kann derzeit nicht geändert werden.\n\n"
-                f"Im Hintergrund wird aktuell noch ein Prozess ausgeführt:\n• {active_names}\n\n"
-                "Bitte warten Sie, bis dieser Vorgang abgeschlossen ist, bevor Sie das Verzeichnis umziehen."
-            )
+            warn_box.setWindowTitle(tr(332))
+            warn_box.setText(tr_fmt(333, processes=active_names))
             warn_box.setIcon(QMessageBox.Icon.Warning)
             warn_box.setStandardButtons(QMessageBox.StandardButton.Ok)
             btn_ok = warn_box.button(QMessageBox.StandardButton.Ok)
             if btn_ok:
-                btn_ok.setText("OK")
+                btn_ok.setText(tr(132))
             _set_dark_title_bar(warn_box)
             warn_box.exec()
             return
@@ -863,7 +896,7 @@ class Page_Settings_General(QWidget):
         
         selected_dir = QFileDialog.getExistingDirectory(
             self,
-            "Datenverzeichnis auswählen (Backups & Bilder)",
+            tr(331),
             start_dir,
             QFileDialog.Option.ShowDirsOnly
         )
@@ -879,17 +912,13 @@ class Page_Settings_General(QWidget):
         if is_any_worker_running():
             active_names = ", ".join(get_active_worker_descriptions()) or "Hintergrundprozess"
             warn_box = QMessageBox(self)
-            warn_box.setWindowTitle("Aktion derzeit nicht möglich")
-            warn_box.setText(
-                "Das Datenverzeichnis kann derzeit nicht geändert werden.\n\n"
-                f"Im Hintergrund wird aktuell noch ein Prozess ausgeführt:\n• {active_names}\n\n"
-                "Bitte warten Sie, bis dieser Vorgang abgeschlossen ist, bevor Sie das Verzeichnis umziehen."
-            )
+            warn_box.setWindowTitle(tr(332))
+            warn_box.setText(tr_fmt(333, processes=active_names))
             warn_box.setIcon(QMessageBox.Icon.Warning)
             warn_box.setStandardButtons(QMessageBox.StandardButton.Ok)
             btn_ok = warn_box.button(QMessageBox.StandardButton.Ok)
             if btn_ok:
-                btn_ok.setText("OK")
+                btn_ok.setText(tr(132))
             _set_dark_title_bar(warn_box)
             warn_box.exec()
             self.inp_data_path.setText(get_setting("LOH_data", get_setting("data_path", "Data")))
@@ -905,19 +934,16 @@ class Page_Settings_General(QWidget):
 
         # Bestätigung für Umzug anfordern
         msg_box = QMessageBox(self)
-        msg_box.setWindowTitle("Datenverzeichnis umziehen")
-        msg_box.setText(
-            f"Möchten Sie das Datenverzeichnis umziehen nach:\n\n{resolved}\n\n"
-            "Vorhandene Mod-Bilder und Backups werden kopiert, verifiziert und das bisherige Verzeichnis anschließend bereinigt."
-        )
+        msg_box.setWindowTitle(tr(334))
+        msg_box.setText(tr_fmt(335, target=resolved))
         msg_box.setIcon(QMessageBox.Icon.Question)
         msg_box.setStandardButtons(QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No)
         btn_yes = msg_box.button(QMessageBox.StandardButton.Yes)
         btn_no = msg_box.button(QMessageBox.StandardButton.No)
         if btn_yes:
-            btn_yes.setText("Ja")
+            btn_yes.setText(tr(130))
         if btn_no:
-            btn_no.setText("Nein")
+            btn_no.setText(tr(131))
         _set_dark_title_bar(msg_box)
 
         if msg_box.exec() == QMessageBox.StandardButton.Yes:
@@ -934,25 +960,25 @@ class Page_Settings_General(QWidget):
                 else:
                     main_log.warning(f"Datenverzeichnis geändert auf '{storable}': Spielumgebung=Nicht bereit ({reason}).")
                 info = QMessageBox(self)
-                info.setWindowTitle("Umzug erfolgreich")
+                info.setWindowTitle(tr(336))
                 info.setText(msg)
                 info.setIcon(QMessageBox.Icon.Information)
                 info.setStandardButtons(QMessageBox.StandardButton.Ok)
                 btn_ok = info.button(QMessageBox.StandardButton.Ok)
                 if btn_ok:
-                    btn_ok.setText("OK")
+                    btn_ok.setText(tr(132))
                 _set_dark_title_bar(info)
                 info.exec()
                 self.data_updated.emit()
             else:
                 crit = QMessageBox(self)
-                crit.setWindowTitle("Fehler beim Umzug")
+                crit.setWindowTitle(tr(337))
                 crit.setText(msg)
                 crit.setIcon(QMessageBox.Icon.Critical)
                 crit.setStandardButtons(QMessageBox.StandardButton.Ok)
                 btn_ok = crit.button(QMessageBox.StandardButton.Ok)
                 if btn_ok:
-                    btn_ok.setText("OK")
+                    btn_ok.setText(tr(132))
                 _set_dark_title_bar(crit)
                 crit.exec()
 
@@ -964,21 +990,17 @@ class Page_Settings_General(QWidget):
     def on_reset_clicked(self):
         """Zeigt den modalen Dark-Mode-Sicherheitsdialog und führt bei Bestätigung den Reset aus."""
         msg_box = QMessageBox(self)
-        msg_box.setWindowTitle("Starfield LOH Zurücksetzen")
-        msg_box.setText(
-            "Sind Sie sicher dass alle Programmeinstellungen auf den Standardwert zurückgesetzt werden sollen. "
-            "Sämtliche Datenbankinhalte (Bewegungsdaten wie Mods, Profile, Ladereihenfolge und Cache-Dateien) "
-            "mit allen individuellen Einträgen werden unwiderruflich gelöscht."
-        )
+        msg_box.setWindowTitle(tr(338))
+        msg_box.setText(tr(339))
         msg_box.setIcon(QMessageBox.Icon.Warning)
         msg_box.setStandardButtons(QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No)
         
         btn_yes = msg_box.button(QMessageBox.StandardButton.Yes)
         btn_no = msg_box.button(QMessageBox.StandardButton.No)
         if btn_yes:
-            btn_yes.setText("Ja")
+            btn_yes.setText(tr(130))
         if btn_no:
-            btn_no.setText("Nein")
+            btn_no.setText(tr(131))
         msg_box.setDefaultButton(QMessageBox.StandardButton.No)
         set_dark_title_bar(msg_box)
 
@@ -1061,10 +1083,10 @@ class Page_Settings_General(QWidget):
 
             # 4. Bestätigungsdialog anzeigen
             info_box = QMessageBox(self)
-            info_box.setWindowTitle("Zurücksetzen abgeschlossen")
-            info_box.setText("Starfield LOH wurde erfolgreich auf die Werkseinstellungen zurückgesetzt.")
+            info_box.setWindowTitle(tr(340))
+            info_box.setText(tr(341))
             info_box.setIcon(QMessageBox.Icon.Information)
-            info_box.addButton("OK", QMessageBox.ButtonRole.AcceptRole)
+            info_box.addButton(tr(132), QMessageBox.ButtonRole.AcceptRole)
             _set_dark_title_bar(info_box)
             info_box.exec()
 

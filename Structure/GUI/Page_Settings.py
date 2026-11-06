@@ -9,6 +9,7 @@ from PySide6.QtCore import Qt, QSize, Signal
 from Structure.Paths import GRAPHICS_DIR
 from Structure.GUI.Page_Settings_General import Page_Settings_General
 from Structure.GUI.Page_Settings_Info import Page_Settings_Info
+from Structure.Language_Manager import tr, get_language_manager
 
 
 class Page_Settings(QWidget):
@@ -111,23 +112,40 @@ class Page_Settings(QWidget):
 
         self.update_scrollbar_visibility(vsb.minimum(), vsb.maximum())
 
+        # Sprachwechsel anbinden & initial übersetzen
+        get_language_manager().language_changed.connect(self.retranslate_ui)
+        self.retranslate_ui()
+
     def populate_tree(self):
         """Erstellt die Knotenstruktur im Einstellungs-Treeview."""
         # 1. Allgemein
-        item_general = QStandardItem(
+        self.item_general = QStandardItem(
             QIcon(os.path.join(GRAPHICS_DIR, "Icon_Folder.svg")),
-            "Allgemein"
+            tr(275)
         )
-        item_general.setData(0, Qt.ItemDataRole.UserRole)
-        self.tree_model.appendRow(item_general)
+        self.item_general.setData(0, Qt.ItemDataRole.UserRole)
+        self.tree_model.appendRow(self.item_general)
 
         # 2. Info
-        item_info = QStandardItem(
+        self.item_info = QStandardItem(
             QIcon(os.path.join(GRAPHICS_DIR, "Icon_Help.svg")),
-            "Info"
+            tr(276)
         )
-        item_info.setData(1, Qt.ItemDataRole.UserRole)
-        self.tree_model.appendRow(item_info)
+        self.item_info.setData(1, Qt.ItemDataRole.UserRole)
+        self.tree_model.appendRow(self.item_info)
+
+    def retranslate_ui(self):
+        """Aktualisiert Tree-Knoten und Überschriften bei Sprachwechsel."""
+        if hasattr(self, "item_general") and self.item_general:
+            self.item_general.setText(tr(275))
+        if hasattr(self, "item_info") and self.item_info:
+            self.item_info.setText(tr(276))
+
+        curr_idx = self.tree_view.currentIndex()
+        if curr_idx.isValid():
+            item = self.tree_model.itemFromIndex(curr_idx)
+            if item and hasattr(self, "lbl_node_title") and self.lbl_node_title:
+                self.lbl_node_title.setText(item.text())
 
     def on_node_selected(self, current, previous):
         """Wird ausgelöst, wenn im TreeView ein neuer Knoten ausgewählt wird."""

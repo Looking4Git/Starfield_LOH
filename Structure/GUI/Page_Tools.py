@@ -15,6 +15,7 @@ from Structure.Category_LOH_Classifier import run_classifier
 from Structure.LoadOrder_Sorter import run_load_order_sorter, start_sorter_pre_checks
 from Structure.GUI.Widget_LogConsole import Widget_LogConsole
 from Structure.GUI.Widget_TileIconButton import Widget_TileIconButton
+from Structure.Language_Manager import tr, tr_fmt, get_language_manager
 
 
 class Page_Tools(QWidget):
@@ -25,6 +26,8 @@ class Page_Tools(QWidget):
         self.setObjectName("Page_Tools")
         self.splash_callback = splash_callback
         self.setup_ui()
+        get_language_manager().language_changed.connect(self.retranslate_ui)
+        self.retranslate_ui()
 
     def setup_ui(self):
         self.layout = QVBoxLayout(self)
@@ -32,9 +35,9 @@ class Page_Tools(QWidget):
         self.layout.setSpacing(8)
 
         # Haupttitel
-        title = QLabel("Tools & Diagnose-Funktionen")
-        title.setObjectName("lbl_page_title")
-        self.layout.addWidget(title)
+        self.lbl_page_title = QLabel(tr(231))
+        self.lbl_page_title.setObjectName("lbl_page_title")
+        self.layout.addWidget(self.lbl_page_title)
 
         # -------------------------------------------------------------
         # Abschnitt 1: Starfield LOH Module
@@ -46,9 +49,9 @@ class Page_Tools(QWidget):
         sep_modules.setObjectName("sep_modules_section")
         self.layout.addWidget(sep_modules)
 
-        lbl_modules = QLabel("Starfield LOH Module")
-        lbl_modules.setObjectName("lbl_modules_section")
-        self.layout.addWidget(lbl_modules)
+        self.lbl_modules_section = QLabel(tr(232))
+        self.lbl_modules_section.setObjectName("lbl_modules_section")
+        self.layout.addWidget(self.lbl_modules_section)
 
         layout_modules = QHBoxLayout()
         layout_modules.setSpacing(8)
@@ -57,7 +60,7 @@ class Page_Tools(QWidget):
         # 1. Starfield Get Data
         self.btn_local_check = Widget_TileIconButton(
             icon_path=os.path.join(GRAPHICS_DIR, "Icon_Update.svg"),
-            text="Starfield\nGet Data",
+            text=tr(235),
             variant="blue",
         )
         self.btn_local_check.clicked.connect(self.start_local_check)
@@ -66,7 +69,7 @@ class Page_Tools(QWidget):
         # 2. Starfield Check Deleted
         self.btn_deleted_check = Widget_TileIconButton(
             icon_path=os.path.join(GRAPHICS_DIR, "Icon_Update.svg"),
-            text="Starfield\nCheck Deleted",
+            text=tr(236),
             variant="blue",
         )
         self.btn_deleted_check.clicked.connect(self.start_deleted_check)
@@ -75,7 +78,7 @@ class Page_Tools(QWidget):
         # 3. Starfield LoadOrder Get Data
         self.btn_load_order_check = Widget_TileIconButton(
             icon_path=os.path.join(GRAPHICS_DIR, "Icon_Update.svg"),
-            text="Starfield\nLoadOrder",
+            text=tr(237),
             variant="blue",
         )
         self.btn_load_order_check.clicked.connect(self.start_load_order_get_data)
@@ -84,7 +87,7 @@ class Page_Tools(QWidget):
         # 4. Bethesda Fetch
         self.btn_fetch = Widget_TileIconButton(
             icon_path=os.path.join(GRAPHICS_DIR, "Icon_Cloud.svg"),
-            text="Bethesda\nFetch",
+            text=tr(238),
             variant="blue",
         )
         self.btn_fetch.clicked.connect(self.start_fetch)
@@ -93,7 +96,7 @@ class Page_Tools(QWidget):
         # 5. Nexus Fetch
         self.btn_nexus_fetch = Widget_TileIconButton(
             icon_path=os.path.join(GRAPHICS_DIR, "Icon_Cloud.svg"),
-            text="Nexus\nFetch",
+            text=tr(239),
             variant="blue",
         )
         self.btn_nexus_fetch.clicked.connect(self.start_nexus_fetch)
@@ -102,7 +105,7 @@ class Page_Tools(QWidget):
         # 6. LOOT Fetch
         self.btn_loot_fetch = Widget_TileIconButton(
             icon_path=os.path.join(GRAPHICS_DIR, "Icon_Cloud.svg"),
-            text="LOOT\nFetch",
+            text=tr(240),
             variant="blue",
         )
         self.btn_loot_fetch.clicked.connect(self.start_loot_fetch)
@@ -111,7 +114,7 @@ class Page_Tools(QWidget):
         # 7. Kategorisierer
         self.btn_classifier = Widget_TileIconButton(
             icon_path=os.path.join(GRAPHICS_DIR, "Icon_LoadOrder.svg"),
-            text="Kategori-\nsierer",
+            text=tr(241),
             variant="blue",
         )
         self.btn_classifier.clicked.connect(self.start_classifier)
@@ -120,7 +123,7 @@ class Page_Tools(QWidget):
         # 8. Konflikt Analyse
         self.btn_conflict_check = Widget_TileIconButton(
             icon_path=os.path.join(GRAPHICS_DIR, "Icon_LoadOrder.svg"),
-            text="Konflikt\nAnalyse",
+            text=tr(242),
             variant="blue",
         )
         self.btn_conflict_check.clicked.connect(self.start_conflict_check)
@@ -129,7 +132,7 @@ class Page_Tools(QWidget):
         # 9. LoadOrder Sortierer
         self.btn_load_order_sorter = Widget_TileIconButton(
             icon_path=os.path.join(GRAPHICS_DIR, "Icon_LoadOrder.svg"),
-            text="LoadOrder\nSortierer",
+            text=tr(243),
             variant="blue",
         )
         self.btn_load_order_sorter.clicked.connect(self.start_load_order_sorter)
@@ -139,13 +142,13 @@ class Page_Tools(QWidget):
         self.layout.addLayout(layout_modules)
 
         # Checkbox 1: Vollständiges Einlesen der Starfield Daten erzwingen
-        self.chk_force_full_get_data = QCheckBox("Vollständiges Einlesen der Starfield Daten (Get Data) erzwingen")
+        self.chk_force_full_get_data = QCheckBox(tr(245))
         self.chk_force_full_get_data.setObjectName("chk_force_full_get_data")
         self.chk_force_full_get_data.setChecked(False)
         self.layout.addWidget(self.chk_force_full_get_data)
 
         # Checkbox 2: Vollständige Aktualisierung aller vorhandenen Bilddaten erzwingen
-        self.chk_force_full_images = QCheckBox("Vollständige Aktualisierung aller vorhandenen Bilddaten erzwingen")
+        self.chk_force_full_images = QCheckBox(tr(246))
         self.chk_force_full_images.setObjectName("chk_force_full_images")
         self.chk_force_full_images.setChecked(False)
         self.layout.addWidget(self.chk_force_full_images)
@@ -160,9 +163,9 @@ class Page_Tools(QWidget):
         sep_tools.setObjectName("sep_tools_section")
         self.layout.addWidget(sep_tools)
 
-        lbl_tools = QLabel("Tools")
-        lbl_tools.setObjectName("lbl_tools_section")
-        self.layout.addWidget(lbl_tools)
+        self.lbl_tools_section = QLabel(tr(233))
+        self.lbl_tools_section.setObjectName("lbl_tools_section")
+        self.layout.addWidget(self.lbl_tools_section)
 
         layout_tools = QHBoxLayout()
         layout_tools.setSpacing(8)
@@ -171,10 +174,10 @@ class Page_Tools(QWidget):
         # Log Files
         self.btn_log_files = Widget_TileIconButton(
             icon_path=os.path.join(GRAPHICS_DIR, "Icon_Folder.svg"),
-            text="Log\nFiles",
+            text=tr(244),
             variant="blue",
         )
-        self.btn_log_files.setToolTip("Öffnet das Starfield LOH Log Files Fenster.")
+        self.btn_log_files.setToolTip(tr(247))
         self.btn_log_files.clicked.connect(self.open_log_files_window)
         layout_tools.addWidget(self.btn_log_files)
 
@@ -191,9 +194,9 @@ class Page_Tools(QWidget):
         sep_log.setObjectName("sep_log_section")
         self.layout.addWidget(sep_log)
 
-        lbl_log = QLabel("Protokoll-Ausgabe")
-        lbl_log.setObjectName("lbl_log_section")
-        self.layout.addWidget(lbl_log)
+        self.lbl_log_section = QLabel(tr(234))
+        self.lbl_log_section.setObjectName("lbl_log_section")
+        self.layout.addWidget(self.lbl_log_section)
 
         self.log_console = Widget_LogConsole()
         self.log_console.setObjectName("log_console")
@@ -222,7 +225,7 @@ class Page_Tools(QWidget):
         for btn in foreign_blocked:
             if not env_ready:
                 btn.setEnabled(False)
-                btn.setToolTip(reason if reason else "Auf diesem System gesperrt")
+                btn.setToolTip(reason if reason else tr(248))
             else:
                 btn.setEnabled(True)
                 btn.setToolTip("")
@@ -235,10 +238,10 @@ class Page_Tools(QWidget):
         nexus_key = get_nexus_api_key()
         if is_dpapi_hardware_mismatch():
             self.btn_nexus_fetch.setEnabled(False)
-            self.btn_nexus_fetch.setToolTip("Nexus API-Schlüssel ungültig (Hardwarewechsel erkannt). Bitte in den Einstellungen neu eingeben.")
+            self.btn_nexus_fetch.setToolTip(tr(249))
         elif not (nexus_key and str(nexus_key).strip()):
             self.btn_nexus_fetch.setEnabled(False)
-            self.btn_nexus_fetch.setToolTip("Nexus Fetch erfordert einen gültigen API-Schlüssel in den Einstellungen.")
+            self.btn_nexus_fetch.setToolTip(tr(250))
         else:
             self.btn_nexus_fetch.setEnabled(True)
             self.btn_nexus_fetch.setToolTip("")
@@ -248,7 +251,7 @@ class Page_Tools(QWidget):
         self.log_console.clear()
         
         force_full = self.chk_force_full_get_data.isChecked()
-        start_msg = "Thread gestartet: Lokaler Starfield Check (Vollständiger Scan)..." if force_full else "Thread gestartet: Lokaler Starfield Check..."
+        start_msg = tr(251) if force_full else tr(252)
         self.worker = TaskWorker(run_local_check, force_full_scan=force_full, start_message=start_msg)
         self.worker.log_signal.connect(self.log_console.append_log)
         self.worker.finished_signal.connect(self.process_finished)
@@ -258,7 +261,7 @@ class Page_Tools(QWidget):
         self.set_buttons_enabled(False)
         self.log_console.clear()
         
-        self.worker = TaskWorker(run_deleted_check, start_message="Thread gestartet: Starfield Check Deleted...")
+        self.worker = TaskWorker(run_deleted_check, start_message=tr(253))
         self.worker.log_signal.connect(self.log_console.append_log)
         self.worker.finished_signal.connect(self.process_finished)
         self.worker.start()
@@ -267,7 +270,7 @@ class Page_Tools(QWidget):
         self.set_buttons_enabled(False)
         self.log_console.clear()
         
-        self.worker = TaskWorker(run_load_order_get_data, start_message="Thread gestartet: Starfield LoadOrder Get Data & Re-Sequence...")
+        self.worker = TaskWorker(run_load_order_get_data, start_message=tr(254))
         self.worker.log_signal.connect(self.log_console.append_log)
         self.worker.finished_signal.connect(self.process_finished)
         self.worker.start()
@@ -281,7 +284,7 @@ class Page_Tools(QWidget):
         self.log_console.clear()
         
         force_imgs = self.chk_force_full_images.isChecked()
-        start_msg = "Thread gestartet: Bethesda Fetch (Bilder-Aktualisierung erzwungen)..." if force_imgs else "Thread gestartet: Bethesda Fetch..."
+        start_msg = tr(255) if force_imgs else tr(256)
         self.worker = TaskWorker(run_fetch, force_full_images=force_imgs, start_message=start_msg)
         self.worker.log_signal.connect(self.log_console.append_log)
         self.worker.finished_signal.connect(self.process_finished)
@@ -292,7 +295,7 @@ class Page_Tools(QWidget):
         self.log_console.clear()
         
         force_imgs = self.chk_force_full_images.isChecked()
-        start_msg = "Thread gestartet: Nexus Mods API Fetch (Bilder-Aktualisierung erzwungen)..." if force_imgs else "Thread gestartet: Nexus Mods API Fetch..."
+        start_msg = tr(257) if force_imgs else tr(258)
         self.worker = TaskWorker(run_nexus_fetch_api, force_full_images=force_imgs, start_message=start_msg)
         self.worker.log_signal.connect(self.log_console.append_log)
         self.worker.finished_signal.connect(self.process_finished)
@@ -302,7 +305,7 @@ class Page_Tools(QWidget):
         self.set_buttons_enabled(False)
         self.log_console.clear()
         
-        self.worker = TaskWorker(run_loot_fetch, start_message="Thread gestartet: LOOT Masterlist Fetch...")
+        self.worker = TaskWorker(run_loot_fetch, start_message=tr(259))
         self.worker.log_signal.connect(self.log_console.append_log)
         self.worker.finished_signal.connect(self.process_finished)
         self.worker.start()
@@ -311,7 +314,7 @@ class Page_Tools(QWidget):
         self.set_buttons_enabled(False)
         self.log_console.clear()
         
-        self.worker = TaskWorker(run_classifier, start_message="Thread gestartet: Kategorie-Klassifizierung (Category LOH Classifier)...")
+        self.worker = TaskWorker(run_classifier, start_message=tr(260))
         self.worker.log_signal.connect(self.log_console.append_log)
         self.worker.finished_signal.connect(self.process_finished)
         self.worker.start()
@@ -342,13 +345,13 @@ class Page_Tools(QWidget):
                 if isinstance(res, tuple):
                     success, active_conflicts, active_pairs = res
                     if log_signal:
-                        log_signal.emit(f"\n--> Konfliktanalyse erfolgreich: {active_conflicts} aktive Konflikte über {active_pairs} Mod-Paare.")
+                        log_signal.emit(tr_fmt(262, conflicts=active_conflicts, pairs=active_pairs))
                     return success
                 return bool(res)
             finally:
                 sys.stdout = old_stdout
 
-        self.worker = TaskWorker(run_conflict_task, start_message="Thread gestartet: Mod-Konfliktanalyse (Mods Conflicts Analyzer)...")
+        self.worker = TaskWorker(run_conflict_task, start_message=tr(261))
         self.worker.log_signal.connect(self.log_console.append_log)
         self.worker.finished_signal.connect(self.process_finished)
         self.worker.start()
@@ -363,7 +366,7 @@ class Page_Tools(QWidget):
 
         self.worker = TaskWorker(
             run_load_order_sorter,
-            start_message="Thread gestartet: Ladereihenfolge sortieren (LoadOrder Sorter)..."
+            start_message=tr(263)
         )
         self.worker.log_signal.connect(self.log_console.append_log)
         self.worker.finished_signal.connect(self.process_finished)
@@ -397,9 +400,9 @@ class Page_Tools(QWidget):
         nexus_mismatch = is_dpapi_hardware_mismatch()
         nexus_ready = bool(nexus_key and str(nexus_key).strip()) and not nexus_mismatch
         if nexus_mismatch:
-            nexus_tooltip = "Nexus API-Schlüssel ungültig (Hardwarewechsel erkannt). Bitte in den Einstellungen neu eingeben."
+            nexus_tooltip = tr(249)
         elif not nexus_ready:
-            nexus_tooltip = "Nexus Fetch erfordert einen gültigen API-Schlüssel in den Einstellungen."
+            nexus_tooltip = tr(250)
         else:
             nexus_tooltip = ""
 
@@ -409,7 +412,7 @@ class Page_Tools(QWidget):
             else:
                 if not env_ready and btn in foreign_blocked:
                     btn.setEnabled(False)
-                    btn.setToolTip(reason if reason else "Auf diesem System gesperrt")
+                    btn.setToolTip(reason if reason else tr(248))
                 elif btn == self.btn_nexus_fetch:
                     btn.setEnabled(nexus_ready)
                     btn.setToolTip(nexus_tooltip)
@@ -420,6 +423,46 @@ class Page_Tools(QWidget):
 
         self.chk_force_full_get_data.setEnabled(enabled and env_ready)
         self.chk_force_full_images.setEnabled(enabled and env_ready)
+
+    def retranslate_ui(self):
+        """Aktualisiert alle UI-Texte, Kacheln und Tooltips bei Sprachwechsel."""
+        if hasattr(self, "lbl_page_title") and self.lbl_page_title:
+            self.lbl_page_title.setText(tr(231))
+        if hasattr(self, "lbl_modules_section") and self.lbl_modules_section:
+            self.lbl_modules_section.setText(tr(232))
+        if hasattr(self, "lbl_tools_section") and self.lbl_tools_section:
+            self.lbl_tools_section.setText(tr(233))
+        if hasattr(self, "lbl_log_section") and self.lbl_log_section:
+            self.lbl_log_section.setText(tr(234))
+
+        if hasattr(self, "btn_local_check") and self.btn_local_check:
+            self.btn_local_check.setText(tr(235))
+        if hasattr(self, "btn_deleted_check") and self.btn_deleted_check:
+            self.btn_deleted_check.setText(tr(236))
+        if hasattr(self, "btn_load_order_check") and self.btn_load_order_check:
+            self.btn_load_order_check.setText(tr(237))
+        if hasattr(self, "btn_fetch") and self.btn_fetch:
+            self.btn_fetch.setText(tr(238))
+        if hasattr(self, "btn_nexus_fetch") and self.btn_nexus_fetch:
+            self.btn_nexus_fetch.setText(tr(239))
+        if hasattr(self, "btn_loot_fetch") and self.btn_loot_fetch:
+            self.btn_loot_fetch.setText(tr(240))
+        if hasattr(self, "btn_classifier") and self.btn_classifier:
+            self.btn_classifier.setText(tr(241))
+        if hasattr(self, "btn_conflict_check") and self.btn_conflict_check:
+            self.btn_conflict_check.setText(tr(242))
+        if hasattr(self, "btn_load_order_sorter") and self.btn_load_order_sorter:
+            self.btn_load_order_sorter.setText(tr(243))
+        if hasattr(self, "btn_log_files") and self.btn_log_files:
+            self.btn_log_files.setText(tr(244))
+            self.btn_log_files.setToolTip(tr(247))
+
+        if hasattr(self, "chk_force_full_get_data") and self.chk_force_full_get_data:
+            self.chk_force_full_get_data.setText(tr(245))
+        if hasattr(self, "chk_force_full_images") and self.chk_force_full_images:
+            self.chk_force_full_images.setText(tr(246))
+
+        self.apply_environment_security()
 
     def open_log_files_window(self):
         """Öffnet das Fenster zur Ansicht und Verwaltung der Starfield LOH Log-Dateien."""

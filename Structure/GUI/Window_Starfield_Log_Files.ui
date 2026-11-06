@@ -111,7 +111,13 @@
       <widget class="QPushButton" name="btn_open_explorer">
        <property name="minimumSize">
         <size>
-         <width>0</width>
+         <width>200</width>
+         <height>36</height>
+        </size>
+       </property>
+       <property name="maximumSize">
+        <size>
+         <width>200</width>
          <height>36</height>
         </size>
        </property>
@@ -127,7 +133,13 @@
       <widget class="QPushButton" name="btn_delete_logs">
        <property name="minimumSize">
         <size>
-         <width>0</width>
+         <width>200</width>
+         <height>36</height>
+        </size>
+       </property>
+       <property name="maximumSize">
+        <size>
+         <width>200</width>
          <height>36</height>
         </size>
        </property>

@@ -9,6 +9,7 @@ from PySide6.QtUiTools import QUiLoader
 
 from Structure.Paths import APP_ROOT, GRAPHICS_DIR, LOGS_DIR
 from Structure.GUI.UI_Theme import setup_starfield_theme, set_dark_title_bar, get_starfield_stylesheet
+from Structure.Language_Manager import tr, tr_fmt, get_language_manager
 
 
 class Window_Starfield_Log_Files(QDialog):
@@ -52,21 +53,26 @@ class Window_Starfield_Log_Files(QDialog):
         root_layout.addWidget(self.content_widget)
 
         # 3. Widgets referenzieren
+        self.lbl_select_log = self.content_widget.findChild(QLabel, "lbl_select_log")
         self.combo_log_files = self.content_widget.findChild(QComboBox, "combo_log_files")
         self.chk_word_wrap = self.content_widget.findChild(QCheckBox, "chk_word_wrap")
         self.txt_log_content = self.content_widget.findChild(QPlainTextEdit, "txt_log_content")
         self.btn_open_explorer = self.content_widget.findChild(QPushButton, "btn_open_explorer")
         self.btn_delete_logs = self.content_widget.findChild(QPushButton, "btn_delete_logs")
 
-        # 4. Icons und Eigenschaften konfigurieren
-        if self.btn_open_explorer and os.path.exists(icon_path):
-            self.btn_open_explorer.setIcon(QIcon(icon_path))
-            self.btn_open_explorer.setIconSize(QSize(18, 18))
+        # 4. Symmetrische Dimensionierung & Icons konfigurieren
+        if self.btn_open_explorer:
+            self.btn_open_explorer.setFixedSize(200, 36)
+            if os.path.exists(icon_path):
+                self.btn_open_explorer.setIcon(QIcon(icon_path))
+                self.btn_open_explorer.setIconSize(QSize(18, 18))
 
         trash_icon_path = os.path.join(GRAPHICS_DIR, "Icon_Trash.svg")
-        if self.btn_delete_logs and os.path.exists(trash_icon_path):
-            self.btn_delete_logs.setIcon(QIcon(trash_icon_path))
-            self.btn_delete_logs.setIconSize(QSize(18, 18))
+        if self.btn_delete_logs:
+            self.btn_delete_logs.setFixedSize(200, 36)
+            if os.path.exists(trash_icon_path):
+                self.btn_delete_logs.setIcon(QIcon(trash_icon_path))
+                self.btn_delete_logs.setIconSize(QSize(18, 18))
 
         # 5. Signale verbinden
         if self.combo_log_files:
@@ -79,7 +85,11 @@ class Window_Starfield_Log_Files(QDialog):
         if self.btn_delete_logs:
             self.btn_delete_logs.clicked.connect(self.confirm_delete_logs)
 
-        # 6. Initiale Daten laden
+        # 6. Sprachwechsel anbinden & UI initial übersetzen
+        get_language_manager().language_changed.connect(self.retranslate_ui)
+        self.retranslate_ui()
+
+        # 7. Initiale Daten laden
         self.refresh_log_files()
 
     def showEvent(self, event):
@@ -173,9 +183,21 @@ class Window_Starfield_Log_Files(QDialog):
                 self.txt_log_content.setTextCursor(cursor)
                 self.txt_log_content.ensureCursorVisible()
             except Exception as e:
-                self.txt_log_content.setPlainText(f"Fehler beim Lesen der Log-Datei: {e}")
+                self.txt_log_content.setPlainText(tr_fmt(273, error=str(e)))
         else:
-            self.txt_log_content.setPlainText("Datei nicht gefunden.")
+            self.txt_log_content.setPlainText(tr(274))
+
+    def retranslate_ui(self):
+        """Aktualisiert alle UI-Texte bei Sprachwechsel."""
+        self.setWindowTitle(tr(264))
+        if hasattr(self, "lbl_select_log") and self.lbl_select_log:
+            self.lbl_select_log.setText(tr(265))
+        if hasattr(self, "chk_word_wrap") and self.chk_word_wrap:
+            self.chk_word_wrap.setText(tr(266))
+        if hasattr(self, "btn_open_explorer") and self.btn_open_explorer:
+            self.btn_open_explorer.setText(tr(267))
+        if hasattr(self, "btn_delete_logs") and self.btn_delete_logs:
+            self.btn_delete_logs.setText(tr(268))
 
     def on_word_wrap_toggled(self, checked: bool):
         """Steuert dynamisch den Zeilenumbruch und blendet die horizontale Scrollbar bedarfsgerecht ein/aus."""
@@ -202,8 +224,8 @@ class Window_Starfield_Log_Files(QDialog):
     def confirm_delete_logs(self):
         """Öffnet die Bestätigung und löscht/leert alle Log-Dateien (Option B: rein visuelle Rückmeldung)."""
         msg = QMessageBox(self)
-        msg.setWindowTitle("Log Files löschen")
-        msg.setText("Möchten Sie alle Log Files wirklich löschen?")
+        msg.setWindowTitle(tr(269))
+        msg.setText(tr(270))
         msg.setIcon(QMessageBox.Icon.Question)
 
         if self.windowIcon() and not self.windowIcon().isNull():
@@ -215,8 +237,8 @@ class Window_Starfield_Log_Files(QDialog):
 
         set_dark_title_bar(msg)
 
-        btn_cancel = msg.addButton("Abbrechen", QMessageBox.ButtonRole.RejectRole)
-        btn_delete = msg.addButton("Löschen", QMessageBox.ButtonRole.YesRole)
+        btn_cancel = msg.addButton(tr(271), QMessageBox.ButtonRole.RejectRole)
+        btn_delete = msg.addButton(tr(272), QMessageBox.ButtonRole.YesRole)
         msg.setDefaultButton(btn_cancel)
 
         # Buttons ohne Icons belassen

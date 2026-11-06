@@ -82,9 +82,16 @@ class Widget_TileIconButton(QWidget):
         self.text_label = QLabel(self.text)
         self.text_label.setObjectName("tile_text")
         self.text_label.setWordWrap(True)
-        self.text_label.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        self.text_label.setAlignment(Qt.AlignmentFlag.AlignTop | Qt.AlignmentFlag.AlignHCenter)
+        self.text_label.setMinimumHeight(32)
         self.text_label.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents, True)
         main_layout.addWidget(self.text_label, alignment=Qt.AlignmentFlag.AlignHCenter)
+
+    def setText(self, text: str):
+        """Aktualisiert die Beschriftung des Kachel-Buttons dynamisch."""
+        self.text = text
+        if hasattr(self, "text_label") and self.text_label:
+            self.text_label.setText(text)
 
     def _update_style(self):
         from Structure.GUI.UI_Theme import get_theme_color_hex

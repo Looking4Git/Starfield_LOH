@@ -13,6 +13,7 @@ from Structure.Database import (
     get_lookup_data,
 )
 from Structure.Controls import LOH_Control_EmbeddedScrollTree
+from Structure.Language_Manager import get_language_manager, tr
 
 
 class Section_Mod_Statistics_Category(QWidget):
@@ -44,6 +45,10 @@ class Section_Mod_Statistics_Category(QWidget):
         if self.tree_categories_creations:
             self.frame_categories_creations = LOH_Control_EmbeddedScrollTree.wrap(self.tree_categories_creations)
 
+        self.lbl_loot = self.ui.findChild(QLabel, "lbl_loot")
+        self.lbl_classifier = self.ui.findChild(QLabel, "lbl_classifier")
+        self.lbl_sub = self.ui.findChild(QLabel, "lbl_sub")
+        self.lbl_category = self.ui.findChild(QLabel, "lbl_category")
         self.inp_loot = self.ui.findChild(QLineEdit, "inp_loot")
         self.inp_classifier = self.ui.findChild(QLineEdit, "inp_classifier")
         self.inp_sub = self.ui.findChild(QLineEdit, "inp_sub")
@@ -57,6 +62,9 @@ class Section_Mod_Statistics_Category(QWidget):
         if self.cmb_category:
             self.load_categories()
             self.cmb_category.activated.connect(self.on_category_activated)
+
+        self.retranslate_ui()
+        get_language_manager().language_changed.connect(self.retranslate_ui)
 
     def load_categories(self):
         """Lädt alle LOH-Kategorien in die ComboBox."""
@@ -107,7 +115,7 @@ class Section_Mod_Statistics_Category(QWidget):
             return
             
         cat_model = QStandardItemModel()
-        cat_model.setHorizontalHeaderLabels(["LOH Kategorie", "Creation Kategorie"])
+        cat_model.setHorizontalHeaderLabels([tr(374), tr(375)])
         
         categories = get_creation_categories_for_ui(self.current_mod_id)
         for cat in categories:
@@ -122,6 +130,7 @@ class Section_Mod_Statistics_Category(QWidget):
         self.tree_categories_creations.setModel(cat_model)
         
         cat_header = self.tree_categories_creations.header()
+        cat_header.setDefaultAlignment(Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter)
         cat_header.setSectionResizeMode(0, QHeaderView.ResizeMode.Stretch)
         cat_header.setSectionResizeMode(1, QHeaderView.ResizeMode.Stretch)
 
@@ -155,3 +164,20 @@ class Section_Mod_Statistics_Category(QWidget):
             self.cmb_category.blockSignals(False)
         if self.tree_categories_creations:
             self.tree_categories_creations.setModel(QStandardItemModel())
+
+    def retranslate_ui(self):
+        """Aktualisiert alle Labels und Tabellenköpfe bei Sprachwechsel."""
+        if hasattr(self, "lbl_loot") and self.lbl_loot:
+            self.lbl_loot.setText(tr(370))
+        if hasattr(self, "lbl_classifier") and self.lbl_classifier:
+            self.lbl_classifier.setText(tr(371))
+        if hasattr(self, "lbl_sub") and self.lbl_sub:
+            self.lbl_sub.setText(tr(372))
+        if hasattr(self, "lbl_category") and self.lbl_category:
+            self.lbl_category.setText(tr(373))
+
+        if hasattr(self, "tree_categories_creations") and self.tree_categories_creations:
+            model = self.tree_categories_creations.model()
+            if model and model.columnCount() >= 2:
+                model.setHeaderData(0, Qt.Orientation.Horizontal, tr(374))
+                model.setHeaderData(1, Qt.Orientation.Horizontal, tr(375))

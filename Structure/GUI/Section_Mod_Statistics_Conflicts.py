@@ -15,6 +15,7 @@ from Structure.Controls.LOH_Control_SectionResizeGrip import LOH_Control_Section
 from Structure.GUI.Widget_ConflictCard import Widget_ConflictCard
 from Structure.GUI.UI_Theme import get_theme_color, get_theme_color_hex
 from Structure.GUI.UI_Utils import format_tooltip_text
+from Structure.Language_Manager import get_language_manager, tr, tr_fmt
 
 CONFLICT_TYPES = {
     0: "Kein",
@@ -137,9 +138,10 @@ class Section_Mod_Statistics_Conflicts(QWidget):
 
         # Tabellenmodell & Proxy
         self.headers = [
-            "Typ", "Prüfschritt", "Signatur", "FormID", "Name",
-            "Zell-FormID", "Zell-Name", "Base-FormID", "Base-Name",
-            "Begründung"
+            tr(399), tr(400), tr(401),
+            tr(402), tr(403), tr(404),
+            tr(405), tr(406), tr(407),
+            tr(408)
         ]
         self.model = QStandardItemModel(self)
         self.model.setHorizontalHeaderLabels(self.headers)
@@ -163,6 +165,7 @@ class Section_Mod_Statistics_Conflicts(QWidget):
 
             header = LOH_Control_HeaderView(self.table_conflicts)
             self.table_conflicts.setHorizontalHeader(header)
+            header.setDefaultAlignment(Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter)
             header.setSortIndicatorShown(True)
             header.set_column_rule(0, min_width=95, default_width=95, stretch_factor=0)                         # Typ
             header.set_column_rule(1, min_width=180, default_width=220, stretch_factor=0)                       # Prüfschritt
@@ -180,6 +183,9 @@ class Section_Mod_Statistics_Conflicts(QWidget):
         prefer_tiles = get_setting("Prefer_Conflict_Tiles", False)
         if prefer_tiles and self.chk_tile_view:
             self.chk_tile_view.setChecked(True)
+
+        self.retranslate_ui()
+        get_language_manager().language_changed.connect(self.retranslate_ui)
 
     def _on_table_height_changed(self, new_h: int):
         """Merkt sich die vom Benutzer gezogene Sektionshöhe für die Tabellenansicht."""
@@ -328,7 +334,13 @@ class Section_Mod_Statistics_Conflicts(QWidget):
                     main_file = comp_file_b
 
                 # --- A. Tabellen-Items aufbauen ---
-                ctype_name = CONFLICT_TYPES.get(ctype, "Unbekannt")
+                ctype_names = {
+                    0: tr(395),
+                    1: tr(396),
+                    2: tr(397),
+                    3: tr(398)
+                }
+                ctype_name = ctype_names.get(ctype, tr(390))
                 item_type = QStandardItem(f"{ctype} - {ctype_name}")
                 item_type.setTextAlignment(Qt.AlignmentFlag.AlignCenter)
                 item_type.setData(int(ctype) if ctype is not None else -1, Qt.ItemDataRole.UserRole)
@@ -345,12 +357,12 @@ class Section_Mod_Statistics_Conflicts(QWidget):
                 item_step = QStandardItem(step_desc if step_desc else "-")
                 tip_parts = []
                 if step_desc:
-                    tip_parts.append(f"Qualifizierender Prüfschritt: {step_desc}")
-                tip_parts.append(f"Partner-Mod: {partner_name} ({partner_file})")
+                    tip_parts.append(tr_fmt(412, step=step_desc))
+                tip_parts.append(tr_fmt(413, partner=partner_name, file=partner_file))
                 if main_file and partner_file:
-                    tip_parts.append(f"Beteiligte ESM-Dateien: {main_file}  ⚡  {partner_file}")
+                    tip_parts.append(tr_fmt(414, main_file=main_file, partner_file=partner_file))
                 if id_req and id_dep:
-                    tip_parts.append(f"Ladereihenfolge-Regel: Mod {id_req} muss VOR Mod {id_dep} geladen werden.")
+                    tip_parts.append(tr_fmt(415, req=id_req, dep=id_dep))
                 item_step.setToolTip(format_tooltip_text("\n".join(tip_parts), max_chars=70))
 
                 item_sig = QStandardItem(sig if sig else "-")
@@ -414,17 +426,23 @@ class Section_Mod_Statistics_Conflicts(QWidget):
             # Zusammenfassungszeile aktualisieren
             if self.lbl_stats:
                 if total_cnt == 0:
-                    self.lbl_stats.setText("Kollidierende Datensätze: Keine Kollisionen vorhanden")
+                    self.lbl_stats.setText(tr(410))
                 else:
                     displayed_cnt = total_cnt if show_zero else active_cnt
                     self.lbl_stats.setText(
-                        f"Kollidierende Datensätze: {displayed_cnt} "
-                        f"({cnt_3} x Typ-3 | {cnt_2} x Typ-2 | {cnt_1} x Typ-1 | {cnt_0} x Typ-0)"
+                        tr_fmt(
+                            411,
+                            count=displayed_cnt,
+                            c3=cnt_3,
+                            c2=cnt_2,
+                            c1=cnt_1,
+                            c0=cnt_0
+                        )
                     )
 
         except Exception as e:
             if self.lbl_stats:
-                self.lbl_stats.setText(f"Fehler beim Laden der Konflikte: {e}")
+                self.lbl_stats.setText(tr_fmt(423, error=str(e)))
         finally:
             if conn:
                 conn.close()
@@ -463,4 +481,28 @@ class Section_Mod_Statistics_Conflicts(QWidget):
         if hasattr(self, "tile_view"):
             self.tile_view.set_items([])
         if self.lbl_stats:
-            self.lbl_stats.setText("Kollidierende Datensätze")
+            self.lbl_stats.setText(tr(409))
+
+    def retranslate_ui(self):
+        """Aktualisiert Checkboxen, Spaltenköpfe und Zusammenfassungszeile bei Sprachwechsel."""
+        if hasattr(self, "chk_show_type_0") and self.chk_show_type_0:
+            self.chk_show_type_0.setText(tr(393))
+        if hasattr(self, "chk_tile_view") and self.chk_tile_view:
+            self.chk_tile_view.setText(tr(394))
+
+        headers = [
+            tr(399), tr(400), tr(401),
+            tr(402), tr(403), tr(404),
+            tr(405), tr(406), tr(407),
+            tr(408)
+        ]
+        self.headers = headers
+        if hasattr(self, "model") and self.model:
+            for col_idx, h_text in enumerate(headers):
+                self.model.setHeaderData(col_idx, Qt.Orientation.Horizontal, h_text)
+
+        if self.current_main_mod_id is not None:
+            self.load_conflicts()
+        else:
+            if hasattr(self, "lbl_stats") and self.lbl_stats:
+                self.lbl_stats.setText(tr(409))

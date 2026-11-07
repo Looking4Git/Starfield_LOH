@@ -4,6 +4,7 @@ from PySide6.QtWidgets import (
     QGridLayout, QSizePolicy
 )
 from PySide6.QtCore import Qt, Signal
+from Structure.Language_Manager import tr
 
 CONFLICT_TYPES = {
     0: "Kein",
@@ -69,7 +70,13 @@ class Widget_ConflictCard(QFrame):
 
         # 1. Header-Badge (Typ & Schweregrad)
         ctype = self.data.get("Conflict_Type", 0)
-        cname = CONFLICT_TYPES.get(ctype, "Unbekannt")
+        ctype_names = {
+            0: tr(395),
+            1: tr(396),
+            2: tr(397),
+            3: tr(398)
+        }
+        cname = ctype_names.get(ctype, tr(390))
         sig = self.data.get("Sig", "")
         type_str = f"{ctype} - {cname}"
         if sig and sig != "-":
@@ -113,12 +120,12 @@ class Widget_ConflictCard(QFrame):
         base_name_str = self.data.get("Base_EDID") or ""
 
         self.fields = [
-            ("FormID:", fid_str, True),
-            ("Name:", name_str, False),
-            ("Cell-FormID:", cell_fid_str, True),
-            ("Cell-Name:", cell_name_str, False),
-            ("Base-FormID:", base_fid_str, True),
-            ("Base-Name:", base_name_str, False),
+            (tr(416), fid_str, True),
+            (tr(417), name_str, False),
+            (tr(418), cell_fid_str, True),
+            (tr(419), cell_name_str, False),
+            (tr(420), base_fid_str, True),
+            (tr(421), base_name_str, False),
         ]
 
         label_col_w = 110 if self.is_zoomed else 88
@@ -150,7 +157,7 @@ class Widget_ConflictCard(QFrame):
         main_layout.addWidget(self.sep_line)
 
         # 4. Begründungsbereich
-        reason_text = self.data.get("Reason") or "Keine nähere Begründung angegeben."
+        reason_text = self.data.get("Reason") or tr(422)
         step_desc = self.data.get("Step_Description") or ""
         partner_name = self.data.get("Partner_Name") or ""
 
@@ -173,7 +180,7 @@ class Widget_ConflictCard(QFrame):
 
         # Im Zoom-Modus: Dezenter Schließen-Hinweis am unteren Rand
         if self.is_zoomed:
-            lbl_close_hint = QLabel("(Klicken oder ESC zum Schließen)")
+            lbl_close_hint = QLabel(tr(385))
             lbl_close_hint.setObjectName("lbl_close_hint")
             lbl_close_hint.setAlignment(Qt.AlignmentFlag.AlignCenter)
             main_layout.addWidget(lbl_close_hint)

@@ -6,6 +6,7 @@ from PySide6.QtGui import (
 )
 from Structure.GUI.UI_Theme import get_theme_color, get_theme_color_hex
 from Structure.GUI.UI_Utils import format_number_de
+from Structure.Language_Manager import tr
 
 class Widget_ContentRadarChart(QWidget):
     """
@@ -163,7 +164,7 @@ class Widget_ContentRadarChart(QWidget):
             font = QFont("Segoe UI", 11)
             font.setItalic(True)
             painter.setFont(font)
-            painter.drawText(self.rect(), Qt.AlignmentFlag.AlignCenter, "Keine Inhaltsdaten vorhanden")
+            painter.drawText(self.rect(), Qt.AlignmentFlag.AlignCenter, tr(389))
             painter.end()
             return
 
@@ -409,7 +410,7 @@ class Widget_ContentRadarChart(QWidget):
         if idx < 0 or idx >= len(self._items):
             return
         item = self._items[idx]
-        name = item.get("name", "Unbekannt")
+        name = item.get("name", tr(390))
         is_active = item.get("is_active", False)
         is_winner = (self._winner_cat and self._winner_cat.lower() == name.lower())
 
@@ -431,10 +432,12 @@ class Widget_ContentRadarChart(QWidget):
 
         str_val_outer = format_number_de(val_outer, 1)
         str_val_inner = format_number_de(val_inner, 1)
+        lbl_ref = tr(391)
+        lbl_override = tr(392)
 
         tip_html = f"""<table cellpadding="0" cellspacing="0" style="border-collapse: collapse; font-family: 'Segoe UI', Arial; font-size: 13px; color: {col_text};">
 <tr><td colspan="2" style="font-size: 14px; font-weight: bold; color: {cat_title_color}; border-bottom: 1px solid {col_border}; padding-bottom: 3px;">{name}</td></tr>
-<tr><td style="color: {col_ref}; padding-right: 7px; padding-top: 2px; padding-bottom: 1px;">Referenzen / Masse:</td><td style="color: {col_val}; font-weight: bold; text-align: right; padding-top: 2px; padding-bottom: 1px;">{str_val_outer}</td></tr>
-<tr><td style="color: {col_override}; padding-right: 7px; padding-top: 1px; padding-bottom: 1px;">Overrides / Tiefe:</td><td style="color: {col_val}; font-weight: bold; text-align: right; padding-top: 1px; padding-bottom: 1px;">{str_val_inner}</td></tr>
+<tr><td style="color: {col_ref}; padding-right: 7px; padding-top: 2px; padding-bottom: 1px;">{lbl_ref}</td><td style="color: {col_val}; font-weight: bold; text-align: right; padding-top: 2px; padding-bottom: 1px;">{str_val_outer}</td></tr>
+<tr><td style="color: {col_override}; padding-right: 7px; padding-top: 1px; padding-bottom: 1px;">{lbl_override}</td><td style="color: {col_val}; font-weight: bold; text-align: right; padding-top: 1px; padding-bottom: 1px;">{str_val_inner}</td></tr>
 </table>"""
         QToolTip.showText(global_pos, tip_html, self)

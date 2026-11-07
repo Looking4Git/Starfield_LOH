@@ -4,6 +4,7 @@ from PySide6.QtWidgets import (
     QGridLayout, QSizePolicy
 )
 from PySide6.QtCore import Qt, Signal
+from Structure.Language_Manager import tr
 
 
 def get_step_badge_role(step_id) -> str:
@@ -94,8 +95,8 @@ class Widget_ClassificationCard(QFrame):
         winner_val = self.data.get("CategoryLOH_Winner") or "-"
 
         fields = [
-            ("Verlierer:", loser_val, "loser"),
-            ("Gewinner:", winner_val, "winner"),
+            (tr(382), loser_val, "loser"),
+            (tr(383), winner_val, "winner"),
         ]
 
         label_col_w = 95 if self.is_zoomed else 80
@@ -126,7 +127,7 @@ class Widget_ClassificationCard(QFrame):
         main_layout.addWidget(self.sep_line)
 
         # 4. Beurteilung
-        reason_text = self.data.get("Reason") or "Keine nähere Beurteilung vorhanden."
+        reason_text = self.data.get("Reason") or tr(384)
         self.lbl_reason = QLabel(reason_text)
         self.lbl_reason.setObjectName("lbl_card_reason")
         self.lbl_reason.setWordWrap(True)
@@ -136,7 +137,7 @@ class Widget_ClassificationCard(QFrame):
 
         # Im Zoom-Modus: Schließen-Hinweis am unteren Rand
         if self.is_zoomed:
-            lbl_close_hint = QLabel("(Klicken oder ESC zum Schließen)")
+            lbl_close_hint = QLabel(tr(385))
             lbl_close_hint.setObjectName("lbl_close_hint")
             lbl_close_hint.setAlignment(Qt.AlignmentFlag.AlignCenter)
             main_layout.addWidget(lbl_close_hint)

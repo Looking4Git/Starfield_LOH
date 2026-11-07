@@ -13,6 +13,7 @@ from Structure.Database import create_view_category_dimension_max
 from Structure.GUI.Widget_ContentRadarChart import Widget_ContentRadarChart
 from Structure.GUI.Widget_ContentBarChart import Widget_ContentBarChart
 from Structure.Controls.LOH_Control_SectionResizeGrip import LOH_Control_SectionResizeGrip
+from Structure.Language_Manager import get_language_manager, tr, tr_fmt
 
 class Section_Mod_Statistics_Content(QWidget):
     """
@@ -87,6 +88,9 @@ class Section_Mod_Statistics_Content(QWidget):
         prefer_bar = get_setting("Prefer_Content_BarChart", False)
         if prefer_bar and self.chk_bar_chart:
             self.chk_bar_chart.setChecked(True)
+
+        self.retranslate_ui()
+        get_language_manager().language_changed.connect(self.retranslate_ui)
 
     def _on_toggle_view_mode(self, state):
         """Schaltet zwischen Netzgrafik (Index 0) und Balkendiagramm (Index 1) um inkl. Auto-Fit Höhe."""
@@ -169,7 +173,7 @@ class Section_Mod_Statistics_Content(QWidget):
         mit Netto-Filterung (nach Prüfschritt 1) und relativer Skalierung.
         """
         if mod_id is None:
-            return "Keine Mod gewählt", None, []
+            return tr(388), None, []
 
         if not self._category_maxes:
             self._load_category_maxes()
@@ -185,7 +189,7 @@ class Section_Mod_Statistics_Content(QWidget):
             r = cur.fetchone()
             mod_name = r["Name"] if r and r["Name"] else f"Mod {mod_id}"
 
-            # 2. Ausgeschiedene Kategorien in Prüfschritt 1 (nur wenn in keiner Komponente der Mod weitergekommen)
+            # 2. Ausgeschiedene Kategorien in Prüfschritt 1 (Rohdaten) und Prüfschritt 2 (Dummies & Hilfsobjekte)
             cur.execute("""
                 SELECT DISTINCT CategoryLOH_ID_Looser 
                 FROM LoadOrder_Classifier_Results 
@@ -197,6 +201,19 @@ class Section_Mod_Statistics_Content(QWidget):
                   )
             """, (mod_id, mod_id, mod_id))
             excluded_step1 = {row[0] for row in cur.fetchall()}
+
+            cur.execute("""
+                SELECT DISTINCT CategoryLOH_ID_Looser 
+                FROM LoadOrder_Classifier_Results 
+                WHERE Mod_ID = ? AND Step_ID = 2
+                  AND CategoryLOH_ID_Looser NOT IN (
+                      SELECT CategoryLOH_ID_Looser FROM LoadOrder_Classifier_Results WHERE Mod_ID = ? AND Step_ID > 2
+                      UNION
+                      SELECT CategoryLOH_ID_Winner FROM LoadOrder_Classifier_Results WHERE Mod_ID = ? AND Step_ID > 2
+                  )
+            """, (mod_id, mod_id, mod_id))
+            excluded_step2 = {row[0] for row in cur.fetchall()}
+            excluded_step1_2 = excluded_step1 | excluded_step2
 
             # 3. Siegerkategorie aus Classifier-Ergebnissen
             cur.execute("""
@@ -251,8 +268,11 @@ class Section_Mod_Statistics_Content(QWidget):
                 # abgesichert gegen seltene Ausreißer falls Max_Inner > Max_Outer sein sollte.
                 axis_max = max(max_out, max_in, 1.0)
 
-                # Aktiv nach Prüfschritt 1: Nicht in Step 1 ausgeschlossen UND echter Netto-Inhalt vorhanden
-                is_active = (cat_id not in excluded_step1) and (sum_out > 0.0 or sum_in > 0.0)
+                # Inhaltsdimension (Werte im Tooltip nach Prüfschritt 1): Nicht in Step 1 ausgeschlossen UND Roh-Netto > 0
+                has_dim_content = (cat_id not in excluded_step1) and (sum_out > 0.0 or sum_in > 0.0)
+
+                # Aktiv nach Prüfschritt 2: Weder in Step 1 noch in Step 2 ausgeschlossen UND echter Netto-Inhalt vorhanden
+                is_active = (cat_id not in excluded_step1_2) and (sum_out > 0.0 or sum_in > 0.0)
                 norm_out = min(1.0, sum_out / axis_max) if is_active and axis_max > 0 else 0.0
                 # Innere Dimension (Overrides) bezogen auf dieselbe Achsenskala (axis_max):
                 norm_in = min(1.0, sum_in / axis_max) if is_active and axis_max > 0 else 0.0
@@ -263,6 +283,7 @@ class Section_Mod_Statistics_Content(QWidget):
                     "name": c_name,
                     "pos": cat_info["pos"],
                     "is_active": is_active,
+                    "has_dim_content": has_dim_content,
                     "val_outer": sum_out,
                     "val_inner": sum_in,
                     "max_outer": max_out,
@@ -298,6 +319,22 @@ class Section_Mod_Statistics_Content(QWidget):
         if mod_id is not None:
             radar.set_data(items, winner_category=winner_cat, mod_name=mod_name)
             bar.set_data(items, winner_category=winner_cat, mod_name=mod_name)
+            if is_main:
+                active_count = sum(1 for it in items if it.get("is_active"))
+                dim_count = sum(1 for it in items if it.get("has_dim_content"))
+                if hasattr(self, "lbl_status") and self.lbl_status:
+                    self.lbl_status.setText(tr_fmt(386, active_count=active_count, dim_count=dim_count))
         else:
             radar.clear()
             bar.clear()
+            if is_main:
+                if hasattr(self, "lbl_status") and self.lbl_status:
+                    self.lbl_status.setText(tr_fmt(386, active_count=0, dim_count=0))
+
+    def retranslate_ui(self):
+        """Aktualisiert Status-Label, Checkbox und Diagramme bei Sprachwechsel."""
+        if hasattr(self, "chk_bar_chart") and self.chk_bar_chart:
+            self.chk_bar_chart.setText(tr(387))
+
+        self._update_display(is_main=True)
+        self._update_display(is_main=False)

@@ -14,6 +14,7 @@ from Structure.Controls.LOH_Control_SectionResizeGrip import LOH_Control_Section
 from Structure.Controls.LOH_Control_TileView import LOH_Control_TileView
 from Structure.GUI.Widget_ClassificationCard import Widget_ClassificationCard
 from Structure.GUI.UI_Utils import format_tooltip_text
+from Structure.Language_Manager import get_language_manager, tr
 
 
 class ClassificationSortProxyModel(QSortFilterProxyModel):
@@ -126,7 +127,10 @@ class Section_Mod_Statistics_Classification(QWidget):
 
         # QTableView Modell einrichten
         self.model = QStandardItemModel(self)
-        self.model.setHorizontalHeaderLabels(["Schritt", "Name", "Verlierer", "Gewinner", "Beurteilung"])
+        self.model.setHorizontalHeaderLabels([
+            tr(377), tr(378), tr(379),
+            tr(380), tr(381)
+        ])
 
         self.proxy_model = ClassificationSortProxyModel(self)
         self.proxy_model.setSourceModel(self.model)
@@ -148,6 +152,7 @@ class Section_Mod_Statistics_Classification(QWidget):
             # Intelligenter Header mit Mindestbreiten und dynamischem Stretch
             header = LOH_Control_HeaderView(self.table_view)
             self.table_view.setHorizontalHeader(header)
+            header.setDefaultAlignment(Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter)
             header.setSortIndicatorShown(True)
             header.set_column_rule(0, min_width=70, default_width=70, stretch_factor=0)
             header.set_column_rule(1, min_width=140, default_width=140, stretch_factor=0)
@@ -160,6 +165,9 @@ class Section_Mod_Statistics_Classification(QWidget):
         prefer_tiles = get_setting("Prefer_Classification_Tiles", False)
         if prefer_tiles and self.chk_tile_view:
             self.chk_tile_view.setChecked(True)
+
+        self.retranslate_ui()
+        get_language_manager().language_changed.connect(self.retranslate_ui)
 
     def _on_table_height_changed(self, new_h: int):
         """Merkt sich die vom Benutzer gezogene Sektionshöhe für die Tabellenansicht."""
@@ -296,4 +304,21 @@ class Section_Mod_Statistics_Classification(QWidget):
             self.model.removeRows(0, self.model.rowCount())
         if hasattr(self, "tile_view"):
             self.tile_view.set_items([])
+
+    def retranslate_ui(self):
+        """Aktualisiert Checkbox und Tabellen-Header bei Sprachwechsel."""
+        if hasattr(self, "chk_tile_view") and self.chk_tile_view:
+            self.chk_tile_view.setText(tr(376))
+
+        if hasattr(self, "model") and self.model:
+            headers = [
+                tr(377), tr(378), tr(379),
+                tr(380), tr(381)
+            ]
+            for col_idx, h_text in enumerate(headers):
+                self.model.setHeaderData(col_idx, Qt.Orientation.Horizontal, h_text)
+
+        # Wenn eine Mod aktiv ist, Daten neu laden, damit die Kacheln im gewählten Sprachkontext neu erzeugt werden
+        if self.current_mod_id is not None:
+            self.set_mod(self.current_mod_id)
 

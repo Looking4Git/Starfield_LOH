@@ -10,6 +10,7 @@ from Structure.Paths import APP_ROOT, GRAPHICS_DIR
 from Structure.Database import get_mod_image, get_masterfiles_by_mod_id, get_db_connection
 from Structure.GUI.Dialog_Mod_Selection import ModSelectionDialog
 from Structure.GUI.UI_Utils import load_mod_preview_pixmap
+from Structure.Language_Manager import get_language_manager, tr
 
 class Section_Mod_Statistics_Comparison(QWidget):
     """
@@ -38,12 +39,18 @@ class Section_Mod_Statistics_Comparison(QWidget):
         layout.addWidget(self.ui)
 
         # 2. Widgets referenzieren
+        self.lbl_main_name_title = self.ui.findChild(QLabel, "lbl_main_name_title")
+        self.lbl_main_comp_title = self.ui.findChild(QLabel, "lbl_main_comp_title")
+        self.lbl_main_image_title = self.ui.findChild(QLabel, "lbl_main_image_title")
         self.inp_main_name = self.ui.findChild(QLineEdit, "inp_main_name")
         self.inp_main_component = self.ui.findChild(QLineEdit, "inp_main_component")
         self.lbl_main_image = self.ui.findChild(QLabel, "lbl_main_image")
         
         self.vertical_separator = self.ui.findChild(QFrame, "vertical_separator")
         
+        self.lbl_comp_name_title = self.ui.findChild(QLabel, "lbl_comp_name_title")
+        self.lbl_comp_comp_title = self.ui.findChild(QLabel, "lbl_comp_comp_title")
+        self.lbl_comp_image_title = self.ui.findChild(QLabel, "lbl_comp_image_title")
         self.inp_comp_name = self.ui.findChild(QLineEdit, "inp_comp_name")
         self.inp_comp_component = self.ui.findChild(QLineEdit, "inp_comp_component")
         self.lbl_comp_image = self.ui.findChild(QLabel, "lbl_comp_image")
@@ -65,6 +72,9 @@ class Section_Mod_Statistics_Comparison(QWidget):
             if os.path.exists(icon_add_path):
                 self.btn_select_comp.setIcon(QIcon(icon_add_path))
             self.btn_select_comp.clicked.connect(self.on_select_comp_clicked)
+
+        self.retranslate_ui()
+        get_language_manager().language_changed.connect(self.retranslate_ui)
 
     def set_main_mod(self, mod_id: int):
         """Aktualisiert die linke Spalte (Hauptmod) und prüft auf Selbstvergleich."""
@@ -88,7 +98,7 @@ class Section_Mod_Statistics_Comparison(QWidget):
             self.inp_main_component.setText(comp_file)
             self.inp_main_component.setCursorPosition(0)
             
-        self._load_image_into_label(mod_id, self.lbl_main_image, "Kein Bild vorhanden")
+        self._load_image_into_label(mod_id, self.lbl_main_image, tr(366))
 
     def set_comp_mod(self, mod_id: int):
         """Aktualisiert die rechte Spalte (Vergleichsmod)."""
@@ -112,7 +122,7 @@ class Section_Mod_Statistics_Comparison(QWidget):
             self.inp_comp_component.setText(comp_file)
             self.inp_comp_component.setCursorPosition(0)
             
-        self._load_image_into_label(mod_id, self.lbl_comp_image, "Kein Bild vorhanden")
+        self._load_image_into_label(mod_id, self.lbl_comp_image, tr(366))
         self.comp_mod_changed.emit(self.current_comp_mod_id)
 
     def clear_main_mod(self):
@@ -122,7 +132,7 @@ class Section_Mod_Statistics_Comparison(QWidget):
         if self.inp_main_component:
             self.inp_main_component.clear()
         if self.lbl_main_image:
-            self.lbl_main_image.setText("Keine Mod ausgewählt")
+            self.lbl_main_image.setText(tr(367))
             self.lbl_main_image.setPixmap(QPixmap())
 
     def clear_comp_mod(self):
@@ -132,7 +142,7 @@ class Section_Mod_Statistics_Comparison(QWidget):
         if self.inp_comp_component:
             self.inp_comp_component.clear()
         if self.lbl_comp_image:
-            self.lbl_comp_image.setText("Keine Vergleichsmod gewählt")
+            self.lbl_comp_image.setText(tr(368))
             self.lbl_comp_image.setPixmap(QPixmap())
         self.comp_mod_changed.emit(None)
 
@@ -142,15 +152,48 @@ class Section_Mod_Statistics_Comparison(QWidget):
             parent=self,
             current_mod_id=self.current_main_mod_id,
             mode=ModSelectionDialog.MODE_COMPARISON,
-            title="Vergleichsmod auswählen",
-            header_text="Vergleichsmod auswählen",
-            confirm_text="Vergleichen",
+            title=tr(365),
+            header_text=tr(365),
+            confirm_text=tr(369),
             confirm_icon="Icon_Diagram.svg"
         )
         if dialog.exec() == ModSelectionDialog.DialogCode.Accepted:
             selected_id = dialog.get_selected_mod_id()
             if selected_id:
                 self.set_comp_mod(selected_id)
+
+    def retranslate_ui(self):
+        """Aktualisiert alle Labels, Tooltips und Platzhalter bei Sprachwechsel."""
+        if hasattr(self, "lbl_main_name_title") and self.lbl_main_name_title:
+            self.lbl_main_name_title.setText(tr(361))
+        if hasattr(self, "lbl_comp_name_title") and self.lbl_comp_name_title:
+            self.lbl_comp_name_title.setText(tr(362))
+        if hasattr(self, "lbl_main_comp_title") and self.lbl_main_comp_title:
+            self.lbl_main_comp_title.setText(tr(363))
+        if hasattr(self, "lbl_comp_comp_title") and self.lbl_comp_comp_title:
+            self.lbl_comp_comp_title.setText(tr(363))
+        if hasattr(self, "lbl_main_image_title") and self.lbl_main_image_title:
+            self.lbl_main_image_title.setText(tr(364))
+        if hasattr(self, "lbl_comp_image_title") and self.lbl_comp_image_title:
+            self.lbl_comp_image_title.setText(tr(364))
+
+        if hasattr(self, "btn_select_comp") and self.btn_select_comp:
+            self.btn_select_comp.setToolTip(tr(365))
+
+        # Platzhalter aktualisieren, falls kein Bild geladen ist
+        if hasattr(self, "lbl_main_image") and self.lbl_main_image:
+            if not self.lbl_main_image.pixmap() or self.lbl_main_image.pixmap().isNull():
+                if self.current_main_mod_id is None:
+                    self.lbl_main_image.setText(tr(367))
+                else:
+                    self.lbl_main_image.setText(tr(366))
+
+        if hasattr(self, "lbl_comp_image") and self.lbl_comp_image:
+            if not self.lbl_comp_image.pixmap() or self.lbl_comp_image.pixmap().isNull():
+                if self.current_comp_mod_id is None:
+                    self.lbl_comp_image.setText(tr(368))
+                else:
+                    self.lbl_comp_image.setText(tr(366))
 
     def _get_mod_details(self, mod_id: int) -> tuple[str, str]:
         """Holt Name_Online und den ersten Dateinamen der Komponente aus der Datenbank."""

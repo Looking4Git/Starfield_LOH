@@ -80,6 +80,11 @@ class LOH_Control_CollapsibleSection(QWidget):
         self.update_arrow()
         self.content_container.setVisible(self.is_expanded)
 
+    def set_title(self, title: str):
+        """Aktualisiert die Beschriftung der Kopfzeile."""
+        if hasattr(self, "lbl_title") and self.lbl_title:
+            self.lbl_title.setText(title)
+
     def set_content(self, widget: QWidget):
         """Ersetzt das aktuelle Inhalts-Widget durch ein neues Widget."""
         if self.content_widget:

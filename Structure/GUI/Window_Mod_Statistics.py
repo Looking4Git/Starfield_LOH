@@ -7,6 +7,7 @@ from PySide6.QtUiTools import QUiLoader
 from Structure.Paths import APP_ROOT, GRAPHICS_DIR
 from Structure.GUI.UI_Theme import set_dark_title_bar
 from Structure.Controls.LOH_Control_CollapsibleSection import LOH_Control_CollapsibleSection
+from Structure.Language_Manager import get_language_manager, tr
 from Structure.GUI.Section_Mod_Statistics_Comparison import Section_Mod_Statistics_Comparison
 from Structure.GUI.Section_Mod_Statistics_Category import Section_Mod_Statistics_Category
 from Structure.GUI.Section_Mod_Statistics_Classification import Section_Mod_Statistics_Classification
@@ -26,7 +27,7 @@ class Window_Mod_Statistics(QWidget):
     def __init__(self, parent=None, splash_callback=None):
         super().__init__(parent)
         self.setObjectName("Window_Mod_Statistics")
-        self.setWindowTitle("Mod-Analyse & Statistiken")
+        self.setWindowTitle(tr(355))
         self.current_mod_id = None
         self.splash_callback = splash_callback
 
@@ -82,11 +83,13 @@ class Window_Mod_Statistics(QWidget):
         self.sec_comparison.comp_mod_changed.connect(self.sec_content.set_comp_mod)
         self.sec_comparison.comp_mod_changed.connect(self.sec_conflicts.set_comp_mod)
 
-        self.cs_comparison = LOH_Control_CollapsibleSection("Vergleich", self.sec_comparison, parent=self, is_expanded=True)
-        self.cs_category = LOH_Control_CollapsibleSection("Kategorie", self.sec_category, parent=self, is_expanded=True)
-        self.cs_classification = LOH_Control_CollapsibleSection("Kategorie Klassifikation", self.sec_classification, parent=self, is_expanded=False)
-        self.cs_content = LOH_Control_CollapsibleSection("Inhalte", self.sec_content, parent=self, is_expanded=False)
-        self.cs_conflicts = LOH_Control_CollapsibleSection("Konflikte", self.sec_conflicts, parent=self, is_expanded=False)
+        self.cs_comparison = LOH_Control_CollapsibleSection(tr(356), self.sec_comparison, parent=self, is_expanded=True)
+        self.cs_category = LOH_Control_CollapsibleSection(tr(357), self.sec_category, parent=self, is_expanded=True)
+        self.cs_classification = LOH_Control_CollapsibleSection(tr(358), self.sec_classification, parent=self, is_expanded=False)
+        self.cs_content = LOH_Control_CollapsibleSection(tr(359), self.sec_content, parent=self, is_expanded=False)
+        self.cs_conflicts = LOH_Control_CollapsibleSection(tr(360), self.sec_conflicts, parent=self, is_expanded=False)
+
+        get_language_manager().language_changed.connect(self.retranslate_ui)
 
         # Vor dem Spacer einfügen
         insert_idx = self.sections_layout.count() - 1 if self.bottom_spacer else 0
@@ -104,6 +107,20 @@ class Window_Mod_Statistics(QWidget):
             vsb = self.scroll_area.verticalScrollBar()
             vsb.rangeChanged.connect(self.update_scrollbar_visibility)
             self.update_scrollbar_visibility(vsb.minimum(), vsb.maximum())
+
+    def retranslate_ui(self):
+        """Aktualisiert alle Fenstertitel und Sektions-Header bei Sprachwechsel."""
+        self.setWindowTitle(tr(355))
+        if hasattr(self, "cs_comparison"):
+            self.cs_comparison.set_title(tr(356))
+        if hasattr(self, "cs_category"):
+            self.cs_category.set_title(tr(357))
+        if hasattr(self, "cs_classification"):
+            self.cs_classification.set_title(tr(358))
+        if hasattr(self, "cs_content"):
+            self.cs_content.set_title(tr(359))
+        if hasattr(self, "cs_conflicts"):
+            self.cs_conflicts.set_title(tr(360))
 
     def update_scrollbar_visibility(self, min_val, max_val):
         if not hasattr(self, 'scroll_area') or not self.scroll_area:

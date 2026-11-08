@@ -51,14 +51,17 @@ __all__ = [
 
 def get_mods_by_state(state_id: int) -> list[dict]:
     """Holt alle Mods gefiltert nach ihrem Status (Mods_State ID)."""
+    from Structure.Language_Manager import get_language_manager
+    lang_code = get_language_manager().active_code
+
     query = """
         SELECT 
             m.ID, 
-            p.Name AS Platform_Name,
+            t_p.Content AS Platform_Name,
             m.Platform AS Platform_ID,
             m.Name_Online,
             m.Description,
-            c.Name AS Category_Name,
+            t_c.Content AS Category_Name,
             m.Category_LOH AS Category_ID,
             m.Category_LOH_Classifier AS Category_Classifier_ID,
             m.Date_installed,
@@ -73,19 +76,23 @@ def get_mods_by_state(state_id: int) -> list[dict]:
             m.Date_available,
             m.Version_available,
             m.Assessment AS Assessment_ID,
-            a.Description AS Assessment_Name,
+            t_a.Content AS Assessment_Name,
             a.Number_of_Stars
         FROM Mods m
         LEFT JOIN Platforms p ON m.Platform = p.ID
         LEFT JOIN Categories_LOH c ON m.Category_LOH = c.ID
         LEFT JOIN Assessments a ON m.Assessment = a.ID
+        LEFT JOIN LOH_Languages l ON l.Language_Code = :lang_code
+        LEFT JOIN LOH_Languages_Translations t_p ON p.ID_Node = t_p.ID_Node AND t_p.ID_Language = l.ID
+        LEFT JOIN LOH_Languages_Translations t_c ON c.ID_Node = t_c.ID_Node AND t_c.ID_Language = l.ID
+        LEFT JOIN LOH_Languages_Translations t_a ON a.ID_Node = t_a.ID_Node AND t_a.ID_Language = l.ID
         WHERE m.State = :State_ID
     """
     conn = None
     try:
         conn = get_db_connection()
         cursor = conn.cursor()
-        cursor.execute(query, {"State_ID": state_id})
+        cursor.execute(query, {"State_ID": state_id, "lang_code": lang_code})
         return [dict(row) for row in cursor.fetchall()]
     except sqlite3.Error as e:
         logging.error(f"Fehler beim Abrufen der Mods für State ID {state_id}: {e}")
@@ -108,10 +115,10 @@ def get_mods_for_update_view(mode: str = "updates") -> list[dict]:
     base_select = """
         SELECT 
             m.ID, 
-            p.Name AS Platform_Name,
+            t_p.Content AS Platform_Name,
             m.Platform AS Platform_ID,
             m.Name_Online,
-            c.Name AS Category_Name,
+            t_c.Content AS Category_Name,
             m.Category_LOH AS Category_ID,
             m.Category_LOH_Classifier AS Category_Classifier_ID,
             m.Date_installed,
@@ -126,33 +133,35 @@ def get_mods_for_update_view(mode: str = "updates") -> list[dict]:
             m.Date_available,
             m.Version_available,
             m.Assessment AS Assessment_ID,
-            a.Description AS Assessment_Name,
+            t_a.Content AS Assessment_Name,
             a.Number_of_Stars,
             mu.Date_update,
             mu.Version_update,
             mu.State_update,
             t_mus.Content AS State_update_name
         FROM Mods m
-        JOIN Mods_State ms ON m.State = ms.ID
         LEFT JOIN Platforms p ON m.Platform = p.ID
         LEFT JOIN Categories_LOH c ON m.Category_LOH = c.ID
         LEFT JOIN Assessments a ON m.Assessment = a.ID
         LEFT JOIN Mods_Updates mu ON m.ID = mu.Mod_ID
         LEFT JOIN Mods_Updates_States mus ON mu.State_update = mus.ID
         LEFT JOIN LOH_Languages l ON l.Language_Code = ?
+        LEFT JOIN LOH_Languages_Translations t_p ON p.ID_Node = t_p.ID_Node AND t_p.ID_Language = l.ID
+        LEFT JOIN LOH_Languages_Translations t_c ON c.ID_Node = t_c.ID_Node AND t_c.ID_Language = l.ID
+        LEFT JOIN LOH_Languages_Translations t_a ON a.ID_Node = t_a.ID_Node AND t_a.ID_Language = l.ID
         LEFT JOIN LOH_Languages_Translations t_mus ON mus.ID_Node = t_mus.ID_Node AND t_mus.ID_Language = l.ID
     """
 
     mode_clean = (mode or "updates").lower().strip()
 
     if mode_clean == "reinstall":
-        where_clause = "WHERE m.Platform = 1 AND LOWER(ms.State) = 'installiert'"
+        where_clause = "WHERE m.Platform = 1 AND m.State = 1"
     elif mode_clean == "restore":
-        where_clause = "WHERE m.Platform = 1 AND LOWER(ms.State) = 'entfernt'"
+        where_clause = "WHERE m.Platform = 1 AND m.State = 2"
     else:  # "updates"
         where_clause = """
         WHERE m.Platform = 1
-          AND LOWER(ms.State) = 'installiert'
+          AND m.State = 1
           AND (
               (
                   m.Date_available IS NOT NULL AND TRIM(m.Date_available) != ''
@@ -277,20 +286,32 @@ def get_lookup_data(table_name: str, order_by: str = "ID") -> list[dict]:
         return []
         
     # Erlaubte Spalten für order_by absichern (Schutz gegen SQL-Injection)
-    allowed_columns = ["ID", "Position", "Name", "Category", "Sorting", "Assessment", "State"]
+    allowed_columns = ["ID", "Position", "ID_Node", "Number_of_Stars"]
     order_parts = order_by.strip().split()
     col = order_parts[0] if order_parts else ""
     direction = order_parts[1].upper() if len(order_parts) > 1 else "ASC"
     if col not in allowed_columns or direction not in ("ASC", "DESC"):
-        logging.warning(f"Ungültiges order_by '{order_by}' für Lookup {table_name}, nutze Standard 'ID'.")
-        safe_order_by = "ID ASC"
+        if col in ("Name", "Category", "Sorting", "Assessment", "State"):
+            safe_order_by = "Position ASC" if table_name == "Categories_LOH" else "ID ASC"
+        else:
+            logging.warning(f"Ungültiges order_by '{order_by}' für Lookup {table_name}, nutze Standard 'ID'.")
+            safe_order_by = "ID ASC"
     else:
         safe_order_by = f"{col} {direction}"
         
     try:
+        from Structure.Language_Manager import tr
         with db_cursor(auto_commit=False) as cursor:
             cursor.execute(f"SELECT * FROM {table_name} ORDER BY {safe_order_by}")
-            return [dict(row) for row in cursor.fetchall()]
+            rows = [dict(row) for row in cursor.fetchall()]
+            for r in rows:
+                if "ID_Node" in r and r["ID_Node"] is not None:
+                    trans_text = tr(r["ID_Node"])
+                    r["Display_Text"] = trans_text
+                    r["Name"] = trans_text
+                    r["State"] = trans_text
+                    r["Description"] = trans_text
+            return rows
     except sqlite3.Error as e:
         logging.error(f"Fehler beim Laden von Lookup {table_name}: {e}")
         return []
@@ -431,18 +452,23 @@ def get_component_details_for_ui(mod_id: int) -> list[dict]:
 
 def get_creation_categories_for_ui(mod_id: int) -> list[dict]:
     """Holt die Creation Kategorien und ihre zugehörigen LOH-Kategorien für das UI."""
+    from Structure.Language_Manager import get_language_manager
+    lang_code = get_language_manager().active_code
+
     query = """
-        SELECT cc.Name AS Creation_Category, cl.Name AS LOH_Category
+        SELECT cc.Name AS Creation_Category, t_cl.Content AS LOH_Category
         FROM Categories_Creations cc 
         JOIN Mods_Category_Creations mcc ON cc.ID = mcc.ID_Category_Creations 
         LEFT JOIN Categories_LOH cl ON cc.ID_Category_LOH = cl.ID
+        LEFT JOIN LOH_Languages l ON l.Language_Code = :lang_code
+        LEFT JOIN LOH_Languages_Translations t_cl ON cl.ID_Node = t_cl.ID_Node AND t_cl.ID_Language = l.ID
         WHERE mcc.ID_Mod = :mod_id
     """
     conn = None
     try:
         conn = get_db_connection()
         cursor = conn.cursor()
-        cursor.execute(query, {"mod_id": mod_id})
+        cursor.execute(query, {"mod_id": mod_id, "lang_code": lang_code})
         return [dict(row) for row in cursor.fetchall()]
     except sqlite3.Error as e:
         logging.error(f"Fehler bei get_creation_categories_for_ui für Mod_ID {mod_id}: {e}")
@@ -809,30 +835,38 @@ def get_mod_category_stats(mod_id: int) -> dict:
     - Subkategorie (Category_LOH_Classifier_Sub)
     - Aktive Kategorie (Category_LOH)
     """
+    from Structure.Language_Manager import get_language_manager
+    lang_code = get_language_manager().active_code
+
     query = """
         SELECT 
             m.ID,
             m.Category_LOH,
-            cat_active.Name AS Category_Name,
+            t_cat_active.Content AS Category_Name,
             m.Category_LOH_Classifier,
-            cat_class.Name AS Classifier_Name,
+            t_cat_class.Content AS Classifier_Name,
             m.Category_LOH_Classifier_Sub,
-            cat_sub.Name AS Sub_Name,
+            t_cat_sub.Content AS Sub_Name,
             mcl.Category_LOH_ID AS LOOT_Category_ID,
-            cat_loot.Name AS LOOT_Category_Name
+            t_cat_loot.Content AS LOOT_Category_Name
         FROM Mods m
         LEFT JOIN Categories_LOH cat_active ON m.Category_LOH = cat_active.ID
         LEFT JOIN Categories_LOH cat_class ON m.Category_LOH_Classifier = cat_class.ID
         LEFT JOIN Categories_LOH cat_sub ON m.Category_LOH_Classifier_Sub = cat_sub.ID
         LEFT JOIN Mods_Category_LOOT mcl ON m.ID = mcl.ID_Mod
         LEFT JOIN Categories_LOH cat_loot ON mcl.Category_LOH_ID = cat_loot.ID
+        LEFT JOIN LOH_Languages l ON l.Language_Code = ?
+        LEFT JOIN LOH_Languages_Translations t_cat_active ON cat_active.ID_Node = t_cat_active.ID_Node AND t_cat_active.ID_Language = l.ID
+        LEFT JOIN LOH_Languages_Translations t_cat_class ON cat_class.ID_Node = t_cat_class.ID_Node AND t_cat_class.ID_Language = l.ID
+        LEFT JOIN LOH_Languages_Translations t_cat_sub ON cat_sub.ID_Node = t_cat_sub.ID_Node AND t_cat_sub.ID_Language = l.ID
+        LEFT JOIN LOH_Languages_Translations t_cat_loot ON cat_loot.ID_Node = t_cat_loot.ID_Node AND t_cat_loot.ID_Language = l.ID
         WHERE m.ID = ?
     """
     conn = None
     try:
         conn = get_db_connection()
         cursor = conn.cursor()
-        cursor.execute(query, (mod_id,))
+        cursor.execute(query, (lang_code, mod_id))
         row = cursor.fetchone()
         if not row:
             return {}

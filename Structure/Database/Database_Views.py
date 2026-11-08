@@ -118,22 +118,28 @@ def create_view_category_dimension_max(conn=None) -> bool:
 
     try:
         cur = conn.cursor()
-        cur.execute("SELECT ID, Position, Name FROM Categories_LOH ORDER BY Position")
+        cur.execute("""
+            SELECT c.ID, c.Position, c.ID_Node, t.Content AS Name
+            FROM Categories_LOH c
+            JOIN LOH_Languages_Translations t ON c.ID_Node = t.ID_Node AND t.ID_Language = 1
+            ORDER BY c.Position
+        """)
         cats = cur.fetchall()
 
         parts = []
         for c in cats:
-            c_name = c["Name"] if isinstance(c, sqlite3.Row) else c[2]
+            c_name = c["Name"] if isinstance(c, sqlite3.Row) else c[3]
             c_id = c["ID"] if isinstance(c, sqlite3.Row) else c[0]
             pos = c["Position"] if isinstance(c, sqlite3.Row) else c[1]
+            id_node = c["ID_Node"] if isinstance(c, sqlite3.Row) else c[2]
 
             if c_name == 'BGS':
-                part = f"""SELECT {c_id} AS Category_ID, {pos} AS Position, '{c_name}' AS Category_Name, 
+                part = f"""SELECT {c_id} AS Category_ID, {pos} AS Position, '{c_name}' AS Category_Name, {id_node} AS ID_Node, 
                                   1.0 AS Max_Outer, 1.0 AS Max_Inner"""
             else:
                 col_out = f"dim_calc_outer_{c_name}"
                 col_in = f"dim_calc_inner_{c_name}"
-                part = f"""SELECT {c_id} AS Category_ID, {pos} AS Position, '{c_name}' AS Category_Name, 
+                part = f"""SELECT {c_id} AS Category_ID, {pos} AS Position, '{c_name}' AS Category_Name, {id_node} AS ID_Node, 
                                   COALESCE(MAX(mod_outer), 1.0) AS Max_Outer, 
                                   COALESCE(MAX(mod_inner), 1.0) AS Max_Inner 
                            FROM (

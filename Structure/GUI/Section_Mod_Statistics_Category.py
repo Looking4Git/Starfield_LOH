@@ -166,7 +166,7 @@ class Section_Mod_Statistics_Category(QWidget):
             self.tree_categories_creations.setModel(QStandardItemModel())
 
     def retranslate_ui(self):
-        """Aktualisiert alle Labels und Tabellenköpfe bei Sprachwechsel."""
+        """Aktualisiert alle Labels, Tabellenköpfe, Dropdown-Einträge und Inhalte bei Sprachwechsel."""
         if hasattr(self, "lbl_loot") and self.lbl_loot:
             self.lbl_loot.setText(tr(370))
         if hasattr(self, "lbl_classifier") and self.lbl_classifier:
@@ -181,3 +181,20 @@ class Section_Mod_Statistics_Category(QWidget):
             if model and model.columnCount() >= 2:
                 model.setHeaderData(0, Qt.Orientation.Horizontal, tr(374))
                 model.setHeaderData(1, Qt.Orientation.Horizontal, tr(375))
+
+        # Dropdown In-Place aktualisieren (Texte übersetzen ohne Index-Verlust)
+        if hasattr(self, "cmb_category") and self.cmb_category:
+            current_id = self.cmb_category.currentData()
+            self.cmb_category.blockSignals(True)
+            for row in get_lookup_data("Categories_LOH", order_by="Position"):
+                idx = self.cmb_category.findData(row["ID"])
+                if idx >= 0:
+                    self.cmb_category.setItemText(idx, str(row["Name"]))
+            idx_now = self.cmb_category.findData(current_id)
+            if idx_now >= 0:
+                self.cmb_category.setCurrentIndex(idx_now)
+            self.cmb_category.blockSignals(False)
+
+        # Aktuell ausgewählte Mod-Daten in neuer Sprache neu laden
+        if self.current_mod_id is not None:
+            self.set_mod(self.current_mod_id)

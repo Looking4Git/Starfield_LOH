@@ -303,10 +303,10 @@ def _step_build_mod_blocks(cursor, log_msg, ctx: SorterContext, parent_step=1):
             m.Category_LOH_Classifier_Sub,
             c_main.ID AS Main_Cat_ID,
             c_main.Position AS Main_Pos,
-            c_main.Name AS Main_Cat_Name,
+            t_main.Content AS Main_Cat_Name,
             c_sub.ID AS Sub_Cat_ID,
             c_sub.Position AS Sub_Pos,
-            c_sub.Name AS Sub_Cat_Name,
+            t_sub.Content AS Sub_Cat_Name,
             crb.*
         FROM Components c
         JOIN Mods_Components mc ON c.ID = mc.Component_ID
@@ -317,7 +317,9 @@ def _step_build_mod_blocks(cursor, log_msg, ctx: SorterContext, parent_step=1):
                 ELSE coalesce(m.Category_LOH, m.Category_LOH_Classifier)
             END
         ) = c_main.ID
+        LEFT JOIN LOH_Languages_Translations t_main ON c_main.ID_Node = t_main.ID_Node AND t_main.ID_Language = 1
         LEFT JOIN Categories_LOH c_sub ON m.Category_LOH_Classifier_Sub = c_sub.ID
+        LEFT JOIN LOH_Languages_Translations t_sub ON c_sub.ID_Node = t_sub.ID_Node AND t_sub.ID_Language = 1
         LEFT JOIN Components_References_Base crb ON c.ID = crb.Component_ID
         WHERE m.State = 1 
           AND (LOWER(c.File) LIKE '%.esm' OR LOWER(c.File) LIKE '%.esp') 
@@ -394,7 +396,11 @@ def _step_validate_global_dependencies(cursor, log_msg, ctx: SorterContext, pare
     - Verschiebungen erfolgen stets für den gesamten Block als unteilbare Einheit.
     - Stammdaten in der Tabelle Mods (Category_LOH) bleiben dabei unverändert!
     """
-    cursor.execute("SELECT ID, Position, Name FROM Categories_LOH")
+    cursor.execute("""
+        SELECT c.ID, c.Position, t.Content AS Name 
+        FROM Categories_LOH c
+        JOIN LOH_Languages_Translations t ON c.ID_Node = t.ID_Node AND t.ID_Language = 1
+    """)
     categories = cursor.fetchall()
     cat_pos_map = {row[0]: row[1] for row in categories}
     cat_id_by_pos = {row[1]: row[0] for row in categories}
@@ -1049,7 +1055,12 @@ def _step_fine_sort_categories(cursor, log_msg, ctx: SorterContext, parent_step=
         (4, "Binnen-Abhängigkeiten & Konflikte", _substep_resolve_internal_dependencies),
     ]
 
-    cursor.execute("SELECT ID, Position, Name FROM Categories_LOH ORDER BY Position ASC")
+    cursor.execute("""
+        SELECT c.ID, c.Position, t.Content AS Name 
+        FROM Categories_LOH c
+        JOIN LOH_Languages_Translations t ON c.ID_Node = t.ID_Node AND t.ID_Language = 1
+        ORDER BY c.Position ASC
+    """)
     categories = cursor.fetchall()
 
     all_sorted_blocks = []
@@ -1131,9 +1142,9 @@ def _step_persist_sorter_results(cursor, log_msg, ctx: SorterContext, parent_ste
             c.ID AS Component_ID,
             c.File AS Component_File,
             cat.Position AS Category_Position,
-            cat.Name AS Category_Name,
+            t_cat.Content AS Category_Name,
             sub.Position AS Sub_Category_Position,
-            sub.Name AS Sub_Category_Name,
+            t_sub.Content AS Sub_Category_Name,
             sr.Step_ID,
             sr.Step_Description,
             sr.Reason
@@ -1142,7 +1153,9 @@ def _step_persist_sorter_results(cursor, log_msg, ctx: SorterContext, parent_ste
         JOIN Mods_Components mc ON c.ID = mc.Component_ID
         JOIN Mods m ON mc.Mod_ID = m.ID
         LEFT JOIN Categories_LOH cat ON coalesce(m.Category_LOH, m.Category_LOH_Classifier) = cat.ID
+        LEFT JOIN LOH_Languages_Translations t_cat ON cat.ID_Node = t_cat.ID_Node AND t_cat.ID_Language = 1
         LEFT JOIN Categories_LOH sub ON m.Category_LOH_Classifier_Sub = sub.ID
+        LEFT JOIN LOH_Languages_Translations t_sub ON sub.ID_Node = t_sub.ID_Node AND t_sub.ID_Language = 1
         ORDER BY sr.Position ASC
     """)
 

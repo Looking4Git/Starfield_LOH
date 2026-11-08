@@ -230,10 +230,7 @@ def _exclude_non_bgs(row, cursor, cat_ids):
     mod_id = row.get('Mod_ID') or row.get('ID')
     component_id = row.get('Component_ID')
     
-    # Finde BGS ID aus der Datenbank
-    cursor.execute("SELECT ID FROM Categories_LOH WHERE Name = 'BGS'")
-    bgs_row = cursor.fetchone()
-    bgs_id = bgs_row[0] if bgs_row else 1
+    bgs_id = 1  # ID 1 = BGS
     
     if not ("bethesda" in author or author == "python"):
         if bgs_id in cat_ids:
@@ -263,9 +260,7 @@ def _exclude_non_skin(row, cursor, cat_ids):
         mod_id = row.get('Mod_ID') or row.get('ID')
         component_id = row.get('Component_ID')
         
-        cursor.execute("SELECT ID FROM Categories_LOH WHERE Name = 'Skins'")
-        s_row = cursor.fetchone()
-        skins_id = s_row[0] if s_row else 27
+        skins_id = 27  # ID 27 = Skins
         
         if skins_id and skins_id in cat_ids:
             cursor.execute(f"""
@@ -292,9 +287,7 @@ def _exclude_non_item(row, cursor, cat_ids):
         mod_id = row.get('Mod_ID') or row.get('ID')
         component_id = row.get('Component_ID')
         
-        cursor.execute("SELECT ID FROM Categories_LOH WHERE Name = 'Items'")
-        i_row = cursor.fetchone()
-        items_id = i_row[0] if i_row else 26
+        items_id = 26  # ID 26 = Items
         
         if items_id and items_id in cat_ids:
             cursor.execute(f"""
@@ -325,10 +318,7 @@ def _exclude_non_weapon(row, cursor, cat_ids):
         mod_id = row.get('Mod_ID') or row.get('ID')
         component_id = row.get('Component_ID')
         
-        # Finde Waffen ID aus der Datenbank
-        cursor.execute("SELECT ID FROM Categories_LOH WHERE Name = 'Waffen'")
-        w_row = cursor.fetchone()
-        waffen_id = w_row[0] if w_row else None
+        waffen_id = 22  # ID 22 = Waffen
         
         if waffen_id and waffen_id in cat_ids:
             cursor.execute(f"""
@@ -352,9 +342,7 @@ def _exclude_non_clothing(row, cursor, cat_ids):
         mod_id = row.get('Mod_ID') or row.get('ID')
         component_id = row.get('Component_ID')
         
-        cursor.execute("SELECT ID FROM Categories_LOH WHERE Name = 'Kleidung'")
-        c_row = cursor.fetchone()
-        clothing_id = c_row[0] if c_row else None
+        clothing_id = 21  # ID 21 = Kleidung
         
         if clothing_id and clothing_id in cat_ids:
             cursor.execute(f"""
@@ -383,9 +371,7 @@ def _exclude_non_crafting(row, cursor, cat_ids):
         mod_id = row.get('Mod_ID') or row.get('ID')
         component_id = row.get('Component_ID')
         
-        cursor.execute("SELECT ID FROM Categories_LOH WHERE Name = 'Crafting'")
-        c_row = cursor.fetchone()
-        crafting_id = c_row[0] if c_row else None
+        crafting_id = 23  # ID 23 = Crafting
         
         if crafting_id and crafting_id in cat_ids:
             cursor.execute(f"""
@@ -442,9 +428,7 @@ def _exclude_non_sound(row, cursor, cat_ids):
     if soun == 0 and musc == 0 and not has_ba2_sound:
         component_id = row.get('Component_ID')
         
-        cursor.execute("SELECT ID FROM Categories_LOH WHERE Name = 'Sound'")
-        s_row = cursor.fetchone()
-        sound_id = s_row[0] if s_row else None
+        sound_id = 16  # ID 16 = Sound
         
         if sound_id and sound_id in cat_ids:
             cursor.execute(f"""
@@ -470,9 +454,7 @@ def _exclude_non_effects(row, cursor, cat_ids):
         mod_id = row.get('Mod_ID') or row.get('ID')
         component_id = row.get('Component_ID')
         
-        cursor.execute("SELECT ID FROM Categories_LOH WHERE Name = 'Effekte'")
-        e_row = cursor.fetchone()
-        effects_id = e_row[0] if e_row else 15
+        effects_id = 15  # ID 15 = Effekte
         
         if effects_id and effects_id in cat_ids:
             cursor.execute(f"""
@@ -497,9 +479,7 @@ def _exclude_non_light(row, cursor, cat_ids):
         mod_id = row.get('Mod_ID') or row.get('ID')
         component_id = row.get('Component_ID')
         
-        cursor.execute("SELECT ID FROM Categories_LOH WHERE Name = 'Licht'")
-        l_row = cursor.fetchone()
-        light_id = l_row[0] if l_row else None
+        light_id = 14  # ID 14 = Licht
         
         if light_id and light_id in cat_ids:
             cursor.execute(f"""
@@ -521,9 +501,7 @@ def _exclude_non_textures(row, cursor, cat_ids):
     mod_id = row.get('Mod_ID') or row.get('ID')
     component_id = row.get('Component_ID')
     
-    cursor.execute("SELECT ID FROM Categories_LOH WHERE Name = 'Texturen'")
-    t_row = cursor.fetchone()
-    textures_id = t_row[0] if t_row else None
+    textures_id = 13  # ID 13 = Texturen
     
     has_ba2_textures = _check_has_textures(cursor, mod_id)
     
@@ -554,9 +532,7 @@ def _exclude_non_interface(row, cursor, cat_ids):
     has_interface_assets = _check_is_interface(cursor, mod_id)
                 
     if not has_interface_assets:
-        cursor.execute("SELECT ID FROM Categories_LOH WHERE Name = 'Interface'")
-        int_row = cursor.fetchone()
-        interface_id = int_row[0] if int_row else 17
+        interface_id = 17  # ID 17 = Interface
         
         if interface_id and interface_id in cat_ids:
             cursor.execute(f"""
@@ -582,9 +558,7 @@ def _exclude_non_plants(row, cursor, cat_ids):
         mod_id = row.get('Mod_ID') or row.get('ID')
         component_id = row.get('Component_ID')
         
-        cursor.execute("SELECT ID FROM Categories_LOH WHERE Name = 'Pflanzen'")
-        p_row = cursor.fetchone()
-        plants_id = p_row[0] if p_row else 10
+        plants_id = 10  # ID 10 = Pflanzen
         
         if plants_id and plants_id in cat_ids:
             cursor.execute(f"""
@@ -615,9 +589,7 @@ def _exclude_non_poi(row, cursor, cat_ids):
         mod_id = row.get('Mod_ID') or row.get('ID')
         component_id = row.get('Component_ID')
         
-        cursor.execute("SELECT ID FROM Categories_LOH WHERE Name = 'POIs'")
-        poi_row = cursor.fetchone()
-        poi_id = poi_row[0] if poi_row else 9
+        poi_id = 9  # ID 9 = POIs
         
         if poi_id and poi_id in cat_ids:
             cursor.execute(f"""
@@ -765,9 +737,7 @@ def _exclude_non_city(row, cursor, cat_ids):
     is_city = _has_city_cells(row, cursor, component_id)
     
     if not is_city:
-        cursor.execute("SELECT ID FROM Categories_LOH WHERE Name = 'Städte'")
-        city_row = cursor.fetchone()
-        city_id = city_row[0] if city_row else 6
+        city_id = 6  # ID 6 = Städte
         
         if city_id and city_id in cat_ids:
             cursor.execute(f"""
@@ -808,9 +778,7 @@ def _exclude_non_city(row, cursor, cat_ids):
                     has_city_venue_packin = True
                     
             if not has_city_venue_packin:
-                cursor.execute("SELECT ID FROM Categories_LOH WHERE Name = 'Städte'")
-                city_row = cursor.fetchone()
-                city_id = city_row[0] if city_row else 6
+                city_id = 6  # ID 6 = Städte
                 
                 if city_id and city_id in cat_ids:
                     cursor.execute(f"""
@@ -880,9 +848,7 @@ def _exclude_non_building(row, cursor, cat_ids):
             is_building = (has_structures and has_wilderness_cell_intervention) or (lctn_dungeon > 0)
     
     if not is_building:
-        cursor.execute("SELECT ID FROM Categories_LOH WHERE Name = 'Gebäude'")
-        bld_row = cursor.fetchone()
-        bld_id = bld_row[0] if bld_row else 7
+        bld_id = 7  # ID 7 = Gebäude
         
         if bld_id and bld_id in cat_ids:
             cursor.execute(f"""
@@ -908,9 +874,7 @@ def _exclude_non_playerhome(row, cursor, cat_ids):
     is_playerhome = _has_playerhome_cells(row, cursor, component_id)
     
     if not is_playerhome:
-        cursor.execute("SELECT ID FROM Categories_LOH WHERE Name = 'Spielerheime'")
-        ph_row = cursor.fetchone()
-        ph_id = ph_row[0] if ph_row else 8
+        ph_id = 8  # ID 8 = Spielerheime
         
         if ph_id and ph_id in cat_ids:
             cursor.execute(f"""
@@ -937,9 +901,7 @@ def _exclude_non_creature(row, cursor, cat_ids):
         mod_id = row.get('Mod_ID') or row.get('ID')
         component_id = row.get('Component_ID')
         
-        cursor.execute("SELECT ID FROM Categories_LOH WHERE Name = 'Kreaturen'")
-        c_row = cursor.fetchone()
-        creature_id = c_row[0] if c_row else 33
+        creature_id = 33  # ID 33 = Kreaturen
         
         if creature_id and creature_id in cat_ids:
             cursor.execute(f"""
@@ -963,9 +925,7 @@ def _exclude_non_companion(row, cursor, cat_ids):
         mod_id = row.get('Mod_ID') or row.get('ID')
         component_id = row.get('Component_ID')
         
-        cursor.execute("SELECT ID FROM Categories_LOH WHERE Name = 'Begleiter'")
-        c_row = cursor.fetchone()
-        companion_id = c_row[0] if c_row else 32
+        companion_id = 32  # ID 32 = Begleiter
         
         if companion_id and companion_id in cat_ids:
             cursor.execute(f"""
@@ -994,9 +954,7 @@ def _exclude_non_npc(row, cursor, cat_ids):
         mod_id = row.get('Mod_ID') or row.get('ID')
         component_id = row.get('Component_ID')
         
-        cursor.execute("SELECT ID FROM Categories_LOH WHERE Name = 'NPCs'")
-        n_row = cursor.fetchone()
-        npcs_id = n_row[0] if n_row else 12
+        npcs_id = 12  # ID 12 = NPCs
         
         if npcs_id and npcs_id in cat_ids:
             cursor.execute(f"""
@@ -1022,9 +980,7 @@ def _exclude_non_character(row, cursor, cat_ids):
         mod_id = row.get('Mod_ID') or row.get('ID')
         component_id = row.get('Component_ID')
         
-        cursor.execute("SELECT ID FROM Categories_LOH WHERE Name = 'Charakter'")
-        c_row = cursor.fetchone()
-        char_id = c_row[0] if c_row else None
+        char_id = 20  # ID 20 = Charakter
         
         if char_id and char_id in cat_ids:
             cursor.execute(f"""
@@ -1064,9 +1020,7 @@ def _exclude_non_gameplay(row, cursor, cat_ids):
         mod_id = row.get('Mod_ID') or row.get('ID')
         component_id = row.get('Component_ID')
         
-        cursor.execute("SELECT ID FROM Categories_LOH WHERE Name = 'Gameplay'")
-        g_row = cursor.fetchone()
-        gameplay_id = g_row[0] if g_row else None
+        gameplay_id = 11  # ID 11 = Gameplay
         
         if gameplay_id and gameplay_id in cat_ids:
             cursor.execute(f"""
@@ -1096,9 +1050,7 @@ def _exclude_non_tweaks(row, cursor, cat_ids):
         mod_id = row.get('Mod_ID') or row.get('ID')
         component_id = row.get('Component_ID')
         
-        cursor.execute("SELECT ID FROM Categories_LOH WHERE Name = 'Tweaks'")
-        t_row = cursor.fetchone()
-        tweaks_id = t_row[0] if t_row else None
+        tweaks_id = 19  # ID 19 = Tweaks
         
         if tweaks_id and tweaks_id in cat_ids:
             cursor.execute(f"""
@@ -1122,9 +1074,7 @@ def _exclude_non_sorting(row, cursor, cat_ids):
     mod_id = row.get('Mod_ID') or row.get('ID')
     component_id = row.get('Component_ID')
 
-    cursor.execute("SELECT ID FROM Categories_LOH WHERE Name = 'Sortierung'")
-    s_row = cursor.fetchone()
-    sorting_id = s_row[0] if s_row else 18
+    sorting_id = 18  # ID 18 = Sortierung
 
     weap_o = row.get('WEAP_Override') or 0
     armo_o = row.get('ARMO_Override') or 0
@@ -1229,9 +1179,7 @@ def _exclude_non_furnishing(row, cursor, cat_ids):
     mod_id = row.get('Mod_ID') or row.get('ID')
     component_id = row.get('Component_ID')
     
-    cursor.execute("SELECT ID FROM Categories_LOH WHERE Name = 'Einrichtung'")
-    e_row = cursor.fetchone()
-    furnishing_id = e_row[0] if e_row else 31
+    furnishing_id = 31  # ID 31 = Einrichtung
     
     if not has_furnishing_assets:
         if furnishing_id and furnishing_id in cat_ids:
@@ -1278,9 +1226,7 @@ def _exclude_non_outpost(row, cursor, cat_ids):
         mod_id = row.get('Mod_ID') or row.get('ID')
         component_id = row.get('Component_ID')
         
-        cursor.execute("SELECT ID FROM Categories_LOH WHERE Name = 'Außenposten'")
-        a_row = cursor.fetchone()
-        outpost_id = a_row[0] if a_row else 30
+        outpost_id = 30  # ID 30 = Außenposten
         
         if outpost_id and outpost_id in cat_ids:
             cursor.execute(f"""
@@ -1324,9 +1270,7 @@ def _exclude_non_environment(row, cursor, cat_ids):
         biom == 0 and
         rspj == 0 and stdt == 0):
         
-        cursor.execute("SELECT ID FROM Categories_LOH WHERE Name = 'Umgebung'")
-        e_row = cursor.fetchone()
-        env_id = e_row[0] if e_row else 5
+        env_id = 5  # ID 5 = Umgebung
         
         if env_id and env_id in cat_ids:
             cursor.execute(f"""
@@ -1355,14 +1299,7 @@ def _exclude_non_vehicle(row, cursor, cat_ids):
         mod_id = row.get('Mod_ID') or row.get('ID')
         component_id = row.get('Component_ID')
         
-        # Finde Fahrzeuge ID aus der Datenbank
-        cursor.execute("SELECT ID FROM Categories_LOH WHERE Name = 'Fahrzeuge'")
-        f_row = cursor.fetchone()
-        if not f_row:
-            cursor.execute("SELECT ID FROM Categories_LOH WHERE Name = 'Vehicles'")
-            f_row = cursor.fetchone()
-            
-        vehicle_id = f_row[0] if f_row else 25
+        vehicle_id = 25  # ID 25 = Fahrzeuge
         
         if vehicle_id and vehicle_id in cat_ids:
             cursor.execute(f"""
@@ -1402,13 +1339,7 @@ def _exclude_non_ship(row, cursor, cat_ids):
     
     if (ship_gbfm <= 0 and weap_ship == 0 and clfm_ship == 0 and cobj_ship == 0 and stmp == 0 and stnd == 0 and stbh == 0 and ship_npc == 0 and not is_ship):
         
-        cursor.execute("SELECT ID FROM Categories_LOH WHERE Name = 'Schiffe'")
-        s_row = cursor.fetchone()
-        if not s_row:
-            cursor.execute("SELECT ID FROM Categories_LOH WHERE Name = 'Ships'")
-            s_row = cursor.fetchone()
-            
-        ship_id = s_row[0] if s_row else 24
+        ship_id = 24  # ID 24 = Schiffe
         
         if ship_id and ship_id in cat_ids:
             cursor.execute(f"""
@@ -1502,9 +1433,7 @@ def _exclude_non_remover(row, cursor, cat_ids):
     mod_id = row.get('Mod_ID') or row.get('ID')
     component_id = row.get('Component_ID')
     
-    cursor.execute("SELECT ID FROM Categories_LOH WHERE Name = 'Remove'")
-    r_row = cursor.fetchone()
-    remove_id = r_row[0] if r_row else 28
+    remove_id = 28  # ID 28 = Remove
     
     if not is_remover:
         # Wenn kein Remover, wird die Kategorie 'Remove' auf 0 gesetzt
@@ -1569,15 +1498,11 @@ def _detect_no_pointers_by_components(row, cursor, cat_ids):
                 has_scripts = True
                 break
                 
-    # 4. IDs der Asset-Kategorien ermitteln
-    cursor.execute("SELECT ID, Name FROM Categories_LOH WHERE Name IN ('Gameplay', 'Texturen', 'Sound', 'Interface')")
-    cat_rows = cursor.fetchall()
-    cat_mapping = {r[1]: r[0] for r in cat_rows}
-    
-    gameplay_id = cat_mapping.get('Gameplay')
-    textures_id = cat_mapping.get('Texturen')
-    sound_id = cat_mapping.get('Sound')
-    interface_id = cat_mapping.get('Interface')
+    # 4. IDs der Asset-Kategorien (IDs 11, 13, 16, 17)
+    gameplay_id = 11   # ID 11 = Gameplay
+    textures_id = 13   # ID 13 = Texturen
+    sound_id = 16      # ID 16 = Sound
+    interface_id = 17  # ID 17 = Interface
     
     # Bestimme, welche Kategorien erhalten bleiben
     keep_ids = []
@@ -1634,10 +1559,7 @@ def _exclude_non_overhaul(row, cursor, cat_ids):
     mod_id = row.get('Mod_ID') or row.get('ID')
     component_id = row.get('Component_ID')
     
-    # ID für Overhaul aus der Datenbank laden
-    cursor.execute("SELECT ID FROM Categories_LOH WHERE Name = 'Overhaul'")
-    overhaul_row = cursor.fetchone()
-    overhaul_id = overhaul_row[0] if overhaul_row else 3
+    overhaul_id = 3  # ID 3 = Overhaul
     
     is_master = row.get('Is_Masterfile') or 0
     if is_master <= 0:
@@ -1683,10 +1605,7 @@ def _exclude_non_bugfix(row, cursor, cat_ids):
     mod_id = row.get('Mod_ID') or row.get('ID')
     component_id = row.get('Component_ID')
 
-    # Finde Bugfix ID aus der Datenbank
-    cursor.execute("SELECT ID FROM Categories_LOH WHERE Name = 'Bugfix'")
-    bugfix_row = cursor.fetchone()
-    bugfix_id = bugfix_row[0] if bugfix_row else 2
+    bugfix_id = 2  # ID 2 = Bugfix
 
     # Override-Verhältnis und Heuristik-Werte direkt aus dem View beziehen
     override_ratio = row.get('calc_Override_Ratio') or 0.0
@@ -1723,10 +1642,7 @@ def _exclude_non_quest(row, cursor, cat_ids):
     mod_id = row.get('Mod_ID') or row.get('ID')
     component_id = row.get('Component_ID')
             
-    # ID für Quest laden
-    cursor.execute("SELECT ID FROM Categories_LOH WHERE Name = 'Quest'")
-    quest_row = cursor.fetchone()
-    quest_id = quest_row[0] if quest_row else 4
+    quest_id = 4  # ID 4 = Quest
 
     qust = row.get('QUST') or 0
     if qust == 0:
@@ -1867,12 +1783,14 @@ def apply_exclusion_rules(row, cursor=None, log_msg=None, cat_ids=None):
     return "Ausschlussmatrix angewendet (Klassifizierung ausstehend)."
 
 
-def _evaluate_and_assign_classifications(cursor, cat_ids, log_msg, step_name="", target_column="Category_LOH_Classifier", matrix_table="LoadOrder_Classifier_Matrix", is_sub_run=False):
+def _evaluate_and_assign_classifications(cursor, cat_ids, log_msg, step_name="", target_column="Category_LOH_Classifier", matrix_table="LoadOrder_Classifier_Matrix", is_sub_run=False, cat_names=None):
     """
     Prüft die Matrix für bisher unbestimmte Mods, findet die Kategorie mit dem eindeutig
     höchsten Wert (> 0) und trägt diese in 'Mods.<target_column>' ein.
     Gibt ein Tuple (erfolgreiche_zuweisungen, verbleibende_unbestimmte) zurück.
     """
+    cat_names = cat_names or {}
+
     where_unresolved = f"m.{target_column} IS NULL"
     if is_sub_run:
         where_unresolved += " AND m.Category_LOH_Classifier IS NOT NULL"
@@ -1923,9 +1841,7 @@ def _evaluate_and_assign_classifications(cursor, cat_ids, log_msg, step_name="",
                 WHERE ID = ?
             """, (final_cat_id, mod_id))
             
-            cursor.execute("SELECT Name FROM Categories_LOH WHERE ID = ?", (final_cat_id,))
-            cat_name_row = cursor.fetchone()
-            cat_name = cat_name_row[0] if cat_name_row else str(final_cat_id)
+            cat_name = cat_names.get(final_cat_id, str(final_cat_id))
             
             success_count += 1
             log_prefix = "[SUBKLASSIFIZIERT" if is_sub_run else "[KLASSIFIZIERT"
@@ -2149,9 +2065,9 @@ def _step_dummy_exclusions(cursor, cat_map, cat_ids, ctx):
         """, (mid, cid))
 
 
-def _step_system_priority(cursor, cat_map, cat_ids, ctx, category_name, reason_text):
+def _step_system_priority(cursor, cat_map, cat_ids, ctx, category_id, reason_text):
     """Generische Subfunktion für die zwingenden System-Prioritäten der Phase B."""
-    cat_id = cat_map.get(category_name)
+    cat_id = category_id
     if not cat_id:
         ctx.lift_uncollided(cursor)
         return
@@ -2181,19 +2097,19 @@ def _step_system_priority(cursor, cat_map, cat_ids, ctx, category_name, reason_t
 
 
 def _step_bgs(cursor, cat_map, cat_ids, ctx):
-    _step_system_priority(cursor, cat_map, cat_ids, ctx, 'BGS', "Zwingende System-Priorität: Offizielle Bethesda-Modifikation (BGS besitzt zwingenden Vorrang).")
+    _step_system_priority(cursor, cat_map, cat_ids, ctx, 1, "Zwingende System-Priorität: Offizielle Bethesda-Modifikation (BGS besitzt zwingenden Vorrang).")  # ID 1 = BGS
 
 
 def _step_bugfix(cursor, cat_map, cat_ids, ctx):
-    _step_system_priority(cursor, cat_map, cat_ids, ctx, 'Bugfix', "Zwingende System-Priorität: Reiner Bugfix-Patch (hohe Override-Quote und Bereichsdiversität).")
+    _step_system_priority(cursor, cat_map, cat_ids, ctx, 2, "Zwingende System-Priorität: Reiner Bugfix-Patch (hohe Override-Quote und Bereichsdiversität).")  # ID 2 = Bugfix
 
 
 def _step_overhaul(cursor, cat_map, cat_ids, ctx):
-    _step_system_priority(cursor, cat_map, cat_ids, ctx, 'Overhaul', "Zwingende System-Priorität: Umfassendes Total Overhaul über mehrere Kernbereiche der Spielbasis.")
+    _step_system_priority(cursor, cat_map, cat_ids, ctx, 3, "Zwingende System-Priorität: Umfassendes Total Overhaul über mehrere Kernbereiche der Spielbasis.")  # ID 3 = Overhaul
 
 
 def _step_quest(cursor, cat_map, cat_ids, ctx):
-    _step_system_priority(cursor, cat_map, cat_ids, ctx, 'Quest', "Zwingende System-Priorität: Echte Quest-Struktur und Missionssteuerung (QUST) deklariert.")
+    _step_system_priority(cursor, cat_map, cat_ids, ctx, 4, "Zwingende System-Priorität: Echte Quest-Struktur und Missionssteuerung (QUST) deklariert.")  # ID 4 = Quest
 
 
 
@@ -4037,10 +3953,11 @@ def _step_inheritance(cursor, cat_map, cat_ids, ctx):
                 m_req.Name_Online,
                 m_req.Category_LOH_Classifier,
                 c_req.Position,
-                c_req.Name AS Category_Name
+                t_req.Content AS Category_Name
             FROM Mods_Requirements mr
             JOIN Mods m_req ON mr.ID_Mod_Requirement = m_req.ID
             JOIN Categories_LOH c_req ON m_req.Category_LOH_Classifier = c_req.ID
+            LEFT JOIN LOH_Languages_Translations t_req ON c_req.ID_Node = t_req.ID_Node AND t_req.ID_Language = 1
             WHERE mr.ID_Mod = ?
               AND m_req.Category_LOH_Classifier IS NOT NULL
             ORDER BY c_req.Position DESC, c_req.ID DESC
@@ -4138,10 +4055,16 @@ def run_classifier(log_signal=None):
         
         # 1. Dynamisches Laden der Categories_LOH IDs und Namen sortiert nach Position
         log_msg("-> Lade Kategorien aus Categories_LOH sortiert nach Position...")
-        cursor.execute("SELECT ID, Name FROM Categories_LOH ORDER BY Position")
+        cursor.execute("""
+            SELECT c.ID, t.Content AS Name
+            FROM Categories_LOH c
+            JOIN LOH_Languages_Translations t ON c.ID_Node = t.ID_Node AND t.ID_Language = 1
+            ORDER BY c.Position
+        """)
         cat_rows = cursor.fetchall()
         cat_ids = [row[0] for row in cat_rows]
         cat_map = {row[1]: row[0] for row in cat_rows}
+        cat_names = {row[0]: row[1] for row in cat_rows}
         
         # 1b. Berechnungen in die statische Tabelle Components_References_Base einfrieren
         log_msg("-> Berechne Basis-Referenzen und friere diese in 'Components_References_Base' ein...")
@@ -4203,7 +4126,7 @@ def run_classifier(log_signal=None):
                 log_msg("  [SNAPSHOT] Inhalts-Fingerabdruck nach Schritt 2 für Subklassifizierung gesichert.")
 
             newly_assigned, unresolved_count = _evaluate_and_assign_classifications(
-                cursor, cat_ids, log_msg, step_name=f"Schritt {step_id}: {step_name}"
+                cursor, cat_ids, log_msg, step_name=f"Schritt {step_id}: {step_name}", cat_names=cat_names
             )
             success_count += newly_assigned
             prev_level = step_id
@@ -4289,7 +4212,8 @@ def run_classifier(log_signal=None):
                     step_name=f"Sub-Schritt {step_id}: {step_name}",
                     target_column="Category_LOH_Classifier_Sub",
                     matrix_table="LoadOrder_Classifier_Matrix_Sub",
-                    is_sub_run=True
+                    is_sub_run=True,
+                    cat_names=cat_names
                 )
                 prev_sub_level = step_id
 

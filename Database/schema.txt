@@ -1316,9 +1316,9 @@ SELECT
     m.Name_Online AS Mod_Name,
     c.File AS Component_File,
     lo0.Position AS Position_Profile_0,
-    cat.Name AS Category_LOH,
-    cat_class.Name AS Category_LOH_Classifier,
-    cat_sub.Name AS Category_LOH_Classifier_Sub,
+    t_cat.Content AS Category_LOH,
+    t_class.Content AS Category_LOH_Classifier,
+    t_sub.Content AS Category_LOH_Classifier_Sub,
     
     -- Matrix der LOH-Klassen
     mat."1" AS "BGS", mat."2" AS "Bugfix", mat."3" AS "Overhaul", mat."4" AS "Quest", 
@@ -1330,9 +1330,9 @@ SELECT
     mat."21" AS "Kleidung", mat."22" AS "Waffen", mat."23" AS "Crafting", mat."24" AS "Schiffe", 
     mat."25" AS "Fahrzeuge", mat."26" AS "Items", mat."27" AS "Skins", mat."28" AS "Remove",
     
-    -- BGS Dimensionen (hängt von Classifier-Zuweisung ab)
-    CASE WHEN cat_class.Name = 'BGS' THEN 1 ELSE 0 END AS dim_calc_inner_BGS,
-    CASE WHEN cat_class.Name = 'BGS' THEN 1 ELSE 0 END AS dim_calc_outer_BGS,
+    -- BGS Dimensionen (hängt von Classifier-Zuweisung ab: ID 1 = BGS)
+    CASE WHEN m.Category_LOH_Classifier = 1 THEN 1 ELSE 0 END AS dim_calc_inner_BGS,
+    CASE WHEN m.Category_LOH_Classifier = 1 THEN 1 ELSE 0 END AS dim_calc_outer_BGS,
     
     -- Alle anderen berechneten Dimensionen und Werte aus der statischen Tabelle
     base.dim_calc_inner_Bugfix,
@@ -1416,8 +1416,11 @@ LEFT JOIN Mods_Components mc ON c.ID = mc.Component_ID
 LEFT JOIN Mods m ON mc.Mod_ID = m.ID
 LEFT JOIN LoadOrder lo0 ON lo0.ID_Profile = 0 AND lo0.ID_Component = c.ID
 LEFT JOIN Categories_LOH cat ON m.Category_LOH = cat.ID
+LEFT JOIN LOH_Languages_Translations t_cat ON cat.ID_Node = t_cat.ID_Node AND t_cat.ID_Language = 1
 LEFT JOIN Categories_LOH cat_class ON m.Category_LOH_Classifier = cat_class.ID
+LEFT JOIN LOH_Languages_Translations t_class ON cat_class.ID_Node = t_class.ID_Node AND t_class.ID_Language = 1
 LEFT JOIN Categories_LOH cat_sub ON m.Category_LOH_Classifier_Sub = cat_sub.ID
+LEFT JOIN LOH_Languages_Translations t_sub ON cat_sub.ID_Node = t_sub.ID_Node AND t_sub.ID_Language = 1
 LEFT JOIN LoadOrder_Classifier_Matrix mat ON m.ID = mat.Mod_ID AND c.ID = mat.Component_ID
 LEFT JOIN Components_References_Base base ON ref.Component_ID = base.Component_ID
 WHERE c.Is_Blueprint = 0 AND c.Is_Masterfile > 0;
@@ -1475,9 +1478,10 @@ LEFT JOIN "Components_System_FormIDs" f
 
 CREATE TABLE "Assessments" (
 	"ID"	INTEGER NOT NULL,
-	"Description"	TEXT NOT NULL,
+	"ID_Node"	INTEGER NOT NULL,
 	"Number_of_Stars"	INTEGER,
-	PRIMARY KEY("ID" AUTOINCREMENT)
+	PRIMARY KEY("ID" AUTOINCREMENT),
+	FOREIGN KEY("ID_Node") REFERENCES "LOH_Languages_Nodes"("ID")
 );
 
 CREATE TABLE "Categories_Creations" (
@@ -1491,8 +1495,9 @@ CREATE TABLE "Categories_Creations" (
 CREATE TABLE "Categories_LOH" (
 	"ID"	INTEGER NOT NULL,
 	"Position"	INTEGER NOT NULL UNIQUE,
-	"Name"	INTEGER NOT NULL,
-	PRIMARY KEY("ID" AUTOINCREMENT)
+	"ID_Node"	INTEGER NOT NULL,
+	PRIMARY KEY("ID" AUTOINCREMENT),
+	FOREIGN KEY("ID_Node") REFERENCES "LOH_Languages_Nodes"("ID")
 );
 
 CREATE TABLE "Components" (
@@ -2002,14 +2007,16 @@ CREATE TABLE "Mods_Requirements_Masterfile_List" (
 
 CREATE TABLE "Mods_State" (
 	"ID"	INTEGER NOT NULL,
-	"State"	TEXT NOT NULL,
-	PRIMARY KEY("ID" AUTOINCREMENT)
+	"ID_Node"	INTEGER NOT NULL,
+	PRIMARY KEY("ID" AUTOINCREMENT),
+	FOREIGN KEY("ID_Node") REFERENCES "LOH_Languages_Nodes"("ID")
 );
 
 CREATE TABLE "Platforms" (
 	"ID"	INTEGER NOT NULL,
-	"Name"	TEXT NOT NULL,
-	PRIMARY KEY("ID" AUTOINCREMENT)
+	"ID_Node"	INTEGER NOT NULL,
+	PRIMARY KEY("ID" AUTOINCREMENT),
+	FOREIGN KEY("ID_Node") REFERENCES "LOH_Languages_Nodes"("ID")
 );
 
 CREATE TABLE "Profiles" (
@@ -2050,16 +2057,22 @@ SELECT
     c.File AS Component_File,
     r.Step_ID,
     r.Step_Description,
+    r.CategoryLOH_ID_Looser,
+    cl.ID_Node AS ID_Node_Looser,
     cl.Position AS CategoryLOH_Position_Looser,
-    cl.Name AS CategoryLOH_Looser,
-    cw.Name AS CategoryLOH_Winner,
+    t_cl.Content AS CategoryLOH_Looser,
+    r.CategoryLOH_ID_Winner,
+    cw.ID_Node AS ID_Node_Winner,
+    t_cw.Content AS CategoryLOH_Winner,
     crt.Type AS Type,
     r.Reason
 FROM LoadOrder_Classifier_Results r
 JOIN Mods m ON r.Mod_ID = m.ID
 JOIN Components c ON r.Component_ID = c.ID
 JOIN Categories_LOH cl ON r.CategoryLOH_ID_Looser = cl.ID
+LEFT JOIN LOH_Languages_Translations t_cl ON cl.ID_Node = t_cl.ID_Node AND t_cl.ID_Language = 1
 LEFT JOIN Categories_LOH cw ON r.CategoryLOH_ID_Winner = cw.ID
+LEFT JOIN LOH_Languages_Translations t_cw ON cw.ID_Node = t_cw.ID_Node AND t_cw.ID_Language = 1
 JOIN Classifier_Result_Types crt ON r.Type_ID = crt.ID
 ORDER BY r.Mod_ID, r.Component_ID, r.Step_ID, cl.Position;
 
@@ -2271,3 +2284,27 @@ CREATE TABLE "LOH_Languages_Translations" (
 );
 
 CREATE INDEX "idx_loh_languages_translations_lang" ON "LOH_Languages_Translations" ("ID_Language");
+
+CREATE VIEW View_LoadOrder_Sorter_Results AS
+SELECT 
+    sr.Position,
+    m.ID AS Mod_ID,
+    m.Name_ContentCatalog AS Mod_Name,
+    c.ID AS Component_ID,
+    c.File AS Component_File,
+    cat.Position AS Category_Position,
+    t_cat.Content AS Category_Name,
+    sub.Position AS Sub_Category_Position,
+    t_sub.Content AS Sub_Category_Name,
+    sr.Step_ID,
+    sr.Step_Description,
+    sr.Reason
+FROM LoadOrder_Sorter_Results sr
+JOIN Components c ON sr.Component_ID = c.ID
+JOIN Mods_Components mc ON c.ID = mc.Component_ID
+JOIN Mods m ON mc.Mod_ID = m.ID
+LEFT JOIN Categories_LOH cat ON coalesce(m.Category_LOH, m.Category_LOH_Classifier) = cat.ID
+LEFT JOIN LOH_Languages_Translations t_cat ON cat.ID_Node = t_cat.ID_Node AND t_cat.ID_Language = 1
+LEFT JOIN Categories_LOH sub ON m.Category_LOH_Classifier_Sub = sub.ID
+LEFT JOIN LOH_Languages_Translations t_sub ON sub.ID_Node = t_sub.ID_Node AND t_sub.ID_Language = 1
+ORDER BY sr.Position ASC;

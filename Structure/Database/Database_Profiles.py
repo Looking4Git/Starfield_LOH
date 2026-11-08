@@ -86,9 +86,9 @@ def get_load_order(profile_id: int) -> list[dict]:
             em.COBJ, em.COBJ_BNAM_Outpost_Heavy, em.COBJ_BNAM_Outpost_Heavy_Override, em.COBJ_BNAM_Outpost_Soft, em.COBJ_BNAM_Outpost_Soft_Override, em.COBJ_BNAM_Ship, em.COBJ_BNAM_Ship_Override, em.COBJ_Override,
             em.GBFM, em.GBFM_EDID_CrowdRegion, em.GBFM_EDID_Vehicle, em.SFBK, em.SFBK_Override, em.STMP, em.STND, em.STBH, em.STDT,
             em.RSPJ, em.KYWD, em.CLFM, em.CLFM_KYWD_Character, em.CLFM_KYWD_Skin, em.CLFM_KYWD_Ship, em.HDPT,
-            cat.Name AS Category_Name,
-            cat_class.Name AS Category_Classifier_Name,
-            sub.Name AS Sorter_Sub_Category_Name,
+            t_cat.Content AS Category_Name,
+            t_class.Content AS Category_Classifier_Name,
+            t_sub.Content AS Sorter_Sub_Category_Name,
             sr.Position AS Sorter_Position,
             sr.Reason AS Sorter_Reason,
             m.Note,
@@ -102,15 +102,22 @@ def get_load_order(profile_id: int) -> list[dict]:
         LEFT JOIN Categories_LOH cat ON m.Category_LOH = cat.ID
         LEFT JOIN Categories_LOH cat_class ON m.Category_LOH_Classifier = cat_class.ID
         LEFT JOIN Categories_LOH sub ON m.Category_LOH_Classifier_Sub = sub.ID
+        LEFT JOIN LOH_Languages l ON l.Language_Code = :lang_code
+        LEFT JOIN LOH_Languages_Translations t_cat ON cat.ID_Node = t_cat.ID_Node AND t_cat.ID_Language = l.ID
+        LEFT JOIN LOH_Languages_Translations t_class ON cat_class.ID_Node = t_class.ID_Node AND t_class.ID_Language = l.ID
+        LEFT JOIN LOH_Languages_Translations t_sub ON sub.ID_Node = t_sub.ID_Node AND t_sub.ID_Language = l.ID
         LEFT JOIN LoadOrder_Sorter_Results sr ON c.ID = sr.Component_ID
         WHERE lo.ID_Profile = :profile_id AND m.State = 1
         ORDER BY lo.Position
     """
     conn = None
     try:
+        from Structure.Language_Manager import get_language_manager
+        lang_code = get_language_manager().active_code
+
         conn = get_db_connection()
         cursor = conn.cursor()
-        cursor.execute(query, {"profile_id": profile_id})
+        cursor.execute(query, {"profile_id": profile_id, "lang_code": lang_code})
         return [dict(row) for row in cursor.fetchall()]
     except sqlite3.Error as e:
         logging.error(f"Fehler bei get_load_order für Profil ID {profile_id}: {e}")

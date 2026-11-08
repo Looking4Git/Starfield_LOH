@@ -768,3 +768,27 @@ class Page_Mods(QWidget):
             comp_m = self.list_components.model()
             if comp_m and hasattr(comp_m, 'setHorizontalHeaderLabels'):
                 comp_m.setHorizontalHeaderLabels([tr(56), tr(57)])
+
+        # Dropdowns In-Place aktualisieren (Texte übersetzen ohne Index-Verlust)
+        dropdowns = [
+            (getattr(self, 'cmb_state_filter', None), "Mods_State", "ID"),
+            (getattr(self, 'cmb_platform', None), "Platforms", "ID"),
+            (getattr(self, 'cmb_category', None), "Categories_LOH", "Position"),
+            (getattr(self, 'cmb_assessment', None), "Assessments", "ID"),
+        ]
+        for cmb, tbl, order in dropdowns:
+            if cmb:
+                cur_val = cmb.currentData()
+                cmb.blockSignals(True)
+                for row in get_lookup_data(tbl, order_by=order):
+                    idx = cmb.findData(row["ID"])
+                    if idx >= 0:
+                        cmb.setItemText(idx, str(row["Name"]))
+                idx_now = cmb.findData(cur_val)
+                if idx_now >= 0:
+                    cmb.setCurrentIndex(idx_now)
+                cmb.blockSignals(False)
+
+        # Haupttabelle neu laden (damit übersetzte Kategorie- & Plattformtexte aktualisiert werden)
+        if hasattr(self, 'table_view') and hasattr(self, 'cmb_state_filter'):
+            self.load_data()

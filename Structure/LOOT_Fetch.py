@@ -132,7 +132,11 @@ def get_loot_to_loh_mapping(cursor: sqlite3.Cursor) -> Tuple[Dict[str, int], Dic
     """
     Erstellt ein dynamisches Mapping von LOOT-Sektionen und -Gruppen auf die IDs der Tabelle Categories_LOH.
     """
-    cursor.execute("SELECT ID, Name FROM Categories_LOH")
+    cursor.execute("""
+        SELECT c.ID, t.Content AS Name 
+        FROM Categories_LOH c
+        JOIN LOH_Languages_Translations t ON c.ID_Node = t.ID_Node AND t.ID_Language = 1
+    """)
     cat_rows = cursor.fetchall()
     name_to_id = {row[1]: row[0] for row in cat_rows}
     id_to_name = {row[0]: row[1] for row in cat_rows}

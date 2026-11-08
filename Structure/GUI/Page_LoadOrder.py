@@ -685,6 +685,23 @@ class Page_LoadOrder(QWidget):
         if hasattr(self, 'lbl_pointers_val') and self.lbl_pointers_val:
             self.update_limit_bars()
 
+        # 11. Dropdown cmb_category In-Place aktualisieren (Texte übersetzen ohne Index-Verlust)
+        if hasattr(self, 'cmb_category') and self.cmb_category:
+            current_cat_id = self.cmb_category.currentData()
+            self.cmb_category.blockSignals(True)
+            for row in get_lookup_data("Categories_LOH", order_by="Position"):
+                idx = self.cmb_category.findData(row["ID"])
+                if idx >= 0:
+                    self.cmb_category.setItemText(idx, str(row["Name"]))
+            idx_now = self.cmb_category.findData(current_cat_id)
+            if idx_now >= 0:
+                self.cmb_category.setCurrentIndex(idx_now)
+            self.cmb_category.blockSignals(False)
+
+        # 12. Haupttabelle neu laden (damit Kategorie- & Klassifizierer-Spalten in aktiver Sprache dargestellt werden)
+        if hasattr(self, 'master_table') and hasattr(self, 'tree_profile'):
+            self.load_data()
+
     def update_scrollbar_visibility(self, min_val, max_val):
         vsb = self.scroll_area_detail.verticalScrollBar()
         needed = min_val < max_val

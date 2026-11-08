@@ -204,7 +204,8 @@ class Section_Mod_Statistics_Classification(QWidget):
         self.model.removeRows(0, self.model.rowCount())
 
         query = """
-            SELECT Step_ID, Step_Description, CategoryLOH_Looser, CategoryLOH_Winner, Reason, CategoryLOH_Position_Looser
+            SELECT Step_ID, Step_Description, CategoryLOH_Looser, CategoryLOH_Winner, Reason, 
+                   CategoryLOH_Position_Looser, ID_Node_Looser, ID_Node_Winner
             FROM View_LoadOrder_Classifier_Results
             WHERE Mod_ID = ?
               AND Component_ID = (
@@ -233,8 +234,10 @@ class Section_Mod_Statistics_Classification(QWidget):
             step_val = r["Step_ID"]
             step_str = str(step_val) if step_val is not None else ""
             name_str = r["Step_Description"] or ""
-            loser_str = r["CategoryLOH_Looser"] or ""
-            winner_str = r["CategoryLOH_Winner"] or ""
+            id_node_loser = r["ID_Node_Looser"]
+            id_node_winner = r["ID_Node_Winner"]
+            loser_str = tr(id_node_loser) if id_node_loser else (r["CategoryLOH_Looser"] or "")
+            winner_str = tr(id_node_winner) if id_node_winner else (r["CategoryLOH_Winner"] or "")
             reason_str = r["Reason"] or ""
             pos_loser = r["CategoryLOH_Position_Looser"]
 

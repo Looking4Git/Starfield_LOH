@@ -19,7 +19,12 @@ def analyze_heatmap():
     cursor = conn.cursor()
     
     # 1. Kategorien laden
-    cursor.execute("SELECT ID, Name, Position FROM Categories_LOH ORDER BY Position")
+    cursor.execute("""
+        SELECT c.ID, t.Content AS Name, c.Position 
+        FROM Categories_LOH c
+        JOIN LOH_Languages_Translations t ON c.ID_Node = t.ID_Node AND t.ID_Language = 1
+        ORDER BY c.Position
+    """)
     cat_rows = cursor.fetchall()
     cat_map = {r[0]: (r[1], r[2]) for r in cat_rows}
     cat_ids = [r[0] for r in cat_rows]
@@ -34,11 +39,12 @@ def analyze_heatmap():
             m.Author,
             c.File AS Masterfile_Name,
             m.Category_LOH_Classifier,
-            cat.Name AS Assigned_Cat_Name
+            t_cat.Content AS Assigned_Cat_Name
         FROM Mods m
         JOIN Mods_Components mc ON m.ID = mc.Mod_ID
         JOIN Components c ON mc.Component_ID = c.ID
         LEFT JOIN Categories_LOH cat ON m.Category_LOH_Classifier = cat.ID
+        LEFT JOIN LOH_Languages_Translations t_cat ON cat.ID_Node = t_cat.ID_Node AND t_cat.ID_Language = 1
         WHERE m.State = 1 AND c.Is_Masterfile > 0
         ORDER BY m.ID
     """

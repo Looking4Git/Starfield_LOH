@@ -121,13 +121,14 @@ class Section_Mod_Statistics_Content(QWidget):
             if not cur.fetchone():
                 create_view_category_dimension_max(conn)
 
-            cur.execute("SELECT Category_ID, Position, Category_Name, Max_Outer, Max_Inner FROM View_Category_Dimension_Max ORDER BY Position")
+            cur.execute("SELECT Category_ID, Position, Category_Name, ID_Node, Max_Outer, Max_Inner FROM View_Category_Dimension_Max ORDER BY Position")
             rows = cur.fetchall()
             self._category_maxes = {
                 r["Category_ID"]: {
                     "id": r["Category_ID"],
                     "pos": r["Position"],
                     "name": r["Category_Name"],
+                    "id_node": r["ID_Node"],
                     "max_outer": max(1.0, float(r["Max_Outer"] or 1.0)),
                     "max_inner": max(1.0, float(r["Max_Inner"] or 1.0))
                 } for r in rows
@@ -217,25 +218,25 @@ class Section_Mod_Statistics_Content(QWidget):
 
             # 3. Siegerkategorie aus Classifier-Ergebnissen
             cur.execute("""
-                SELECT cl.Name 
+                SELECT cl.ID_Node 
                 FROM LoadOrder_Classifier_Results r 
                 JOIN Categories_LOH cl ON r.CategoryLOH_ID_Winner = cl.ID 
                 WHERE r.Mod_ID = ? AND r.CategoryLOH_ID_Winner IS NOT NULL 
                 ORDER BY r.Step_ID DESC LIMIT 1
             """, (mod_id,))
             r_win = cur.fetchone()
-            winner_cat = r_win["Name"] if r_win else None
+            winner_cat = tr(r_win["ID_Node"]) if r_win and r_win["ID_Node"] else None
 
             # Fallback auf Mods-Tabelle (z. B. wenn eine Mod nur 1 aktive Kategorie hatte und kein Duell noetig war)
             if not winner_cat:
                 cur.execute("""
-                    SELECT cl.Name
+                    SELECT cl.ID_Node
                     FROM Mods m
                     JOIN Categories_LOH cl ON COALESCE(m.Category_LOH_Classifier, m.Category_LOH) = cl.ID
                     WHERE m.ID = ?
                 """, (mod_id,))
                 r_win_mod = cur.fetchone()
-                winner_cat = r_win_mod["Name"] if r_win_mod else None
+                winner_cat = tr(r_win_mod["ID_Node"]) if r_win_mod and r_win_mod["ID_Node"] else None
 
             # 4. Dimensions-Werte aus Components_References_Base über alle Komponenten der Mod summieren
             cur.execute("""
@@ -280,7 +281,7 @@ class Section_Mod_Statistics_Content(QWidget):
 
                 items.append({
                     "id": cat_id,
-                    "name": c_name,
+                    "name": tr(cat_info["id_node"]),
                     "pos": cat_info["pos"],
                     "is_active": is_active,
                     "has_dim_content": has_dim_content,

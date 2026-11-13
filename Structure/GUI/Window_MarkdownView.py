@@ -15,7 +15,7 @@ from PySide6.QtUiTools import QUiLoader
 from Structure.Paths import APP_ROOT, GRAPHICS_DIR
 from Structure.GUI.UI_Theme import setup_starfield_theme, set_dark_title_bar, get_starfield_stylesheet, get_theme_color_hex
 from Structure.GUI.UI_Theme_Tokens import TYPOGRAPHY_TOKENS
-from Structure.Language_Manager import tr
+from Structure.Language_Manager import tr, get_language_manager
 
 
 def get_markdown_doc_style() -> str:
@@ -109,6 +109,25 @@ class Window_MarkdownView(QDialog):
 
         self.set_title(title)
         self.set_markdown(markdown_text)
+
+        self.retranslate_ui()
+        get_language_manager().language_changed.connect(self.retranslate_ui)
+
+    def retranslate_ui(self):
+        """Aktualisiert alle lokalisierten UI-Texte bei Initialisierung und Sprachwechsel."""
+        self.setWindowTitle(tr(73))
+        if self.chk_word_wrap:
+            self.chk_word_wrap.setText(tr(466))
+        if self.btn_close:
+            self.btn_close.setText(tr(467))
+
+    def closeEvent(self, event):
+        """Trennt die Sprachwechsel-Signalverbindung beim Schließen des Dialogs sauber."""
+        try:
+            get_language_manager().language_changed.disconnect(self.retranslate_ui)
+        except (RuntimeError, TypeError):
+            pass
+        super().closeEvent(event)
 
     def showEvent(self, event):
         """Stellt sicher, dass Titelleiste und Zentrierung bei jeder Anzeige zuverlässig aktiv sind."""

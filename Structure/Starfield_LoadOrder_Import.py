@@ -10,6 +10,7 @@ import shutil
 import logging
 from Structure.Paths import STARFIELD_PLUGINS_PATH, BACKUPS_IMPORT_DIR
 from Structure.Database import get_db_connection
+from Structure.Language_Manager import tr_status, tr_status_fmt
 
 def validate_plugins_for_import() -> tuple[bool, list | None]:
     """
@@ -19,11 +20,11 @@ def validate_plugins_for_import() -> tuple[bool, list | None]:
     Gibt (False, missing_components) zurück, falls unbekannte Komponenten existieren.
     Gibt (False, None) bei Dateifehlern zurück.
     """
-    logging.info("Starte Vorab-Validierung der Plugins.txt")
+    logging.info(tr_status(513))  # Starte Vorab-Validierung der Plugins.txt
     
     # 1. Sicherstellen, dass Plugins.txt existiert
     if not os.path.exists(STARFIELD_PLUGINS_PATH):
-        logging.error(f"Plugins.txt nicht gefunden unter: {STARFIELD_PLUGINS_PATH}")
+        logging.error(tr_status_fmt(514, path=STARFIELD_PLUGINS_PATH))  # Plugins.txt nicht gefunden unter {path}
         return False, None
         
     # 2. Erstellen der Backup-Kopie in LOH_Workspace/Starfield_LoadOrder_Import
@@ -31,9 +32,9 @@ def validate_plugins_for_import() -> tuple[bool, list | None]:
     plugins_backup_path = os.path.join(BACKUPS_IMPORT_DIR, "Plugins.txt")
     try:
         shutil.copy2(STARFIELD_PLUGINS_PATH, plugins_backup_path)
-        logging.info(f"Erfolgreich Backup kopiert nach: {plugins_backup_path}")
+        logging.info(tr_status_fmt(515, path=plugins_backup_path))  # Erfolgreich Backup kopiert
     except Exception as e:
-        logging.error(f"Fehler beim Erstellen des Backups von Plugins.txt: {e}")
+        logging.error(tr_status_fmt(516, err=e))  # Fehler beim Erstellen des Backups von Plugins.txt
         return False, None
 
     # 3. Prüfen und Einlesen
@@ -72,12 +73,12 @@ def validate_plugins_for_import() -> tuple[bool, list | None]:
                 plugins_to_import.append((row[0], is_active, filename))
                 
         if missing_components:
-            logging.warning(f"Validierung fehlgeschlagen: {len(missing_components)} unbekannte Komponenten.")
+            logging.warning(tr_status_fmt(517, count=len(missing_components)))  # Validierung fehlgeschlagen: {count} unbekannte Komponenten
             return False, missing_components
             
         return True, plugins_to_import
     except Exception as e:
-        logging.error(f"Fehler bei der Vorab-Validierung der Plugins: {e}")
+        logging.error(tr_status_fmt(518, err=e))  # Fehler bei der Vorab-Validierung der Plugins
         return False, None
     finally:
         if conn:
@@ -87,7 +88,7 @@ def import_plugins_to_profile(profile_id: int, plugins_to_import: list) -> bool:
     """
     Importiert die bereits vorab validierte Ladereihenfolge in das spezifische Profil.
     """
-    logging.info(f"Führe Import durch für Profil ID: {profile_id}")
+    logging.info(tr_status_fmt(519, profile_id=profile_id))  # Führe Import durch für Profil ID
     conn = None
     try:
         conn = get_db_connection()
@@ -103,15 +104,15 @@ def import_plugins_to_profile(profile_id: int, plugins_to_import: list) -> bool:
                 VALUES (?, ?, ?, ?)
             """, (profile_id, position, comp_id, is_active))
             position += 1
-            logging.info(f"Komponente '{filename}' an Position {position-1} importiert (Aktiv: {is_active})")
+            logging.info(tr_status_fmt(520, filename=filename, position=position-1, is_active=is_active))  # Komponente an Position importiert
                 
         conn.commit()
-        logging.info(f"Import für Profil ID {profile_id} erfolgreich abgeschlossen.")
+        logging.info(tr_status_fmt(521, profile_id=profile_id))  # Import für Profil ID erfolgreich abgeschlossen
         return True
     except Exception as e:
         if conn:
             conn.rollback()
-        logging.error(f"Fehler beim Schreiben der LoadOrder in das Profil ID {profile_id}: {e}")
+        logging.error(tr_status_fmt(522, profile_id=profile_id, err=e))  # Fehler beim Schreiben der LoadOrder ins Profil
         return False
     finally:
         if conn:

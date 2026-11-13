@@ -21,7 +21,7 @@ from Structure.Controls.LOH_Control_Dropdown import setup_dropdown_wheel_guard
 from Structure.Paths import SETTINGS_FILE, MAIN_LOG_FILE, LOGS_DIR, get_setting
 from Structure.LOH_Logging import write_log_header
 from Structure.Database import ensure_default_database_mode
-from Structure.Language_Manager import tr, tr_fmt, get_language_manager
+from Structure.Language_Manager import tr, tr_fmt, tr_status, tr_status_fmt, get_language_manager
 
 DEFAULT_SETTINGS = {
     "window": {"width": 1600, "height": 900, "x": 100, "y": 100},
@@ -558,7 +558,7 @@ class StarfieldLOH(QMainWindow):
                     loaded = json.load(f)
                     return _deep_merge_dict(DEFAULT_SETTINGS, loaded)
                 except Exception as e:
-                    logging.error(f"Fehler beim Laden der Einstellungen: {e}")
+                    logging.error(tr_status_fmt(543, err=e))  # Fehler beim Laden der Einstellungen
         # Fallback auf Standard-Einstellungen
         return DEFAULT_SETTINGS.copy()
 
@@ -655,7 +655,7 @@ def setup_global_ui_scale():
     if isinstance(ui_scale, (int, float)) and ui_scale != 100:
         scale_factor = round(ui_scale / 100.0, 2)
         os.environ["QT_SCALE_FACTOR"] = str(scale_factor)
-        logging.info(f"Globale Oberflächen-Skalierung aktiv: {ui_scale} % (QT_SCALE_FACTOR={scale_factor})")
+        logging.info(tr_status_fmt(544, ui_scale=ui_scale, scale_factor=scale_factor))  # Globale Oberflächen-Skalierung aktiv
     else:
         os.environ.pop("QT_SCALE_FACTOR", None)
 
@@ -667,7 +667,7 @@ if __name__ == "__main__":
         sys.exit(0)
 
     setup_main_logging()
-    logging.info("Starfield Load Order Helper gestartet.")
+    logging.info(tr_status(545))  # Starfield Load Order Helper gestartet
 
     setup_global_ui_scale()
 
@@ -689,11 +689,14 @@ if __name__ == "__main__":
     splash.set_status(tr(22))
     env_ready, env_reason = get_game_environment_status()
     if env_ready:
-        logging.info("Systemprüfung: Autorisierung und Spielumgebung erfolgreich verifiziert (Primärsystem: Ja, Spielumgebung: Bereit).")
+        logging.info(tr_status(546))  # Systemprüfung: Autorisierung und Spielumgebung erfolgreich verifiziert
     else:
         logging.warning(
-            f"Systemprüfung: Spielumgebung nicht bereit (Primärsystem: {'Ja' if is_primary else 'Nein'}, "
-            f"Grund: {env_reason}). Spielebezogene Funktionen bleiben gesperrt."
+            tr_status_fmt(  # Systemprüfung: Spielumgebung nicht bereit (Primärsystem, Grund, Funktionen gesperrt)
+                547,
+                primary_label=tr_status(548) if is_primary else tr_status(549),  # Ja / Nein
+                reason=env_reason,
+            )
         )
 
     # 4. Datenbank-Integrität & WAL-Modus sicherstellen
@@ -708,5 +711,5 @@ if __name__ == "__main__":
     splash.finish(window)
 
     exit_code = app.exec()
-    logging.info("Starfield Load Order Helper regulär beendet.")
+    logging.info(tr_status(550))  # Starfield Load Order Helper regulär beendet
     sys.exit(exit_code)

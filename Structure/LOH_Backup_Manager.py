@@ -11,6 +11,7 @@ import shutil
 import logging
 from datetime import datetime
 from Structure.Paths import BACKUPS_DIR
+from Structure.Language_Manager import tr_status_fmt
 
 # Regex für Zeitstempel-Ordner: JJJJ.MM.TT_HH.MM.SS (z. B. 2026.09.22_10.30.15)
 TIMESTAMP_FOLDER_PATTERN = re.compile(r"^\d{4}\.\d{2}\.\d{2}_\d{2}\.\d{2}\.\d{2}$")
@@ -45,13 +46,13 @@ def rotate_backup_directory(target_dir: str, max_keep: int = 10) -> int:
                 try:
                     shutil.rmtree(path)
                     deleted_count += 1
-                    logging.info(f"LOH_Backup_Manager: Älteste Sicherung rotiert/gelöscht: {path}")
+                    logging.info(tr_status_fmt(468, path=path))  # Älteste Sicherung rotiert/gelöscht
                 except Exception as del_err:
-                    logging.error(f"LOH_Backup_Manager: Fehler beim Löschen von altem Backup {path}: {del_err}")
+                    logging.error(tr_status_fmt(469, path=path, err=del_err))  # Fehler beim Löschen von altem Backup
 
         return deleted_count
     except Exception as e:
-        logging.error(f"LOH_Backup_Manager: Fehler bei Backup-Rotation in {target_dir}: {e}")
+        logging.error(tr_status_fmt(470, target_dir=target_dir, err=e))  # Fehler bei Backup-Rotation
         return 0
 
 
@@ -79,7 +80,7 @@ def prepare_backup_directory(backup_category: str, max_keep: int = 10) -> str:
         counter += 1
 
     os.makedirs(new_dir, exist_ok=True)
-    logging.info(f"LOH_Backup_Manager: Neues Sicherungsverzeichnis angelegt: {new_dir}")
+    logging.info(tr_status_fmt(471, new_dir=new_dir))  # Neues Sicherungsverzeichnis angelegt
 
     # Vorhandene Ordner rotieren (inklusive des neu angelegten Ordners maximal max_keep)
     rotate_backup_directory(base_dir, max_keep=max_keep)

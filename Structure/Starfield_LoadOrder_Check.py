@@ -16,6 +16,7 @@ if __name__ == "__main__" and __package__ is None:
 from Structure.Paths import STARFIELD_PLUGINS_PATH, BACKUPS_LOADORDER_CHECK_DIR, LOADORDER_CHECK_LOG_FILE
 from Structure.LOH_Logging import write_log_header, LOH_LOG_FORMAT, LOH_LOG_DATEFMT
 from Structure.Database import get_profiles, get_load_order
+from Structure.Language_Manager import tr_status, tr_status_fmt
 
 _SESSION_HEADER_WRITTEN = False
 
@@ -120,16 +121,16 @@ def check_active_profiles(create_backup: bool = True, log_signal=None) -> list[i
 
             if needs_copy:
                 shutil.copy2(STARFIELD_PLUGINS_PATH, backup_target)
-                write_to_log(f"Snapshot von Plugins.txt erfolgreich gesichert: {backup_target}")
+                write_to_log(tr_status_fmt(506, path=backup_target))  # Snapshot von Plugins.txt erfolgreich gesichert
             else:
-                write_to_log(f"Snapshot von Plugins.txt unverändert (mtime/size identisch), Kopie übersprungen: {backup_target}")
+                write_to_log(tr_status_fmt(507, path=backup_target))  # Snapshot von Plugins.txt unverändert, Kopie übersprungen
         except Exception as e:
-            write_to_log(f"Warnung: Konnte Snapshot von Plugins.txt nicht erstellen: {e}")
+            write_to_log(tr_status_fmt(508, err=e))  # Warnung: Konnte Snapshot von Plugins.txt nicht erstellen
 
     # 2. Live-Plugins einlesen
     live_sequence = parse_live_plugins(STARFIELD_PLUGINS_PATH)
     if not live_sequence:
-        log_msg("Keine Live-Plugins in Plugins.txt gefunden oder Datei existiert nicht.")
+        log_msg(tr_status(509))  # Keine Live-Plugins in Plugins.txt gefunden oder Datei existiert nicht
         return []
 
     # 3. Profile abgleichen
@@ -138,15 +139,15 @@ def check_active_profiles(create_backup: bool = True, log_signal=None) -> list[i
 
     for p in profiles:
         p_id = p.get("ID")
-        p_name = p.get("Name", f"Profil {p_id}")
+        p_name = p.get("Name", tr_status_fmt(510, profile_id=p_id))  # Profil {profile_id}
         profile_sequence = get_profile_load_order_sequence(p_id)
 
         if profile_sequence == live_sequence:
             matching_ids.append(p_id)
-            log_msg(f"-> Profil '{p_name}' (ID {p_id}) stimmt EXAKT mit Plugins.txt überein (Aktiv).")
+            log_msg(tr_status_fmt(511, profile_name=p_name, profile_id=p_id))  # Profil stimmt EXAKT mit Plugins.txt überein (Aktiv)
 
     if not matching_ids:
-        log_msg("Kein Profil stimmt 1:1 mit der aktuellen Plugins.txt überein.")
+        log_msg(tr_status(512))  # Kein Profil stimmt 1:1 mit der aktuellen Plugins.txt überein
 
     return matching_ids
 

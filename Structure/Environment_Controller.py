@@ -13,6 +13,7 @@ import logging
 from typing import Optional, Dict
 
 from Structure.Paths import get_setting, set_setting
+from Structure.Language_Manager import tr_status, tr_status_fmt
 
 # Cache für den Host- und Umgebungsstatus
 _IS_PRIMARY_SYSTEM: Optional[bool] = None
@@ -29,7 +30,7 @@ def get_current_machine_guid() -> str:
                 if guid:
                     return str(guid).strip()
         except Exception as e:
-            logging.warning(f"Konnte MachineGuid aus Registry nicht lesen: {e}")
+            logging.warning(tr_status_fmt(477, err=e))  # Konnte MachineGuid aus Registry nicht lesen
     
     # Fallback für Nicht-Windows oder eingeschränkte Rechte
     try:
@@ -84,7 +85,7 @@ def get_game_environment_status(force_refresh: bool = False) -> tuple[bool, str]
     5. LOH-Datenverzeichnis existiert (DATA_DIR)
     """
     if not is_primary_system(force_refresh=force_refresh):
-        return False, "Auf diesem System gesperrt (Fremdsystem-Schutz)"
+        return False, tr_status(478)  # Auf diesem System gesperrt (Fremdsystem-Schutz)
 
     from Structure.Paths import (
         STARFIELD_GAME_DATA_PATH,
@@ -94,16 +95,16 @@ def get_game_environment_status(force_refresh: bool = False) -> tuple[bool, str]
     )
 
     if not STARFIELD_GAME_DATA_PATH or not os.path.isdir(STARFIELD_GAME_DATA_PATH):
-        return False, "Starfield-Spieleverzeichnis nicht gefunden"
+        return False, tr_status(479)  # Starfield-Spieleverzeichnis nicht gefunden
 
     if not STARFIELD_PLUGINS_PATH or not os.path.isfile(STARFIELD_PLUGINS_PATH):
-        return False, "Plugins.txt nicht gefunden"
+        return False, tr_status(480)  # Plugins.txt nicht gefunden
 
     if not STARFIELD_CONTENT_CATALOG_PATH or not os.path.isfile(STARFIELD_CONTENT_CATALOG_PATH):
-        return False, "ContentCatalog.txt nicht gefunden"
+        return False, tr_status(481)  # ContentCatalog.txt nicht gefunden
 
     if not DATA_DIR or not os.path.isdir(DATA_DIR):
-        return False, "LOH-Datenverzeichnis nicht gefunden"
+        return False, tr_status(482)  # LOH-Datenverzeichnis nicht gefunden
 
     return True, ""
 
@@ -166,7 +167,7 @@ def ensure_initial_authorization() -> bool:
     registered = get_registered_host_signature()
     if not registered["system_machine_guid"]:
         current = get_current_host_signature()
-        logging.info("Keine Host-Signatur gefunden. Führe initiale Registrierung für das aktuelle System durch...")
+        logging.info(tr_status(483))  # Keine Host-Signatur gefunden. Initiale Registrierung...
         set_setting("system", "system_machine_guid", current["system_machine_guid"])
         set_setting("system", "system_computer_name", current["system_computer_name"])
         set_setting("system", "system_user_name", current["system_user_name"])
@@ -181,7 +182,7 @@ def reauthorize_current_system() -> bool:
     (z. B. nach bewusst durchgeführtem Rechnerwechsel durch den Benutzer).
     """
     current = get_current_host_signature()
-    logging.info(f"Reautorisiere System mit Host-Signatur: {current['system_computer_name']} ({current['system_user_name']})")
+    logging.info(tr_status_fmt(484, computer=current['system_computer_name'], user=current['system_user_name']))  # Reautorisiere System mit Host-Signatur
     set_setting("system", "system_machine_guid", current["system_machine_guid"])
     set_setting("system", "system_computer_name", current["system_computer_name"])
     set_setting("system", "system_user_name", current["system_user_name"])

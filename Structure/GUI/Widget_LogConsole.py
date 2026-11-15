@@ -7,6 +7,7 @@ von dynamischen Fortschrittsblöcken (z. B. Detailscans des ESM-Parsers).
 from PySide6.QtWidgets import QPlainTextEdit
 from PySide6.QtGui import QTextCursor
 from PySide6.QtCore import Qt, Slot
+from Structure.Language_Manager import tr
 
 
 class Widget_LogConsole(QPlainTextEdit):
@@ -107,9 +108,9 @@ class Widget_LogConsole(QPlainTextEdit):
     def append_status(self, success: bool):
         """Gibt eine standardisierte Abschlussmeldung aus."""
         if success:
-            self.appendPlainText("\n--> Prozess erfolgreich abgeschlossen.")
+            self.appendPlainText(tr(815))  # \n--> Prozess erfolgreich abgeschlossen.
         else:
-            self.appendPlainText("\n--> Prozess mit Fehlern beendet.")
+            self.appendPlainText(tr(816))  # \n--> Prozess mit Fehlern beendet.
         self._block_anchor_pos = None
         self._scroll_to_bottom()
 

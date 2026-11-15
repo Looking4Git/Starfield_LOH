@@ -17,6 +17,7 @@ import math
 import re
 import sqlite3
 import logging
+import threading
 from datetime import datetime
 from Structure.Database import (
     get_db_connection,
@@ -28,6 +29,25 @@ from Structure.Database import (
 )
 from Structure.Paths import CATEGORY_CLASSIFIER_LOG_FILE
 from Structure.LOH_Logging import write_log_header, LOH_LOG_FORMAT, LOH_LOG_DATEFMT
+from Structure.Language_Manager import ScopedTranslations
+
+_scoped_tr_local = threading.local()
+
+
+def _tr(node_id: int) -> str:
+    """Liest eine Übersetzung aus dem aktiven ScopedTranslations-Kontext."""
+    scoped = getattr(_scoped_tr_local, "tr", None)
+    if scoped is not None:
+        return scoped.tr(node_id)
+    return "*NA*"
+
+
+def _tr_fmt(node_id: int, **kwargs) -> str:
+    """Formatiert eine Übersetzung aus dem aktiven ScopedTranslations-Kontext."""
+    scoped = getattr(_scoped_tr_local, "tr", None)
+    if scoped is not None:
+        return scoped.tr_fmt(node_id, **kwargs)
+    return "*NA*"
 
 def get_category_classifier_logger() -> logging.Logger:
     """Initialisiert und liefert den dedizierten Logger für Category_LOH_Classifier."""
@@ -56,9 +76,9 @@ def _log_result(cursor, step_id, mod_id, component_id, looser_id, winner_id, typ
         
     if step_description is None:
         # Fallback: Aus PIPELINE_STEPS anhand der step_id ermitteln
-        for sid, sname, _ in PIPELINE_STEPS:
+        for sid, snode_id, _ in PIPELINE_STEPS:
             if sid == step_id:
-                step_description = sname
+                step_description = _tr(snode_id)
                 break
         
     cursor.execute("""
@@ -81,7 +101,7 @@ class StepContext:
     Kapselt Schrittnummer, Stufen-Progression, Kategorie-Mappings, optimierte
     Datenabfragen und Helper-Methoden zur Entkopplung der Fachlogik von Boilerplate.
     """
-    def __init__(self, step_id, step_name, prev_level, curr_level, log_msg_fn, cat_map=None, cat_ids=None, is_sub_run=False, matrix_table="LoadOrder_Classifier_Matrix"):
+    def __init__(self, step_id, step_name, prev_level, curr_level, log_msg_fn, cat_map=None, cat_ids=None, is_sub_run=False, matrix_table="LoadOrder_Classifier_Matrix", cat_names=None):
         self.step_id = step_id
         self.name = step_name
         self.prev_level = prev_level
@@ -90,6 +110,7 @@ class StepContext:
         self.cat_map = cat_map or {}
         self.cat_ids = cat_ids or []
         self.id_to_name = {v: k for k, v in self.cat_map.items()}
+        self.cat_names = cat_names or {}
         self.is_sub_run = is_sub_run
         self.matrix_table = matrix_table
 
@@ -105,8 +126,12 @@ class StepContext:
             _log_result(cursor, self.step_id, mod_id, component_id, looser_id, winner_id, type_id, reason, step_description=self.name)
 
     def get_cat_name(self, cat_id):
-        """Liefert den Namen einer Kategorie anhand ihrer ID."""
+        """Liefert den festen deutschen Logik-/Spalten-Schlüssel einer Kategorie anhand ihrer ID."""
         return self.id_to_name.get(cat_id, str(cat_id))
+
+    def get_cat_display_name(self, cat_id):
+        """Liefert den lokalisierten Anzeigenamen einer Kategorie für Benutzer-Ausgaben."""
+        return self.cat_names.get(cat_id, self.id_to_name.get(cat_id, str(cat_id)))
 
     def get_active(self, row, group_cat_ids):
         """
@@ -239,7 +264,7 @@ def _exclude_non_bgs(row, cursor, cat_ids):
                 SET "{bgs_id}" = 0
                 WHERE Mod_ID = ? AND Component_ID = ?
             """, (mod_id, component_id))
-            reason = "Der Autor der Mod ist nicht Bethesda Game Studios."
+            reason = _tr(615)  # Der Autor der Mod ist nicht Bethesda Game Studios.
             _log_result(cursor, 1, mod_id, component_id, bgs_id, None, 1, reason)
             return reason
     return None
@@ -268,7 +293,7 @@ def _exclude_non_skin(row, cursor, cat_ids):
                 SET "{skins_id}" = 0
                 WHERE Mod_ID = ? AND Component_ID = ?
             """, (mod_id, component_id))
-            reason = "Keine Textur-Sets (TXST), Skin-Keywords oder Farbmodifikationen (CLFM/OMOD) für bestehende Rüstungen oder Waffen vorhanden."
+            reason = _tr(616)  # Keine Textur-Sets (TXST), Skin-Keywords oder Farbmodifikationen (CLFM/OM...
             _log_result(cursor, 1, mod_id, component_id, skins_id, None, 1, reason)
             return reason
     return None
@@ -295,7 +320,7 @@ def _exclude_non_item(row, cursor, cat_ids):
                 SET "{items_id}" = 0
                 WHERE Mod_ID = ? AND Component_ID = ?
             """, (mod_id, component_id))
-            reason = "Keine eigenständigen Gegenstände wie Sammelobjekte (MISC), Beutelisten (LVLI), Bücher/Notizen (BOOK) oder Schlüssel (KEYM) vorhanden."
+            reason = _tr(617)  # Keine eigenständigen Gegenstände wie Sammelobjekte (MISC), Beutelisten (...
             _log_result(cursor, 1, mod_id, component_id, items_id, None, 1, reason)
             return reason
     return None
@@ -326,7 +351,7 @@ def _exclude_non_weapon(row, cursor, cat_ids):
                 SET "{waffen_id}" = 0
                 WHERE Mod_ID = ? AND Component_ID = ?
             """, (mod_id, component_id))
-            reason = "Keine tragbaren Handfeuerwaffen (WEAP) oder Munitionstypen (AMMO) für den Charakter definiert."
+            reason = _tr(618)  # Keine tragbaren Handfeuerwaffen (WEAP) oder Munitionstypen (AMMO) für de...
             _log_result(cursor, 1, mod_id, component_id, waffen_id, None, 1, reason)
             return reason
     return None
@@ -350,7 +375,7 @@ def _exclude_non_clothing(row, cursor, cat_ids):
                 SET "{clothing_id}" = 0
                 WHERE Mod_ID = ? AND Component_ID = ?
             """, (mod_id, component_id))
-            reason = "Keine tragbaren Kleidungsstücke, Raumanzüge, Helme oder Rüstungen (ARMO) vorhanden."
+            reason = _tr(619)  # Keine tragbaren Kleidungsstücke, Raumanzüge, Helme oder Rüstungen (ARMO)...
             _log_result(cursor, 1, mod_id, component_id, clothing_id, None, 1, reason)
             return reason
     return None
@@ -379,7 +404,7 @@ def _exclude_non_crafting(row, cursor, cat_ids):
                 SET "{crafting_id}" = 0
                 WHERE Mod_ID = ? AND Component_ID = ?
             """, (mod_id, component_id))
-            reason = "Keine Herstellungsrezepte für Werkbänke oder Forschungsstationen (COBJ) vorhanden."
+            reason = _tr(620)  # Keine Herstellungsrezepte für Werkbänke oder Forschungsstationen (COBJ)...
             _log_result(cursor, 1, mod_id, component_id, crafting_id, None, 1, reason)
             return reason
     return None
@@ -436,7 +461,7 @@ def _exclude_non_sound(row, cursor, cat_ids):
                 SET "{sound_id}" = 0
                 WHERE Mod_ID = ? AND Component_ID = ?
             """, (mod_id, component_id))
-            reason = "Keine Sound-Effekte (SOUN), Musikstücke (MUSC) oder Audio-Dateien in den BA2-Archiven vorhanden."
+            reason = _tr(621)  # Keine Sound-Effekte (SOUN), Musikstücke (MUSC) oder Audio-Dateien in den...
             _log_result(cursor, 1, mod_id, component_id, sound_id, None, 1, reason)
             return reason
     return None
@@ -462,7 +487,7 @@ def _exclude_non_effects(row, cursor, cat_ids):
                 SET "{effects_id}" = 0
                 WHERE Mod_ID = ? AND Component_ID = ?
             """, (mod_id, component_id))
-            reason = "Keine visuellen Shader-Effekte (EFSH) oder Bildraum-Anpassungen (IMAD) vorhanden."
+            reason = _tr(622)  # Keine visuellen Shader-Effekte (EFSH) oder Bildraum-Anpassungen (IMAD) v...
             _log_result(cursor, 1, mod_id, component_id, effects_id, None, 1, reason)
             return reason
     return None
@@ -487,7 +512,7 @@ def _exclude_non_light(row, cursor, cat_ids):
                 SET "{light_id}" = 0
                 WHERE Mod_ID = ? AND Component_ID = ?
             """, (mod_id, component_id))
-            reason = "Keine Lichtquellen (LIGH) oder Licht-Vorlagendatensätze (STDT) vorhanden."
+            reason = _tr(623)  # Keine Lichtquellen (LIGH) oder Licht-Vorlagendatensätze (STDT) vorhanden.
             _log_result(cursor, 1, mod_id, component_id, light_id, None, 1, reason)
             return reason
     return None
@@ -512,7 +537,7 @@ def _exclude_non_textures(row, cursor, cat_ids):
                 SET "{textures_id}" = 0
                 WHERE Mod_ID = ? AND Component_ID = ?
             """, (mod_id, component_id))
-            reason = "Keine Textur-Sets (TXST) oder Textur-Dateien in den BA2-Archiven vorhanden."
+            reason = _tr(624)  # Keine Textur-Sets (TXST) oder Textur-Dateien in den BA2-Archiven vorhanden.
             _log_result(cursor, 1, mod_id, component_id, textures_id, None, 1, reason)
             return reason
     return None
@@ -540,7 +565,7 @@ def _exclude_non_interface(row, cursor, cat_ids):
                 SET "{interface_id}" = 0
                 WHERE Mod_ID = ? AND Component_ID = ?
             """, (mod_id, component_id))
-            reason = "Keine Menü-, HUD- oder Interface-Dateien (SWF/GFX/Fonts) in den BA2-Archiven vorhanden."
+            reason = _tr(625)  # Keine Menü-, HUD- oder Interface-Dateien (SWF/GFX/Fonts) in den BA2-Arch...
             _log_result(cursor, 1, mod_id, component_id, interface_id, None, 1, reason)
             return reason
             
@@ -566,7 +591,7 @@ def _exclude_non_plants(row, cursor, cat_ids):
                 SET "{plants_id}" = 0
                 WHERE Mod_ID = ? AND Component_ID = ?
             """, (mod_id, component_id))
-            reason = "Keine Pflanzen-, Flora- oder Ernteobjekte (FLOR) vorhanden."
+            reason = _tr(626)  # Keine Pflanzen-, Flora- oder Ernteobjekte (FLOR) vorhanden.
             _log_result(cursor, 1, mod_id, component_id, plants_id, None, 1, reason)
             return reason
     return None
@@ -597,7 +622,7 @@ def _exclude_non_poi(row, cursor, cat_ids):
                 SET "{poi_id}" = 0
                 WHERE Mod_ID = ? AND Component_ID = ?
             """, (mod_id, component_id))
-            reason = "Keine dynamische POI-Registrierung über Planet Content Manager (PCBN/PCCN) mit Location und Oberflächen-Block (SFBK) vorhanden."
+            reason = _tr(627)  # Keine dynamische POI-Registrierung über Planet Content Manager (PCBN/PCC...
             _log_result(cursor, 1, mod_id, component_id, poi_id, None, 1, reason)
             return reason
     return None
@@ -745,7 +770,7 @@ def _exclude_non_city(row, cursor, cat_ids):
                 SET "{city_id}" = 0
                 WHERE Mod_ID = ? AND Component_ID = ?
             """, (mod_id, component_id))
-            reason = "Keine Stadt-Locations, urbanen Siedlungszellen oder Passanten-Zonen (CrowdRegion) mit baulichen Strukturen vorhanden."
+            reason = _tr(628)  # Keine Stadt-Locations, urbanen Siedlungszellen oder Passanten-Zonen (Cro...
             _log_result(cursor, 1, mod_id, component_id, city_id, None, 1, reason)
             return reason
         return None
@@ -786,7 +811,7 @@ def _exclude_non_city(row, cursor, cat_ids):
                         SET "{city_id}" = 0
                         WHERE Mod_ID = ? AND Component_ID = ?
                     """, (mod_id, component_id))
-                    reason = "Reiner Quest-Touchpoint/Startmarker in städtischer Zelle bei dominanter Außenwelt-Präsenz."
+                    reason = _tr(629)  # Reiner Quest-Touchpoint/Startmarker in städtischer Zelle bei dominanter...
                     _log_result(cursor, 1, mod_id, component_id, city_id, None, 1, reason)
                     return reason
 
@@ -856,7 +881,7 @@ def _exclude_non_building(row, cursor, cat_ids):
                 SET "{bld_id}" = 0
                 WHERE Mod_ID = ? AND Component_ID = ?
             """, (mod_id, component_id))
-            reason = "Keine statischen Gebäude-, Außenposten- oder Dungeon-Strukturen (STAT/FURN) außerhalb von Städten, Spielerheimen oder Schiffen vorhanden."
+            reason = _tr(630)  # Keine statischen Gebäude-, Außenposten- oder Dungeon-Strukturen (STAT/FU...
             _log_result(cursor, 1, mod_id, component_id, bld_id, None, 1, reason)
             return reason
             
@@ -882,7 +907,7 @@ def _exclude_non_playerhome(row, cursor, cat_ids):
                 SET "{ph_id}" = 0
                 WHERE Mod_ID = ? AND Component_ID = ?
             """, (mod_id, component_id))
-            reason = "Keine Spielerheim-Locations oder bewohnbaren Domizil-Zellen mit Einrichtungsstrukturen vorhanden."
+            reason = _tr(631)  # Keine Spielerheim-Locations oder bewohnbaren Domizil-Zellen mit Einricht...
             _log_result(cursor, 1, mod_id, component_id, ph_id, None, 1, reason)
             return reason
     return None
@@ -909,7 +934,7 @@ def _exclude_non_creature(row, cursor, cat_ids):
                 SET "{creature_id}" = 0
                 WHERE Mod_ID = ? AND Component_ID = ?
             """, (mod_id, component_id))
-            reason = "Keine Kreaturen-NPCs oder nicht-humanoiden Rassen (RACE) definiert."
+            reason = _tr(632)  # Keine Kreaturen-NPCs oder nicht-humanoiden Rassen (RACE) definiert.
             _log_result(cursor, 1, mod_id, component_id, creature_id, None, 1, reason)
             return reason
     return None
@@ -933,7 +958,7 @@ def _exclude_non_companion(row, cursor, cat_ids):
                 SET "{companion_id}" = 0
                 WHERE Mod_ID = ? AND Component_ID = ?
             """, (mod_id, component_id))
-            reason = "Keine Begleiter- oder Crew-NPCs mit Begleiter-Keywords vorhanden."
+            reason = _tr(633)  # Keine Begleiter- oder Crew-NPCs mit Begleiter-Keywords vorhanden.
             _log_result(cursor, 1, mod_id, component_id, companion_id, None, 1, reason)
             return reason
     return None
@@ -962,7 +987,7 @@ def _exclude_non_npc(row, cursor, cat_ids):
                 SET "{npcs_id}" = 0
                 WHERE Mod_ID = ? AND Component_ID = ?
             """, (mod_id, component_id))
-            reason = "Keine eigenständigen humanoiden Nicht-Spieler-Charaktere (NPCs) außerhalb von Begleitern oder Kreaturen definiert."
+            reason = _tr(634)  # Keine eigenständigen humanoiden Nicht-Spieler-Charaktere (NPCs) außerhal...
             _log_result(cursor, 1, mod_id, component_id, npcs_id, None, 1, reason)
             return reason
     return None
@@ -988,7 +1013,7 @@ def _exclude_non_character(row, cursor, cat_ids):
                 SET "{char_id}" = 0
                 WHERE Mod_ID = ? AND Component_ID = ?
             """, (mod_id, component_id))
-            reason = "Keine Charakter-Anpassungen wie Frisuren, Kopfteile (HDPT), Farbvarianten (CLFM) oder Charakter-Rassen vorhanden."
+            reason = _tr(635)  # Keine Charakter-Anpassungen wie Frisuren, Kopfteile (HDPT), Farbvariante...
             _log_result(cursor, 1, mod_id, component_id, char_id, None, 1, reason)
             return reason
     return None
@@ -1028,7 +1053,7 @@ def _exclude_non_gameplay(row, cursor, cat_ids):
                 SET "{gameplay_id}" = 0
                 WHERE Mod_ID = ? AND Component_ID = ?
             """, (mod_id, component_id))
-            reason = "Keine Gameplay-Mechaniken wie Perks, Zauber/Fähigkeiten (SPEL), Magie-Effekte (MGEF), Verzauberungen (ENCH) oder Tränke/Chems (ALCH) vorhanden."
+            reason = _tr(636)  # Keine Gameplay-Mechaniken wie Perks, Zauber/Fähigkeiten (SPEL), Magie-Ef...
             _log_result(cursor, 1, mod_id, component_id, gameplay_id, None, 1, reason)
             return reason
     return None
@@ -1058,7 +1083,7 @@ def _exclude_non_tweaks(row, cursor, cat_ids):
                 SET "{tweaks_id}" = 0
                 WHERE Mod_ID = ? AND Component_ID = ?
             """, (mod_id, component_id))
-            reason = "Keine Spieleinstellungen (GMST), globale Variablen (GLOB), Bewegungs- (MOVT) oder Kamera-Anpassungen (CAMS) vorhanden."
+            reason = _tr(637)  # Keine Spieleinstellungen (GMST), globale Variablen (GLOB), Bewegungs- (M...
             _log_result(cursor, 1, mod_id, component_id, tweaks_id, None, 1, reason)
             return reason
     return None
@@ -1118,7 +1143,7 @@ def _exclude_non_sorting(row, cursor, cat_ids):
                     SET "{sorting_id}" = 0
                     WHERE Mod_ID = ? AND Component_ID = ?
                 """, (mod_id, component_id))
-                reason = "Modifikation enthält strukturelle Inhalts-Datensätze und besitzt keine Instanz-Benennungsregeln (INNR) zur Gegenstandssortierung."
+                reason = _tr(638)  # Modifikation enthält strukturelle Inhalts-Datensätze und besitzt keine I...
                 _log_result(cursor, 1, mod_id, component_id, sorting_id, None, 1, reason)
                 return reason
 
@@ -1131,7 +1156,7 @@ def _exclude_non_sorting(row, cursor, cat_ids):
                 SET "{sorting_id}" = 0
                 WHERE Mod_ID = ? AND Component_ID = ?
             """, (mod_id, component_id))
-            reason = "Keine Umbenennungs-Overrides für Gegenstände oder Instanz-Benennungsregeln (INNR) vorhanden."
+            reason = _tr(639)  # Keine Umbenennungs-Overrides für Gegenstände oder Instanz-Benennungsrege...
             _log_result(cursor, 1, mod_id, component_id, sorting_id, None, 1, reason)
             return reason
     return None
@@ -1188,7 +1213,7 @@ def _exclude_non_furnishing(row, cursor, cat_ids):
                 SET "{furnishing_id}" = 0
                 WHERE Mod_ID = ? AND Component_ID = ?
             """, (mod_id, component_id))
-            reason = "Keine platzierbaren Möbel (FURN), Dekorationsobjekte (STAT/MSTT) oder Pack-In-Möbelsets vorhanden."
+            reason = _tr(640)  # Keine platzierbaren Möbel (FURN), Dekorationsobjekte (STAT/MSTT) oder Pa...
             _log_result(cursor, 1, mod_id, component_id, furnishing_id, None, 1, reason)
             return reason
             
@@ -1208,7 +1233,7 @@ def _exclude_non_furnishing(row, cursor, cat_ids):
                 SET "{furnishing_id}" = 0
                 WHERE Mod_ID = ? AND Component_ID = ?
             """, (mod_id, component_id))
-            reason = "Feste Platzierungen in der Spielwelt vorhanden, jedoch keine Herstellungsrezepte (COBJ) für das eigene Baumodul."
+            reason = _tr(641)  # Feste Platzierungen in der Spielwelt vorhanden, jedoch keine Herstellung...
             _log_result(cursor, 1, mod_id, component_id, furnishing_id, None, 1, reason)
             return reason
             
@@ -1234,7 +1259,7 @@ def _exclude_non_outpost(row, cursor, cat_ids):
                 SET "{outpost_id}" = 0
                 WHERE Mod_ID = ? AND Component_ID = ?
             """, (mod_id, component_id))
-            reason = "Keine Herstellungsrezepte für Außenposten-Module, Generatoren, Extraktoren oder Baumodus-Objekte vorhanden."
+            reason = _tr(642)  # Keine Herstellungsrezepte für Außenposten-Module, Generatoren, Extraktor...
             _log_result(cursor, 1, mod_id, component_id, outpost_id, None, 1, reason)
             return reason
     return None
@@ -1279,9 +1304,9 @@ def _exclude_non_environment(row, cursor, cat_ids):
                 WHERE Mod_ID = ? AND Component_ID = ?
             """, (mod_id, component_id))
             if city_cells > 0 or ship_cells > 0:
-                reason = f"Keine Wildnis-Zellen oder Landschafts-Eingriffe vorhanden (Zellen liegen ausschließlich in Städten: {city_cells} oder Schiffen: {ship_cells})."
+                reason = _tr_fmt(643, city_cells=city_cells, ship_cells=ship_cells)  # Keine Wildnis-Zellen oder Landschafts-Eingriffe vorhanden (Zellen liegen...
             else:
-                reason = "Keine Eingriffe in Weltkarten (WRLD), Wildnis-Zellen, Wetter (WTHS), Klimazonen (CLMT) oder Biome vorhanden."
+                reason = _tr(644)  # Keine Eingriffe in Weltkarten (WRLD), Wildnis-Zellen, Wetter (WTHS), Kli...
             _log_result(cursor, 1, mod_id, component_id, env_id, None, 1, reason)
             return reason
     return None
@@ -1307,7 +1332,7 @@ def _exclude_non_vehicle(row, cursor, cat_ids):
                 SET "{vehicle_id}" = 0
                 WHERE Mod_ID = ? AND Component_ID = ?
             """, (mod_id, component_id))
-            reason = "Keine Bodenfahrzeug-Blaupausen (GBFM), Fahrzeugsitze oder Fahrzeugbewaffnungen vorhanden."
+            reason = _tr(645)  # Keine Bodenfahrzeug-Blaupausen (GBFM), Fahrzeugsitze oder Fahrzeugbewaff...
             _log_result(cursor, 1, mod_id, component_id, vehicle_id, None, 1, reason)
             return reason
     return None
@@ -1347,7 +1372,7 @@ def _exclude_non_ship(row, cursor, cat_ids):
                 SET "{ship_id}" = 0
                 WHERE Mod_ID = ? AND Component_ID = ?
             """, (mod_id, component_id))
-            reason = "Keine Schiffsbau-Komponenten (COBJ/GBFM), Schiffsinnenräume (Habs), Schiffsfarben oder Schiffswaffen vorhanden."
+            reason = _tr(646)  # Keine Schiffsbau-Komponenten (COBJ/GBFM), Schiffsinnenräume (Habs), Schi...
             _log_result(cursor, 1, mod_id, component_id, ship_id, None, 1, reason)
             return reason
     return None
@@ -1443,7 +1468,7 @@ def _exclude_non_remover(row, cursor, cat_ids):
                 SET "{remove_id}" = 0
                 WHERE Mod_ID = ? AND Component_ID = ?
             """, (mod_id, component_id))
-            reason = "Erfüllt keine Kriterien einer reinen Deaktivierungs-Mod (weder massenhaftes Ausblenden von Objekten noch isolierte Löschung von Zaubern/Effekten)."
+            reason = _tr(647)  # Erfüllt keine Kriterien einer reinen Deaktivierungs-Mod (weder massenhaf...
             _log_result(cursor, 1, mod_id, component_id, remove_id, None, 1, reason)
             return reason
     return None
@@ -1506,7 +1531,7 @@ def _detect_no_pointers_by_components(row, cursor, cat_ids):
     
     # Bestimme, welche Kategorien erhalten bleiben
     keep_ids = []
-    reason = "Ausschließliche Asset-Mod ohne Pointer. "
+    reason = _tr(648)  # Ausschließliche Asset-Mod ohne Pointer.
     
     if has_scripts and gameplay_id:
         keep_ids.append(gameplay_id)
@@ -1544,7 +1569,7 @@ def _detect_no_pointers_by_components(row, cursor, cat_ids):
         """, (mod_id, component_id))
         for col in cat_ids:
             if col not in keep_ids:
-                _log_result(cursor, 1, mod_id, component_id, col, None, 1, "Reine Datei-Erweiterung (Asset-Mod in BA2) ohne Masterfile-Einträge; diese Kategorie erfordert konkrete Datensätze im Masterfile.")
+                _log_result(cursor, 1, mod_id, component_id, col, None, 1, _tr(649))  # Reine Datei-Erweiterung (Asset-Mod in BA2) ohne Masterfile-Einträge; die...
         return reason
         
     return None
@@ -1565,7 +1590,7 @@ def _exclude_non_overhaul(row, cursor, cat_ids):
     if is_master <= 0:
         if overhaul_id in cat_ids:
             cursor.execute(f'UPDATE LoadOrder_Classifier_Matrix SET "{overhaul_id}" = 0 WHERE Mod_ID = ? AND Component_ID = ?', (mod_id, component_id))
-            reason = "Kein ESM-Masterfile vorhanden (Overhauls erfordern ein vollständiges ESM-Masterfile als Basis)."
+            reason = _tr(650)  # Kein ESM-Masterfile vorhanden (Overhauls erfordern ein vollständiges ESM...
             _log_result(cursor, 1, mod_id, component_id, overhaul_id, None, 1, reason)
             return reason
         return None
@@ -1587,7 +1612,7 @@ def _exclude_non_overhaul(row, cursor, cat_ids):
     if not (is_massive or is_systemic):
         if overhaul_id in cat_ids:
             cursor.execute(f'UPDATE LoadOrder_Classifier_Matrix SET "{overhaul_id}" = 0 WHERE Mod_ID = ? AND Component_ID = ?', (mod_id, component_id))
-            reason = f"Insgesamt {total_override} Overrides bei einem Anteil von {ratio:.1f}% über {active_areas} aktive Inhaltsbereiche reichen für einen Total Overhaul nicht aus (Mindestens 250 Overrides mit einem Anteil von 40% über 2 aktive Inhaltsbereiche erforderlich)."
+            reason = _tr_fmt(651, total_override=total_override, ratio=ratio, active_areas=active_areas)  # Insgesamt {total_override} Overrides bei einem Anteil von {ratio:.1f}% ü...
             _log_result(cursor, 1, mod_id, component_id, overhaul_id, None, 1, reason)
             return reason
         return None
@@ -1615,16 +1640,16 @@ def _exclude_non_bugfix(row, cursor, cat_ids):
     if total_base_val < 20:
         if bugfix_id in cat_ids:
             cursor.execute(f'UPDATE LoadOrder_Classifier_Matrix SET "{bugfix_id}" = 0 WHERE Mod_ID = ? AND Component_ID = ?', (mod_id, component_id))
-            reason = f"Mit nur {total_base_val} geänderten Basis-Datensätze liegt ein zu geringer Umfang für einen globalen Bugfix-Patch vor (Minimum 20 erforderlich)."
+            reason = _tr_fmt(652, total_base_val=total_base_val)  # Mit nur {total_base_val} geänderten Basis-Datensätze liegt ein zu gering...
             _log_result(cursor, 1, mod_id, component_id, bugfix_id, None, 1, reason)
             return reason
         return None
 
     if not (override_ratio >= 0.95 and num_override_categories >= 4):
         if override_ratio < 0.95:
-            reason = f"Der Anteil von {override_ratio:.1%} Overrides über {num_override_categories} betroffene Kategorien ist zu gering für einen globalen Bugfix-Patch (mindestens 95.0% Overrides über 4 betroffene Kategorien erforderlich)."
+            reason = _tr_fmt(653, override_ratio=override_ratio, num_override_categories=num_override_categories)  # Der Anteil von {override_ratio:.1%} Overrides über {num_override_categor...
         else:
-            reason = f"Die Breite der Overrides mit nur {num_override_categories} betroffenen Kategorien ist zu spezifisch für einen globalen Bugfix-Patch (mindestens 4 betroffene Kategorien erforderlich)."
+            reason = _tr_fmt(654, num_override_categories=num_override_categories)  # Die Breite der Overrides mit nur {num_override_categories} betroffenen K...
             
         if bugfix_id in cat_ids:
             cursor.execute(f'UPDATE LoadOrder_Classifier_Matrix SET "{bugfix_id}" = 0 WHERE Mod_ID = ? AND Component_ID = ?', (mod_id, component_id))
@@ -1648,7 +1673,7 @@ def _exclude_non_quest(row, cursor, cat_ids):
     if qust == 0:
         if quest_id in cat_ids:
             cursor.execute(f'UPDATE LoadOrder_Classifier_Matrix SET "{quest_id}" = 0 WHERE Mod_ID = ? AND Component_ID = ?', (mod_id, component_id))
-            reason = "Keine Quest-Datensätze (QUST) im Masterfile definiert."
+            reason = _tr(655)  # Keine Quest-Datensätze (QUST) im Masterfile definiert.
             _log_result(cursor, 1, mod_id, component_id, quest_id, None, 1, reason)
             return reason
         return None
@@ -1659,7 +1684,7 @@ def _exclude_non_quest(row, cursor, cat_ids):
         # Keine Quest mit Name im Logbuch vorhanden
         if quest_id in cat_ids:
             cursor.execute(f'UPDATE LoadOrder_Classifier_Matrix SET "{quest_id}" = 0 WHERE Mod_ID = ? AND Component_ID = ?', (mod_id, component_id))
-            reason = "Quests besitzen keine sichtbaren Namen (FULL) für das Missions-Tagebuch (dienen nur als interne Systemsteuerungen)."
+            reason = _tr(656)  # Quests besitzen keine sichtbaren Namen (FULL) für das Missions-Tagebuch...
             _log_result(cursor, 1, mod_id, component_id, quest_id, None, 1, reason)
             return reason
         return None
@@ -1670,7 +1695,7 @@ def _exclude_non_quest(row, cursor, cat_ids):
     if qust == 1 and dial >= 50:
         if quest_id in cat_ids:
             cursor.execute(f'UPDATE LoadOrder_Classifier_Matrix SET "{quest_id}" = 0 WHERE Mod_ID = ? AND Component_ID = ?', (mod_id, component_id))
-            reason = "Einzelne Steuerungs-Quest dient ausschließlich als technischer Dialog- oder Terminal-Dienst (Service-NPC/Menüführung)."
+            reason = _tr(657)  # Einzelne Steuerungs-Quest dient ausschließlich als technischer Dialog- o...
             _log_result(cursor, 1, mod_id, component_id, quest_id, None, 1, reason)
             return reason
         return None
@@ -1714,7 +1739,7 @@ def _exclude_non_quest(row, cursor, cat_ids):
     if not is_real_quest:
         if quest_id in cat_ids:
             cursor.execute(f'UPDATE LoadOrder_Classifier_Matrix SET "{quest_id}" = 0 WHERE Mod_ID = ? AND Component_ID = ?', (mod_id, component_id))
-            reason = "Quest erfüllt weder die Kriterien einer Story-Quest mit neuen Dialogen noch einer umfangreichen Abenteuer-/Dungeon-Quest mit Zielen."
+            reason = _tr(658)  # Quest erfüllt weder die Kriterien einer Story-Quest mit neuen Dialogen n...
             _log_result(cursor, 1, mod_id, component_id, quest_id, None, 1, reason)
             return reason
         return None
@@ -1727,7 +1752,7 @@ def apply_exclusion_rules(row, cursor=None, log_msg=None, cat_ids=None):
     Gibt ein Tuple (Ergebnis_Hinweis oder None, Liste_der_Hinweise) zurück.
     """
     if cursor is None:
-        return "Keine Datenbank-Verbindung für Ausschlussmatrix."
+        return _tr(612)  # Keine Datenbank-Verbindung für Ausschlussmatrix
         
     if cat_ids is None:
         cursor.execute("SELECT ID FROM Categories_LOH ORDER BY Position")
@@ -1780,7 +1805,7 @@ def apply_exclusion_rules(row, cursor=None, log_msg=None, cat_ids=None):
             
     if notes:
         return ", ".join(notes)
-    return "Ausschlussmatrix angewendet (Klassifizierung ausstehend)."
+    return _tr(613)  # Ausschlussmatrix angewendet (Klassifizierung ausstehend)
 
 
 def _evaluate_and_assign_classifications(cursor, cat_ids, log_msg, step_name="", target_column="Category_LOH_Classifier", matrix_table="LoadOrder_Classifier_Matrix", is_sub_run=False, cat_names=None):
@@ -1816,7 +1841,7 @@ def _evaluate_and_assign_classifications(cursor, cat_ids, log_msg, step_name="",
     for row in unresolved_mods:
         mod_id = row['Mod_ID']
         component_id = row['Component_ID']
-        mod_name = row['Name_Online'] or row['Name_ContentCatalog'] or f"Mod ID {mod_id}"
+        mod_name = row['Name_Online'] or row['Name_ContentCatalog'] or _tr_fmt(611, mod_id=mod_id)  # Mod ID {mod_id}
         masterfile_name = row['Masterfile_Name']
         
         cursor.execute(f'SELECT {col_select} FROM {matrix_table} WHERE Mod_ID = ? AND Component_ID = ?', (mod_id, component_id))
@@ -1844,8 +1869,9 @@ def _evaluate_and_assign_classifications(cursor, cat_ids, log_msg, step_name="",
             cat_name = cat_names.get(final_cat_id, str(final_cat_id))
             
             success_count += 1
-            log_prefix = "[SUBKLASSIFIZIERT" if is_sub_run else "[KLASSIFIZIERT"
-            log_msg(f"  {log_prefix} - {step_name}] '{mod_name}' ({masterfile_name}) -> {'Subkategorie' if is_sub_run else 'Kategorie'}: {cat_name} (Wert: {max_val})")
+            log_prefix = _tr(608) if is_sub_run else _tr(607)  # [SUBKLASSIFIZIERT / [KLASSIFIZIERT
+            cat_type = _tr(610) if is_sub_run else _tr(609)  # Subkategorie / Kategorie
+            log_msg(_tr_fmt(604, log_prefix=log_prefix, step_name=step_name, mod_name=mod_name, masterfile_name=masterfile_name, cat_type=cat_type, cat_name=cat_name, max_val=max_val))  # Klassifizierungsergebnis pro Mod
             
     # Zähle verbleibende unbestimmte Mods
     cursor.execute(f"""
@@ -1898,7 +1924,7 @@ def _step_exclusions(cursor, cat_map, cat_ids, ctx):
 
         # Initialisieren der Matrix für diesen Mod/Komponente mit standardmäßig 1
         cursor.execute(insert_sql, [mod_id, component_id] + [1] * len(cat_ids))
-        ctx.log_msg(f"  [INITIALISIERT] '{mod_name}' ({masterfile_name}) -> Matrix-Zeile mit Standardwert 1 angelegt.")
+        ctx.log_msg(_tr_fmt(603, mod_name=mod_name, masterfile_name=masterfile_name))  # [INITIALISIERT] Matrix-Zeile mit Standardwert 1 angelegt
 
         # Schritt 1: Ausschlussregeln anwenden
         apply_exclusion_rules(row, cursor=cursor, log_msg=ctx.log_msg, cat_ids=cat_ids)
@@ -1937,7 +1963,7 @@ def _step_dummy_exclusions(cursor, cat_map, cat_ids, ctx):
                 cursor.execute(f'UPDATE {ctx.matrix_table} SET "{clothing_id}" = 0 WHERE Mod_ID = ? AND Component_ID = ?', (mid, cid))
                 armo = urow.get('ARMO') or 0
                 armo_dummy = urow.get('ARMO_Dummy') or 0
-                ctx.log_result(cursor, mid, cid, clothing_id, None, 1, f"Alle {armo} Rüstungs-/Kleidungs-Datensätze sind interne Dummies oder Shader-Masken ('ARMO_Dummy': {armo_dummy}); keine tragbare Ausrüstung vorhanden.")
+                ctx.log_result(cursor, mid, cid, clothing_id, None, 1, _tr_fmt(659, armo=armo, armo_dummy=armo_dummy))  # Alle {armo} Rüstungs-/Kleidungs-Datensätze sind interne Dummies oder Sha...
 
         # 2. NPCs prüfen
         if npcs_id and (urow.get(str(npcs_id)) or 0) == ctx.prev_level:
@@ -1947,7 +1973,7 @@ def _step_dummy_exclusions(cursor, cat_map, cat_ids, ctx):
                 cursor.execute(f'UPDATE {ctx.matrix_table} SET "{npcs_id}" = 0 WHERE Mod_ID = ? AND Component_ID = ?', (mid, cid))
                 npc = urow.get('NPC_') or 0
                 npc_dummy = urow.get('NPC__Dummy') or 0
-                ctx.log_result(cursor, mid, cid, npcs_id, None, 1, f"Alle {npc} NPC-Datensätze sind Schaufensterpuppen, Steuerungs-Dummies ('NPC__Dummy': {npc_dummy}) oder gehören zu Begleitern/Kreaturen; keine eigenständigen humanoiden NPCs vorhanden.")
+                ctx.log_result(cursor, mid, cid, npcs_id, None, 1, _tr_fmt(660, npc=npc, npc_dummy=npc_dummy))  # Alle {npc} NPC-Datensätze sind Schaufensterpuppen, Steuerungs-Dummies ('...
 
         # 3. Begleiter prüfen (Dummy- & Netto-Ausschluss)
         if companion_id and (urow.get(str(companion_id)) or 0) == ctx.prev_level:
@@ -1957,7 +1983,7 @@ def _step_dummy_exclusions(cursor, cat_map, cat_ids, ctx):
                 cursor.execute(f'UPDATE {ctx.matrix_table} SET "{companion_id}" = 0 WHERE Mod_ID = ? AND Component_ID = ?', (mid, cid))
                 npc = urow.get('NPC_') or 0
                 npc_dummy = urow.get('NPC__Dummy') or 0
-                ctx.log_result(cursor, mid, cid, companion_id, None, 1, f"Alle {npc} NPC-Datensätze sind Schaufensterpuppen oder Dummies ('NPC__Dummy': {npc_dummy}); keine lebendigen Begleiter mit KI-Paketen vorhanden.")
+                ctx.log_result(cursor, mid, cid, companion_id, None, 1, _tr_fmt(661, npc=npc, npc_dummy=npc_dummy))  # Alle {npc} NPC-Datensätze sind Schaufensterpuppen oder Dummies ('NPC__Du...
 
         # 4. Kreaturen prüfen (Dummy- & Netto-Ausschluss)
         if creature_id and (urow.get(str(creature_id)) or 0) == ctx.prev_level:
@@ -1967,7 +1993,7 @@ def _step_dummy_exclusions(cursor, cat_map, cat_ids, ctx):
                 cursor.execute(f'UPDATE {ctx.matrix_table} SET "{creature_id}" = 0 WHERE Mod_ID = ? AND Component_ID = ?', (mid, cid))
                 npc = urow.get('NPC_') or 0
                 npc_dummy = urow.get('NPC__Dummy') or 0
-                ctx.log_result(cursor, mid, cid, creature_id, None, 1, f"Keine lebendigen Kreaturen-Akteure vorhanden ('NPC__KYWD_Creature': 0, 'NPC__Dummy': {npc_dummy}); Rassen-Datensatz (RACE) dient rein als Gerüst für Schaufensterpuppen/Dummies.")
+                ctx.log_result(cursor, mid, cid, creature_id, None, 1, _tr_fmt(662, npc_dummy=npc_dummy))  # Keine lebendigen Kreaturen-Akteure vorhanden ('NPC__KYWD_Creature': 0, '...
 
         # 5. Waffen prüfen
         if waffen_id and (urow.get(str(waffen_id)) or 0) == ctx.prev_level:
@@ -1979,7 +2005,7 @@ def _step_dummy_exclusions(cursor, cat_map, cat_ids, ctx):
                 weap_helper = urow.get('WEAP_KWDA_Helper') or 0
                 weap_ship = urow.get('WEAP_KWDA_Ship') or 0
                 weap_veh = urow.get('WEAP_KWDA_Vehicle') or 0
-                ctx.log_result(cursor, mid, cid, waffen_id, None, 1, f"Alle {weap} Waffen-Datensätze dienen als Script-Helper ({weap_helper}), Schiffs- ({weap_ship}) oder Fahrzeugwaffen ({weap_veh}); keine tragbaren Handfeuerwaffen vorhanden.")
+                ctx.log_result(cursor, mid, cid, waffen_id, None, 1, _tr_fmt(663, weap=weap, weap_helper=weap_helper, weap_ship=weap_ship, weap_veh=weap_veh))  # Alle {weap} Waffen-Datensätze dienen als Script-Helper ({weap_helper}),...
 
         # 6. Crafting prüfen
         if crafting_id and (urow.get(str(crafting_id)) or 0) == ctx.prev_level:
@@ -1988,7 +2014,7 @@ def _step_dummy_exclusions(cursor, cat_map, cat_ids, ctx):
             if val_out == 0 and val_in == 0:
                 cursor.execute(f'UPDATE {ctx.matrix_table} SET "{crafting_id}" = 0 WHERE Mod_ID = ? AND Component_ID = ?', (mid, cid))
                 cobj = urow.get('COBJ') or 0
-                ctx.log_result(cursor, mid, cid, crafting_id, None, 1, f"Alle {cobj} Herstellungsrezepte (COBJ) sind Schiffs- oder Außenposten-Module; keine eigenständigen Werkbank-Rezepte vorhanden.")
+                ctx.log_result(cursor, mid, cid, crafting_id, None, 1, _tr_fmt(664, cobj=cobj))  # Alle {cobj} Herstellungsrezepte (COBJ) sind Schiffs- oder Außenposten-Mo...
             elif (urow.get('dim_calc_outer_Skins') or 0) > 0:
                 # Prüfe, ob eigenständige herstellbare Realobjekte deklariert wurden
                 real_items = (
@@ -2002,7 +2028,7 @@ def _step_dummy_exclusions(cursor, cat_map, cat_ids, ctx):
                 if real_items == 0:
                     cursor.execute(f'UPDATE {ctx.matrix_table} SET "{crafting_id}" = 0 WHERE Mod_ID = ? AND Component_ID = ?', (mid, cid))
                     cobj = urow.get('COBJ') or 0
-                    ctx.log_result(cursor, mid, cid, crafting_id, None, 1, f"Alle {cobj} Herstellungsrezepte (COBJ) dienen als reine Werkbank-Auswahlhilfen für Skins/Modifikationen (OMOD); keine eigenständigen herstellbaren Gegenstände (Waffen, Rüstungen, Chems, Munition oder Deko) vorhanden.")
+                    ctx.log_result(cursor, mid, cid, crafting_id, None, 1, _tr_fmt(665, cobj=cobj))  # Alle {cobj} Herstellungsrezepte (COBJ) dienen als reine Werkbank-Auswahl...
 
         # 7. Einrichtung prüfen
         if furn_id and (urow.get(str(furn_id)) or 0) == ctx.prev_level:
@@ -2011,7 +2037,7 @@ def _step_dummy_exclusions(cursor, cat_map, cat_ids, ctx):
             if val_out == 0 and val_in == 0:
                 cursor.execute(f'UPDATE {ctx.matrix_table} SET "{furn_id}" = 0 WHERE Mod_ID = ? AND Component_ID = ?', (mid, cid))
                 furn = urow.get('FURN') or 0
-                ctx.log_result(cursor, mid, cid, furn_id, None, 1, f"Alle {furn} Möbel-Datensätze (FURN) dienen als Fahrzeug-Steuersitze; keine Einrichtungs- oder Deko-Möbel vorhanden.")
+                ctx.log_result(cursor, mid, cid, furn_id, None, 1, _tr_fmt(666, furn=furn))  # Alle {furn} Möbel-Datensätze (FURN) dienen als Fahrzeug-Steuersitze; kei...
 
         # 8. Gebäude prüfen (Dummy- & Workshop-Netto-Ausschluss)
         if bld_id and (urow.get(str(bld_id)) or 0) == ctx.prev_level:
@@ -2030,7 +2056,7 @@ def _step_dummy_exclusions(cursor, cat_map, cat_ids, ctx):
             )
             if is_workshop_decor_only:
                 cursor.execute(f'UPDATE {ctx.matrix_table} SET "{bld_id}" = 0 WHERE Mod_ID = ? AND Component_ID = ?', (mid, cid))
-                ctx.log_result(cursor, mid, cid, bld_id, None, 1, f"Vorhandene Zellen sind reine Workshop-PackIns ({pkin}) oder Testräume zur Bereitstellung von Bauplänen ({cobj}); keine eigenständigen Gebäude oder Dungeons in der Spielwelt errichtet.")
+                ctx.log_result(cursor, mid, cid, bld_id, None, 1, _tr_fmt(667, pkin=pkin, cobj=cobj))  # Vorhandene Zellen sind reine Workshop-PackIns ({pkin}) oder Testräume zu...
 
         # 9. Schiffe prüfen (Snap-Node-Ausschluss bei reinen Außenposten-Mods)
         if ship_id and (urow.get(str(ship_id)) or 0) == ctx.prev_level:
@@ -2054,7 +2080,7 @@ def _step_dummy_exclusions(cursor, cat_map, cat_ids, ctx):
             if not has_real_ship_hardware and cobj_op > 0 and outpost_active:
                 cursor.execute(f'UPDATE {ctx.matrix_table} SET "{ship_id}" = 0 WHERE Mod_ID = ? AND Component_ID = ?', (mid, cid))
                 ctx.log_result(cursor, mid, cid, ship_id, None, 1, 
-                    "Vorhandene Snap-Nodes (STND/STMP/STBH) und Hilfsstrukturen dienen als modulare Verbindungspunkte bzw. Landeplatz-Infrastruktur für Außenposten; keine eigenständigen Schiffsbau-Komponenten vorhanden.")
+                    _tr(668))  # Vorhandene Snap-Nodes (STND/STMP/STBH) und Hilfsstrukturen dienen als mo...
 
         # Hebe alle verbleibenden aktiven Kategorien auf Stufe curr_level an
         set_clauses_2 = [f'"{c}" = CASE WHEN "{c}" = {ctx.prev_level} THEN {ctx.curr_level} ELSE "{c}" END' for c in cat_ids]
@@ -2097,19 +2123,19 @@ def _step_system_priority(cursor, cat_map, cat_ids, ctx, category_id, reason_tex
 
 
 def _step_bgs(cursor, cat_map, cat_ids, ctx):
-    _step_system_priority(cursor, cat_map, cat_ids, ctx, 1, "Zwingende System-Priorität: Offizielle Bethesda-Modifikation (BGS besitzt zwingenden Vorrang).")  # ID 1 = BGS
+    _step_system_priority(cursor, cat_map, cat_ids, ctx, 1, _tr(669))  # ID 1 = BGS
 
 
 def _step_bugfix(cursor, cat_map, cat_ids, ctx):
-    _step_system_priority(cursor, cat_map, cat_ids, ctx, 2, "Zwingende System-Priorität: Reiner Bugfix-Patch (hohe Override-Quote und Bereichsdiversität).")  # ID 2 = Bugfix
+    _step_system_priority(cursor, cat_map, cat_ids, ctx, 2, _tr(670))  # ID 2 = Bugfix
 
 
 def _step_overhaul(cursor, cat_map, cat_ids, ctx):
-    _step_system_priority(cursor, cat_map, cat_ids, ctx, 3, "Zwingende System-Priorität: Umfassendes Total Overhaul über mehrere Kernbereiche der Spielbasis.")  # ID 3 = Overhaul
+    _step_system_priority(cursor, cat_map, cat_ids, ctx, 3, _tr(671))  # ID 3 = Overhaul
 
 
 def _step_quest(cursor, cat_map, cat_ids, ctx):
-    _step_system_priority(cursor, cat_map, cat_ids, ctx, 4, "Zwingende System-Priorität: Echte Quest-Struktur und Missionssteuerung (QUST) deklariert.")  # ID 4 = Quest
+    _step_system_priority(cursor, cat_map, cat_ids, ctx, 4, _tr(672))  # ID 4 = Quest
 
 
 
@@ -2147,12 +2173,12 @@ def _step_world_cascade(cursor, cat_map, cat_ids, ctx):
             selected_cat = env_id
 
         if selected_cat is not None:
-            selected_name = ctx.get_cat_name(selected_cat)
+            selected_name = ctx.get_cat_display_name(selected_cat)
             # Protokolliere alle anderen Welt-Kandidaten, die aktiv waren und ausgestochen wurden
             for other_w_id in cell_cat_ids:
                 if other_w_id != selected_cat and (urow.get(str(other_w_id)) or 0) == ctx.prev_level:
-                    other_w_name = ctx.get_cat_name(other_w_id)
-                    ctx.log_result(cursor, mid, cid, other_w_id, selected_cat, 3, f"Kaskadierende Welt-Priorisierung: '{selected_name}' sticht '{other_w_name}' per LLO-Kaskade aus.")
+                    other_w_name = ctx.get_cat_display_name(other_w_id)
+                    ctx.log_result(cursor, mid, cid, other_w_id, selected_cat, 3, _tr_fmt(673, selected_name=selected_name, other_w_name=other_w_name))  # Kaskadierende Welt-Priorisierung: '{selected_name}' sticht '{other_w_nam...
 
             ctx.promote_winner(cursor, mid, cid, selected_cat, non_cell_ids)
 
@@ -2191,7 +2217,7 @@ def _step_objects(cursor, cat_map, cat_ids, ctx):
                     if ko_name in active_obj_scores:
                         ko_id = cat_map[ko_name]
                         active_obj_scores.pop(ko_name, None)
-                        ctx.log_result(cursor, mid, cid, ko_id, w_id, 3, f"Waffen sticht {ko_name} per Architektur aus (Eigene Waffen-Definitionen WEAP > 0 schlagen {ko_name}).")
+                        ctx.log_result(cursor, mid, cid, ko_id, w_id, 3, _tr_fmt(674, ko_name=ko_name))  # Waffen sticht {ko_name} per Architektur aus (Eigene Waffen-Definitionen...
 
             # KO 2: Kleidung schlägt Items, Crafting, Skins und Einrichtung (Schaufensterpuppen/Deko)
             if "Kleidung" in active_obj_scores and active_obj_scores["Kleidung"] > 0:
@@ -2200,7 +2226,7 @@ def _step_objects(cursor, cat_map, cat_ids, ctx):
                     if ko_name in active_obj_scores:
                         ko_id = cat_map[ko_name]
                         active_obj_scores.pop(ko_name, None)
-                        ctx.log_result(cursor, mid, cid, ko_id, k_id, 3, f"Kleidung sticht {ko_name} per Architektur aus (Eigene Rüstungs-/Kleidungs-Definitionen ARMO > 0 schlagen {ko_name}).")
+                        ctx.log_result(cursor, mid, cid, ko_id, k_id, 3, _tr_fmt(675, ko_name=ko_name))  # Kleidung sticht {ko_name} per Architektur aus (Eigene Rüstungs-/Kleidung...
 
             # KO 3: Crafting schlägt Items (Rohstoffe/Materialien dienen der Werkbank)
             if "Crafting" in active_obj_scores and active_obj_scores["Crafting"] > 0:
@@ -2208,7 +2234,7 @@ def _step_objects(cursor, cat_map, cat_ids, ctx):
                 if "Items" in active_obj_scores:
                     i_id = cat_map["Items"]
                     active_obj_scores.pop("Items", None)
-                    ctx.log_result(cursor, mid, cid, i_id, c_id, 3, "Crafting sticht Items per Architektur aus (Werkbank-Rohstoffe und Rezepte COBJ dienen dem Handwerk).")
+                    ctx.log_result(cursor, mid, cid, i_id, c_id, 3, _tr(676))  # Crafting sticht Items per Architektur aus (Werkbank-Rohstoffe und Rezept...
 
             if active_obj_scores:
                 # 3. Gewinner nach Masse ermitteln
@@ -2219,7 +2245,7 @@ def _step_objects(cursor, cat_map, cat_ids, ctx):
 
                 for looser_cname, looser_score in sorted_obj[1:]:
                     looser_cid = cat_map[looser_cname]
-                    ctx.log_result(cursor, mid, cid, looser_cid, winner_cid, 4, f"Massevergleich Objekt-Kandidaten: '{winner_cname}' (Wert: {winner_score:.1f}) übertrifft '{looser_cname}' (Wert: {looser_score:.1f}).")
+                    ctx.log_result(cursor, mid, cid, looser_cid, winner_cid, 4, _tr_fmt(677, winner_cname=winner_cname, winner_score=winner_score, looser_cname=looser_cname, looser_score=looser_score))  # Massevergleich Objekt-Kandidaten: '{winner_cname}' (Wert: {winner_score:...
 
                 ctx.promote_winner(cursor, mid, cid, winner_cid, non_obj_ids)
 
@@ -2255,7 +2281,7 @@ def _step_sensory(cursor, cat_map, cat_ids, ctx):
                     if ko_name in active_sensor_scores:
                         ko_id = cat_map[ko_name]
                         active_sensor_scores.pop(ko_name, None)
-                        ctx.log_result(cursor, mid, cid, ko_id, l_id, 3, f"Licht sticht {ko_name} per Rendering-Architektur aus (Beleuchtungsquellen greifen tiefer als {ko_name}).")
+                        ctx.log_result(cursor, mid, cid, ko_id, l_id, 3, _tr_fmt(678, ko_name=ko_name))  # Licht sticht {ko_name} per Rendering-Architektur aus (Beleuchtungsquelle...
 
             # KO 2: Effekte schlägt Texturen und Sound (Shader/Post-Processing greift tiefer als Texturen/Audio)
             elif "Effekte" in active_sensor_scores and active_sensor_scores["Effekte"] > 0:
@@ -2264,7 +2290,7 @@ def _step_sensory(cursor, cat_map, cat_ids, ctx):
                     if ko_name in active_sensor_scores:
                         ko_id = cat_map[ko_name]
                         active_sensor_scores.pop(ko_name, None)
-                        ctx.log_result(cursor, mid, cid, ko_id, e_id, 3, f"Effekte sticht {ko_name} per Rendering-Architektur aus (Shader/Post-Processing greift tiefer als {ko_name}).")
+                        ctx.log_result(cursor, mid, cid, ko_id, e_id, 3, _tr_fmt(679, ko_name=ko_name))  # Effekte sticht {ko_name} per Rendering-Architektur aus (Shader/Post-Proc...
 
             if active_sensor_scores:
                 # 3. Gewinner nach Masse ermitteln (z. B. Texturen vs. Sound)
@@ -2275,7 +2301,7 @@ def _step_sensory(cursor, cat_map, cat_ids, ctx):
 
                 for looser_cname, looser_score in sorted_sensor[1:]:
                     looser_cid = cat_map[looser_cname]
-                    ctx.log_result(cursor, mid, cid, looser_cid, winner_cid, 4, f"Massevergleich Sensorik & Atmosphäre: '{winner_cname}' (Wert: {winner_score:.1f}) übertrifft '{looser_cname}' (Wert: {looser_score:.1f}).")
+                    ctx.log_result(cursor, mid, cid, looser_cid, winner_cid, 4, _tr_fmt(680, winner_cname=winner_cname, winner_score=winner_score, looser_cname=looser_cname, looser_score=looser_score))  # Massevergleich Sensorik & Atmosphäre: '{winner_cname}' (Wert: {winner_sc...
 
                 ctx.promote_winner(cursor, mid, cid, winner_cid, non_sensor_ids)
 
@@ -2314,7 +2340,7 @@ def _step_actors(cursor, cat_map, cat_ids, ctx):
                 if target_name:
                     t_id = cat_map[target_name]
                     active_actor_scores.pop("Kreaturen", None)
-                    ctx.log_result(cursor, mid, cid, k_id, t_id, 3, f"Keine eigenständigen Kreaturen-Akteure vorhanden ('NPC__KYWD_Creature': 0); der Rassen-Datensatz (RACE) dient als anatomisches Gerüst für '{target_name}'.")
+                    ctx.log_result(cursor, mid, cid, k_id, t_id, 3, _tr_fmt(681, target_name=target_name))  # Keine eigenständigen Kreaturen-Akteure vorhanden ('NPC__KYWD_Creature':...
 
             # 3. KO-Kriterien anwenden (LLO-Kaskade bei echten Spezialisten)
             # Begleiter stechen allgemeine humanoide NPCs aus
@@ -2322,14 +2348,14 @@ def _step_actors(cursor, cat_map, cat_ids, ctx):
                 b_id = cat_map["Begleiter"]
                 npc_id = cat_map["NPCs"]
                 active_actor_scores.pop("NPCs", None)
-                ctx.log_result(cursor, mid, cid, npc_id, b_id, 3, "Spezialisierte Gefährten-Akteure ('Begleiter') stechen allgemeine humanoide NPCs per KI- und Rekrutierungs-Architektur aus.")
+                ctx.log_result(cursor, mid, cid, npc_id, b_id, 3, _tr(682))  # Spezialisierte Gefährten-Akteure ('Begleiter') stechen allgemeine humano...
 
             # Echte Kreaturen stechen allgemeine humanoide NPCs aus
             elif "Kreaturen" in active_actor_scores and npc_creature > 0 and "NPCs" in active_actor_scores:
                 k_id = cat_map["Kreaturen"]
                 npc_id = cat_map["NPCs"]
                 active_actor_scores.pop("NPCs", None)
-                ctx.log_result(cursor, mid, cid, npc_id, k_id, 3, "Spezialisierte Spielwelt-Kreaturen ('Kreaturen') stechen allgemeine humanoide NPCs per KI-Architektur aus.")
+                ctx.log_result(cursor, mid, cid, npc_id, k_id, 3, _tr(683))  # Spezialisierte Spielwelt-Kreaturen ('Kreaturen') stechen allgemeine huma...
 
             if active_actor_scores:
                 # 4. Gewinner nach Masse ermitteln (z. B. Begleiter vs. echte Kreaturen oder verbleibende reine NPCs)
@@ -2340,7 +2366,7 @@ def _step_actors(cursor, cat_map, cat_ids, ctx):
 
                 for looser_cname, looser_score in sorted_actors[1:]:
                     looser_cid = cat_map[looser_cname]
-                    ctx.log_result(cursor, mid, cid, looser_cid, winner_cid, 4, f"Massevergleich Akteure: '{winner_cname}' (Wert: {winner_score:.1f}) übertrifft '{looser_cname}' (Wert: {looser_score:.1f}).")
+                    ctx.log_result(cursor, mid, cid, looser_cid, winner_cid, 4, _tr_fmt(684, winner_cname=winner_cname, winner_score=winner_score, looser_cname=looser_cname, looser_score=looser_score))  # Massevergleich Akteure: '{winner_cname}' (Wert: {winner_score:.1f}) über...
 
                 ctx.promote_winner(cursor, mid, cid, winner_cid, non_actor_ids)
 
@@ -2379,7 +2405,7 @@ def _step_systems(cursor, cat_map, cat_ids, ctx):
                 w_id = cat_map[winner_sys_name]
                 t_id = cat_map["Tweaks"]
                 active_sys_scores.pop("Tweaks", None)
-                ctx.log_result(cursor, mid, cid, t_id, w_id, 3, f"Inhaltliche Spielmechanik ({winner_sys_name}) sticht reine Einstellungs-Tweaks per Architektur aus.")
+                ctx.log_result(cursor, mid, cid, t_id, w_id, 3, _tr_fmt(685, winner_sys_name=winner_sys_name))  # Inhaltliche Spielmechanik ({winner_sys_name}) sticht reine Einstellungs-...
 
             if active_sys_scores:
                 # 3. Gewinner nach Masse ermitteln (z. B. Gameplay vs. Sortierung vs. Interface oder reiner Tweak)
@@ -2390,7 +2416,7 @@ def _step_systems(cursor, cat_map, cat_ids, ctx):
 
                 for looser_cname, looser_score in sorted_sys[1:]:
                     looser_cid = cat_map[looser_cname]
-                    ctx.log_result(cursor, mid, cid, looser_cid, winner_cid, 4, f"Massevergleich Systeme & QoL: '{winner_cname}' (Wert: {winner_score:.1f}) übertrifft '{looser_cname}' (Wert: {looser_score:.1f}).")
+                    ctx.log_result(cursor, mid, cid, looser_cid, winner_cid, 4, _tr_fmt(686, winner_cname=winner_cname, winner_score=winner_score, looser_cname=looser_cname, looser_score=looser_score))  # Massevergleich Systeme & QoL: '{winner_cname}' (Wert: {winner_score:.1f}...
 
                 ctx.promote_winner(cursor, mid, cid, winner_cid, non_sys_ids)
 
@@ -2424,7 +2450,7 @@ def _step_transport(cursor, cat_map, cat_ids, ctx):
 
             for looser_cname, looser_score in sorted_trans[1:]:
                 looser_cid = cat_map[looser_cname]
-                ctx.log_result(cursor, mid, cid, looser_cid, winner_cid, 4, f"Massevergleich Transport: '{winner_cname}' (Wert: {winner_score:.1f}) übertrifft '{looser_cname}' (Wert: {looser_score:.1f}).")
+                ctx.log_result(cursor, mid, cid, looser_cid, winner_cid, 4, _tr_fmt(687, winner_cname=winner_cname, winner_score=winner_score, looser_cname=looser_cname, looser_score=looser_score))  # Massevergleich Transport: '{winner_cname}' (Wert: {winner_score:.1f}) üb...
 
             ctx.promote_winner(cursor, mid, cid, winner_cid, non_trans_ids)
 
@@ -2467,8 +2493,8 @@ def _step_remover(cursor, cat_map, cat_ids, ctx):
             if active_content_cids:
                 # Inhalts-Kandidaten schlagen Remover per KO (Remover scheidet aus)
                 primary_w_id = active_content_cids[0]
-                primary_w_name = ctx.get_cat_name(primary_w_id)
-                ctx.log_result(cursor, mid, cid, remove_id, primary_w_id, 3, f"Inhalts-Definitionen ('{primary_w_name}') stechen Deaktivierungs-Operationen (Remove) per Architektur aus.")
+                primary_w_name = ctx.get_cat_display_name(primary_w_id)
+                ctx.log_result(cursor, mid, cid, remove_id, primary_w_id, 3, _tr_fmt(688, primary_w_name=primary_w_name))  # Inhalts-Definitionen ('{primary_w_name}') stechen Deaktivierungs-Operati...
                 for c in active_content_cids:
                     set_clauses.append(f'"{c}" = {ctx.curr_level}')
                 for c in active_world_cids:
@@ -2477,15 +2503,15 @@ def _step_remover(cursor, cat_map, cat_ids, ctx):
                 if has_new_structures:
                     # Welt-Mod gewinnt per KO (Löschung diente nur dem Bauplatz für neue Strukturen)
                     primary_w_id = active_world_cids[0]
-                    primary_w_name = ctx.get_cat_name(primary_w_id)
-                    ctx.log_result(cursor, mid, cid, remove_id, primary_w_id, 3, f"Echte Neubauten/Strukturen ('{primary_w_name}') stechen Deaktivierungs-Operationen (Remove) aus (Löschung diente als Bauplatz).")
+                    primary_w_name = ctx.get_cat_display_name(primary_w_id)
+                    ctx.log_result(cursor, mid, cid, remove_id, primary_w_id, 3, _tr_fmt(689, primary_w_name=primary_w_name))  # Echte Neubauten/Strukturen ('{primary_w_name}') stechen Deaktivierungs-O...
                     for c in active_world_cids:
                         set_clauses.append(f'"{c}" = {ctx.curr_level}')
                 else:
                     # Reiner Remover gewinnt (keine neuen Strukturen, reine Deaktivierungen)
                     for w_cid in active_world_cids:
-                        w_name = ctx.get_cat_name(w_cid)
-                        ctx.log_result(cursor, mid, cid, w_cid, remove_id, 3, f"Reine Deaktivierungs-Operation (Remove) sticht '{w_name}' aus (keine neuen Strukturen deklariert).")
+                        w_name = ctx.get_cat_display_name(w_cid)
+                        ctx.log_result(cursor, mid, cid, w_cid, remove_id, 3, _tr_fmt(690, w_name=w_name))  # Reine Deaktivierungs-Operation (Remove) sticht '{w_name}' aus (keine neu...
                     set_clauses.append(f'"{remove_id}" = {ctx.curr_level}')
             else:
                 # Reiner Remover ohne Konkurrenz
@@ -2550,19 +2576,19 @@ def _step_sensory_override(cursor, cat_map, cat_ids, ctx):
             if has_active_render and not has_passive_sensor and not has_primary_content and active_worlds and not has_new_structures:
                 # Reines Licht/Effekt-Overhaul ohne neue Strukturen in bestehenden Welt-Zellen (z.B. ELFX) -> Licht gewinnt!
                 winner_s_id = active_sensors[0]
-                winner_s_name = ctx.get_cat_name(winner_s_id)
+                winner_s_name = ctx.get_cat_display_name(winner_s_id)
                 for w_cid in active_worlds:
-                    w_name = ctx.get_cat_name(w_cid)
-                    ctx.log_result(cursor, mid, cid, w_cid, winner_s_id, 3, f"Reines Beleuchtungs-/Shader-Overhaul ('{winner_s_name}') sticht '{w_name}' ohne Neubauten per Render-Architektur aus.")
+                    w_name = ctx.get_cat_display_name(w_cid)
+                    ctx.log_result(cursor, mid, cid, w_cid, winner_s_id, 3, _tr_fmt(691, winner_s_name=winner_s_name, w_name=w_name))  # Reines Beleuchtungs-/Shader-Overhaul ('{winner_s_name}') sticht '{w_name...
                 for scid in active_sensors:
                     set_clauses.append(f'"{scid}" = {ctx.curr_level}')
             else:
                 # In allen anderen Fällen schlägt Inhalt die Sensorik (Texturen/Sound verlieren immer; Licht/Effekte verlieren bei Objekten/Neubauten)
                 primary_w_id = active_non_sensors[0]
-                primary_w_name = ctx.get_cat_name(primary_w_id)
+                primary_w_name = ctx.get_cat_display_name(primary_w_id)
                 for scid in active_sensors:
-                    s_name = ctx.get_cat_name(scid)
-                    ctx.log_result(cursor, mid, cid, scid, primary_w_id, 3, f"Inhalts-Trägerobjekte / Weltbauten ('{primary_w_name}') stechen passive Medien/Beleuchtung ('{s_name}') per Architektur aus.")
+                    s_name = ctx.get_cat_display_name(scid)
+                    ctx.log_result(cursor, mid, cid, scid, primary_w_id, 3, _tr_fmt(692, primary_w_name=primary_w_name, s_name=s_name))  # Inhalts-Trägerobjekte / Weltbauten ('{primary_w_name}') stechen passive...
                 for ncid in active_non_sensors:
                     set_clauses.append(f'"{ncid}" = {ctx.curr_level}')
 
@@ -2634,25 +2660,25 @@ def _step_transport_vs_objects(cursor, cat_map, cat_ids, ctx):
             # Regel A & B: Schiffs-Habs & Fahrzeugteile schlagen abgeleitete Einrichtung und Skins
             if o_cid == cat_map.get('Skins') and is_ship_hab_package:
                 winner_cid = t_cid
-                ctx.log_result(cursor, mid, cid, o_cid, t_cid, 3, f"Schiffs- und Fahrzeugbauteile ('{t_name}') stechen Skin-Zuweisungen per Zell-Architektur aus.")
+                ctx.log_result(cursor, mid, cid, o_cid, t_cid, 3, _tr_fmt(693, t_name=ctx.get_cat_display_name(t_cid)))  # Schiffs- und Fahrzeugbauteile ('{t_name}') stechen Skin-Zuweisungen per...
             elif o_cid == cat_map.get('Einrichtung'):
                 if is_ship_hab_package:
                     winner_cid = t_cid
-                    ctx.log_result(cursor, mid, cid, o_cid, t_cid, 3, f"Schiffs- und Fahrzeugbauteile ('{t_name}') stechen abgeleitete Einrichtungs-Zuweisungen per Zell-Architektur aus.")
+                    ctx.log_result(cursor, mid, cid, o_cid, t_cid, 3, _tr_fmt(694, t_name=ctx.get_cat_display_name(t_cid)))  # Schiffs- und Fahrzeugbauteile ('{t_name}') stechen abgeleitete Einrichtu...
                 elif val_o >= val_t:
                     winner_cid = o_cid
-                    ctx.log_result(cursor, mid, cid, t_cid, o_cid, 4, f"Massevergleich Einrichtung vs. Transport: 'Einrichtung' ({val_o:.1f}) übertrifft '{t_name}' ({val_t:.1f}).")
+                    ctx.log_result(cursor, mid, cid, t_cid, o_cid, 4, _tr_fmt(695, val_o=val_o, t_name=ctx.get_cat_display_name(t_cid), val_t=val_t))  # Massevergleich Einrichtung vs. Transport: 'Einrichtung' ({val_o:.1f}) üb...
                 else:
                     winner_cid = t_cid
-                    ctx.log_result(cursor, mid, cid, o_cid, t_cid, 4, f"Massevergleich Transport vs. Einrichtung: '{t_name}' ({val_t:.1f}) übertrifft 'Einrichtung' ({val_o:.1f}).")
+                    ctx.log_result(cursor, mid, cid, o_cid, t_cid, 4, _tr_fmt(696, t_name=ctx.get_cat_display_name(t_cid), val_t=val_t, val_o=val_o))  # Massevergleich Transport vs. Einrichtung: '{t_name}' ({val_t:.1f}) übert...
             else:
                 # Regel C: Direkter relationaler Massenvergleich für alle unabhängigen Objekte (Waffen, Kleidung, Crafting, Items, freie Deko)
                 if val_t >= val_o:
                     winner_cid = t_cid
-                    ctx.log_result(cursor, mid, cid, o_cid, t_cid, 4, f"Massevergleich Transport vs. {o_name}: '{t_name}' ({val_t:.1f}) übertrifft '{o_name}' ({val_o:.1f}).")
+                    ctx.log_result(cursor, mid, cid, o_cid, t_cid, 4, _tr_fmt(697, o_name=ctx.get_cat_display_name(o_cid), t_name=ctx.get_cat_display_name(t_cid), val_t=val_t, val_o=val_o))  # Massevergleich Transport vs. {o_name}: '{t_name}' ({val_t:.1f}) übertrif...
                 else:
                     winner_cid = o_cid
-                    ctx.log_result(cursor, mid, cid, t_cid, o_cid, 4, f"Massevergleich {o_name} vs. Transport: '{o_name}' ({val_o:.1f}) übertrifft '{t_name}' ({val_t:.1f}).")
+                    ctx.log_result(cursor, mid, cid, t_cid, o_cid, 4, _tr_fmt(698, o_name=ctx.get_cat_display_name(o_cid), val_o=val_o, t_name=ctx.get_cat_display_name(t_cid), val_t=val_t))  # Massevergleich {o_name} vs. Transport: '{o_name}' ({val_o:.1f}) übertrif...
 
             if winner_cid is not None:
                 ctx.promote_winner(cursor, mid, cid, winner_cid, non_duel_ids)
@@ -2694,10 +2720,10 @@ def _step_transport_vs_character(cursor, cat_map, cat_ids, ctx):
 
             if has_real_transport:
                 winner_cid = t_cid
-                ctx.log_result(cursor, mid, cid, c_cid, t_cid, 3, f"Schiffs- und Fahrzeugbauteile ('{t_name}') stechen Charakter-Styling per LLO-Ladeordnung und Architektur aus.")
+                ctx.log_result(cursor, mid, cid, c_cid, t_cid, 3, _tr_fmt(699, t_name=ctx.get_cat_display_name(t_cid)))  # Schiffs- und Fahrzeugbauteile ('{t_name}') stechen Charakter-Styling per...
             else:
                 winner_cid = c_cid
-                ctx.log_result(cursor, mid, cid, t_cid, c_cid, 3, "Charakter-Styling sticht reine Vanilla-Zellenübersteuerungen ohne Schiffsbaukomponenten per Architektur aus.")
+                ctx.log_result(cursor, mid, cid, t_cid, c_cid, 3, _tr(700))  # Charakter-Styling sticht reine Vanilla-Zellenübersteuerungen ohne Schiff...
 
             ctx.promote_winner(cursor, mid, cid, winner_cid, non_duel_ids)
 
@@ -2740,7 +2766,7 @@ def _step_transport_vs_systems(cursor, cat_map, cat_ids, ctx):
             # Regel A: Transport schlägt reine Hilfssysteme (Tweaks, Sortierung, Interface) per KO
             if s_name in ('Tweaks', 'Sortierung', 'Interface'):
                 winner_cid = t_cid
-                ctx.log_result(cursor, mid, cid, s_cid, t_cid, 3, f"Schiffs- und Fahrzeugkomponenten ('{t_name}') stechen Hilfs- und Einstellungs-Systeme ('{s_name}') per Architektur aus.")
+                ctx.log_result(cursor, mid, cid, s_cid, t_cid, 3, _tr_fmt(701, t_name=ctx.get_cat_display_name(t_cid), s_name=ctx.get_cat_display_name(s_cid)))  # Schiffs- und Fahrzeugkomponenten ('{t_name}') stechen Hilfs- und Einstel...
             # Regel B: Transport vs. Gameplay
             elif s_name == 'Gameplay':
                 stbh = urow.get('STBH') or 0
@@ -2752,20 +2778,20 @@ def _step_transport_vs_systems(cursor, cat_map, cat_ids, ctx):
 
                 if has_hard_transport:
                     winner_cid = t_cid
-                    ctx.log_result(cursor, mid, cid, s_cid, t_cid, 3, f"Echte Transport-Hardware/Snap-Nodes ('{t_name}') stechen Gameplay-Mechaniken per Architektur aus.")
+                    ctx.log_result(cursor, mid, cid, s_cid, t_cid, 3, _tr_fmt(702, t_name=ctx.get_cat_display_name(t_cid)))  # Echte Transport-Hardware/Snap-Nodes ('{t_name}') stechen Gameplay-Mechan...
                 elif val_t >= (3 * val_s):
                     winner_cid = t_cid
-                    ctx.log_result(cursor, mid, cid, s_cid, t_cid, 4, f"Massevergleich Transport vs. Gameplay: Dominante Schiffs-/Fahrzeugmodule ('{t_name}', Wert: {val_t:.1f}) übertreffen Gameplay-Mechaniken (Wert: {val_s:.1f} x 3 = {3*val_s:.1f}).")
+                    ctx.log_result(cursor, mid, cid, s_cid, t_cid, 4, _tr_fmt(703, t_name=ctx.get_cat_display_name(t_cid), val_t=val_t, val_s=val_s, val_3=3 * val_s))  # Massevergleich Transport vs. Gameplay: Dominante Schiffs-/Fahrzeugmodule...
                 else:
                     winner_cid = s_cid
-                    ctx.log_result(cursor, mid, cid, t_cid, s_cid, 4, f"Massevergleich Gameplay vs. Transport: Gameplay-Mechaniken (Wert: {val_s:.1f} x 3 = {3*val_s:.1f}) übertreffen Träger-Module ('{t_name}', Wert: {val_t:.1f}).")
+                    ctx.log_result(cursor, mid, cid, t_cid, s_cid, 4, _tr_fmt(704, val_s=val_s, val_1=3 * val_s, t_name=ctx.get_cat_display_name(t_cid), val_t=val_t))  # Massevergleich Gameplay vs. Transport: Gameplay-Mechaniken (Wert: {val_s...
             else:
                 if val_t >= val_s:
                     winner_cid = t_cid
-                    ctx.log_result(cursor, mid, cid, s_cid, t_cid, 4, f"Massevergleich Transport vs. {s_name}: '{t_name}' ({val_t:.1f}) übertrifft '{s_name}' ({val_s:.1f}).")
+                    ctx.log_result(cursor, mid, cid, s_cid, t_cid, 4, _tr_fmt(705, s_name=ctx.get_cat_display_name(s_cid), t_name=ctx.get_cat_display_name(t_cid), val_t=val_t, val_s=val_s))  # Massevergleich Transport vs. {s_name}: '{t_name}' ({val_t:.1f}) übertrif...
                 else:
                     winner_cid = s_cid
-                    ctx.log_result(cursor, mid, cid, t_cid, s_cid, 4, f"Massevergleich {s_name} vs. Transport: '{s_name}' ({val_s:.1f}) übertrifft '{t_name}' ({val_t:.1f}).")
+                    ctx.log_result(cursor, mid, cid, t_cid, s_cid, 4, _tr_fmt(706, s_name=ctx.get_cat_display_name(s_cid), val_s=val_s, t_name=ctx.get_cat_display_name(t_cid), val_t=val_t))  # Massevergleich {s_name} vs. Transport: '{s_name}' ({val_s:.1f}) übertrif...
 
             if winner_cid is not None:
                 ctx.promote_winner(cursor, mid, cid, winner_cid, non_duel_ids)
@@ -2817,14 +2843,14 @@ def _step_transport_vs_actors(cursor, cat_map, cat_ids, ctx):
                 if netto_npc == 0:
                     # Reine Schiffstechniker / Landepad-Händler -> KO-Sieg für Transport
                     winner_cid = t_cid
-                    ctx.log_result(cursor, mid, cid, a_cid, t_cid, 3, f"Schiffskomponenten ('{t_name}') stechen reine Schiffstechniker und Crew-Statisten per Architektur aus.")
+                    ctx.log_result(cursor, mid, cid, a_cid, t_cid, 3, _tr_fmt(707, t_name=ctx.get_cat_display_name(t_cid)))  # Schiffskomponenten ('{t_name}') stechen reine Schiffstechniker und Crew-...
                 elif netto_npc >= (2 * val_t):
                     # Nur wenn der NPC-Anteil mindestens doppelt so hoch ist wie der Transport-Anteil
                     winner_cid = a_cid
-                    ctx.log_result(cursor, mid, cid, t_cid, a_cid, 4, f"Massevergleich: Übergroße NPC-Anzahl ({netto_npc}) übertrifft Schiffskomponenten ({val_t:.1f}).")
+                    ctx.log_result(cursor, mid, cid, t_cid, a_cid, 4, _tr_fmt(708, netto_npc=netto_npc, val_t=val_t))  # Massevergleich: Übergroße NPC-Anzahl ({netto_npc}) übertrifft Schiffskom...
                 else:
                     winner_cid = t_cid
-                    ctx.log_result(cursor, mid, cid, a_cid, t_cid, 4, f"Massevergleich: Schiffskomponenten ({val_t:.1f}) überwiegen gegenüber Begleit-NPCs ({netto_npc}).")
+                    ctx.log_result(cursor, mid, cid, a_cid, t_cid, 4, _tr_fmt(709, val_t=val_t, netto_npc=netto_npc))  # Massevergleich: Schiffskomponenten ({val_t:.1f}) überwiegen gegenüber Be...
 
             # Regel B: Transport vs. Begleiter (Companions)
             elif a_cid == cat_map.get('Begleiter'):
@@ -2840,28 +2866,28 @@ def _step_transport_vs_actors(cursor, cat_map, cat_ids, ctx):
                 if has_transport_structures:
                     # Mod bringt eigene Schiffs-/Fahrzeugbauten mit -> Transport gewinnt (Block 5)
                     winner_cid = t_cid
-                    ctx.log_result(cursor, mid, cid, a_cid, t_cid, 3, "Mod deklariert eigene Schiffs-/Fahrzeugstrukturen; Begleiter tritt hinter Transport zurück.")
+                    ctx.log_result(cursor, mid, cid, a_cid, t_cid, 3, _tr(710))  # Mod deklariert eigene Schiffs-/Fahrzeugstrukturen; Begleiter tritt hinte...
                 else:
                     # Reiner Begleiter mit bestehendem Schiff/Fahrzeug -> Begleiter gewinnt (Block 4)
                     winner_cid = a_cid
-                    ctx.log_result(cursor, mid, cid, t_cid, a_cid, 3, "Begleiter mit Vanilla-Schiff/Fahrzeug: Begleiter-KI besitzt Vorrang vor der Transport-Zuweisung.")
+                    ctx.log_result(cursor, mid, cid, t_cid, a_cid, 3, _tr(711))  # Begleiter mit Vanilla-Schiff/Fahrzeug: Begleiter-KI besitzt Vorrang vor...
 
             # Regel C: Transport vs. Kreaturen
             elif a_cid == cat_map.get('Kreaturen'):
                 outer_creat = urow.get('dim_calc_outer_Kreaturen') or 0
                 if outer_creat >= (2 * val_t):
                     winner_cid = a_cid
-                    ctx.log_result(cursor, mid, cid, t_cid, a_cid, 4, f"Massevergleich: Kreaturen-Anteil ({outer_creat:.1f}) übertrifft Schiffskomponenten ({val_t:.1f}).")
+                    ctx.log_result(cursor, mid, cid, t_cid, a_cid, 4, _tr_fmt(712, outer_creat=outer_creat, val_t=val_t))  # Massevergleich: Kreaturen-Anteil ({outer_creat:.1f}) übertrifft Schiffsk...
                 else:
                     winner_cid = t_cid
-                    ctx.log_result(cursor, mid, cid, a_cid, t_cid, 4, f"Massevergleich: Schiffskomponenten ({val_t:.1f}) überwiegen gegenüber Kreaturen ({outer_creat:.1f}).")
+                    ctx.log_result(cursor, mid, cid, a_cid, t_cid, 4, _tr_fmt(713, val_t=val_t, outer_creat=outer_creat))  # Massevergleich: Schiffskomponenten ({val_t:.1f}) überwiegen gegenüber Kr...
             else:
                 if (urow.get(f'dim_calc_outer_{a_name}') or 0) >= (2 * val_t):
                     winner_cid = a_cid
-                    ctx.log_result(cursor, mid, cid, t_cid, a_cid, 4, f"Massevergleich: {a_name} übertrifft Schiffskomponenten ({val_t:.1f}).")
+                    ctx.log_result(cursor, mid, cid, t_cid, a_cid, 4, _tr_fmt(714, a_name=ctx.get_cat_display_name(a_cid), val_t=val_t))  # Massevergleich: {a_name} übertrifft Schiffskomponenten ({val_t:.1f}).
                 else:
                     winner_cid = t_cid
-                    ctx.log_result(cursor, mid, cid, a_cid, t_cid, 4, f"Massevergleich: Schiffskomponenten ({val_t:.1f}) überwiegen gegenüber {a_name}.")
+                    ctx.log_result(cursor, mid, cid, a_cid, t_cid, 4, _tr_fmt(715, val_t=val_t, a_name=ctx.get_cat_display_name(a_cid)))  # Massevergleich: Schiffskomponenten ({val_t:.1f}) überwiegen gegenüber {a...
 
             if winner_cid is not None:
                 ctx.promote_winner(cursor, mid, cid, winner_cid, non_duel_ids)
@@ -2913,11 +2939,11 @@ def _step_transport_vs_world(cursor, cat_map, cat_ids, ctx):
             # 1. POIs: Dynamische POI-Systeme siegen per KO
             if w_cid == cat_map.get('POIs'):
                 winner_cid = w_cid
-                ctx.log_result(cursor, mid, cid, t_cid, w_cid, 3, "Dynamische POI-Systeme und Planeten-Verteilung (SFBK) stechen Transport-Bauteile per Raum-Architektur aus.")
+                ctx.log_result(cursor, mid, cid, t_cid, w_cid, 3, _tr(716))  # Dynamische POI-Systeme und Planeten-Verteilung (SFBK) stechen Transport-...
             # 2. Spielerheime: Feste Wohndomizile siegen per KO
             elif w_cid == cat_map.get('Spielerheime'):
                 winner_cid = w_cid
-                ctx.log_result(cursor, mid, cid, t_cid, w_cid, 3, "Feste Spielerheime und Residenzen stechen mobile Transportmittel per Raum-Architektur aus.")
+                ctx.log_result(cursor, mid, cid, t_cid, w_cid, 3, _tr(717))  # Feste Spielerheime und Residenzen stechen mobile Transportmittel per Rau...
             # 3. Städte: Direkte Städteklassifizierung (Echte Stadt-Locations oder reale Stadt-Umbauten)
             elif w_cid == cat_map.get('Städte'):
                 lctn_city = urow.get('LCTN_KYWD_City') or 0
@@ -2929,22 +2955,22 @@ def _step_transport_vs_world(cursor, cat_map, cat_ids, ctx):
 
                 if not has_ship_builder and (cell_city > 0 or wrld > 0):
                     winner_cid = w_cid
-                    ctx.log_result(cursor, mid, cid, t_cid, w_cid, 3, "Städtisches Nahverkehrs-/Infrastruktursystem ohne Schiffsbau-Komponenten sticht Transport per Raum-Architektur aus.")
+                    ctx.log_result(cursor, mid, cid, t_cid, w_cid, 3, _tr(718))  # Städtisches Nahverkehrs-/Infrastruktursystem ohne Schiffsbau-Komponenten...
                 elif (lctn_city > 0) or (cell_city > 0 and refr > 500):
                     winner_cid = w_cid
-                    ctx.log_result(cursor, mid, cid, t_cid, w_cid, 3, "Reale Stadt-Locations / urbane Großstrukturen mit NavMesh stechen Schiffskomponenten aus.")
+                    ctx.log_result(cursor, mid, cid, t_cid, w_cid, 3, _tr(719))  # Reale Stadt-Locations / urbane Großstrukturen mit NavMesh stechen Schiff...
                 else:
                     winner_cid = t_cid
-                    ctx.log_result(cursor, mid, cid, w_cid, t_cid, 3, "Schiffskomponenten stechen isolierte Raumhafen-Platzierungen ohne echte Stadtbauten aus.")
+                    ctx.log_result(cursor, mid, cid, w_cid, t_cid, 3, _tr(720))  # Schiffskomponenten stechen isolierte Raumhafen-Platzierungen ohne echte...
             # 4. Außenposten:
             elif w_cid == cat_map.get('Außenposten'):
                 val_op = urow.get('dim_calc_outer_Außenposten') or 0
                 if val_op > val_t:
                     winner_cid = w_cid
-                    ctx.log_result(cursor, mid, cid, t_cid, w_cid, 4, f"Massevergleich Außenposten vs. Transport: 'Außenposten' ({val_op:.1f}) übertrifft '{t_name}' ({val_t:.1f}).")
+                    ctx.log_result(cursor, mid, cid, t_cid, w_cid, 4, _tr_fmt(721, val_op=val_op, t_name=ctx.get_cat_display_name(t_cid), val_t=val_t))  # Massevergleich Außenposten vs. Transport: 'Außenposten' ({val_op:.1f}) ü...
                 else:
                     winner_cid = t_cid
-                    ctx.log_result(cursor, mid, cid, w_cid, t_cid, 4, f"Massevergleich Transport vs. Außenposten: '{t_name}' ({val_t:.1f}) übertrifft 'Außenposten' ({val_op:.1f}).")
+                    ctx.log_result(cursor, mid, cid, w_cid, t_cid, 4, _tr_fmt(722, t_name=ctx.get_cat_display_name(t_cid), val_t=val_t, val_op=val_op))  # Massevergleich Transport vs. Außenposten: '{t_name}' ({val_t:.1f}) übert...
             # 5. Gebäude:
             elif w_cid == cat_map.get('Gebäude'):
                 stbh = urow.get('STBH') or 0
@@ -2954,34 +2980,34 @@ def _step_transport_vs_world(cursor, cat_map, cat_ids, ctx):
 
                 if not has_ship_builder and (wrld > 0 or navm > 0 or (urow.get('calc_CELL_Environment') or 0) > 0 or (urow.get('LCTN_KYWD_Dungeon') or 0) > 0):
                     winner_cid = w_cid
-                    ctx.log_result(cursor, mid, cid, t_cid, w_cid, 3, "Echte Welt- und NavMesh-Gebäude stechen Transport per Raum-Architektur aus.")
+                    ctx.log_result(cursor, mid, cid, t_cid, w_cid, 3, _tr(723))  # Echte Welt- und NavMesh-Gebäude stechen Transport per Raum-Architektur aus.
                 elif has_ship_builder:
                     winner_cid = t_cid
-                    ctx.log_result(cursor, mid, cid, w_cid, t_cid, 3, "Schiffsinnenräume (Habs) und Schiffsbaukomponenten stechen statische Gebäudehüllen aus.")
+                    ctx.log_result(cursor, mid, cid, w_cid, t_cid, 3, _tr(724))  # Schiffsinnenräume (Habs) und Schiffsbaukomponenten stechen statische Geb...
                 else:
                     val_b = urow.get('dim_calc_outer_Gebäude') or 0
                     if val_b >= val_t:
                         winner_cid = w_cid
-                        ctx.log_result(cursor, mid, cid, t_cid, w_cid, 4, f"Massevergleich Gebäude vs. Transport: 'Gebäude' ({val_b:.1f}) übertrifft '{t_name}' ({val_t:.1f}).")
+                        ctx.log_result(cursor, mid, cid, t_cid, w_cid, 4, _tr_fmt(725, val_b=val_b, t_name=ctx.get_cat_display_name(t_cid), val_t=val_t))  # Massevergleich Gebäude vs. Transport: 'Gebäude' ({val_b:.1f}) übertrifft...
                     else:
                         winner_cid = t_cid
-                        ctx.log_result(cursor, mid, cid, w_cid, t_cid, 4, f"Massevergleich Transport vs. Gebäude: '{t_name}' ({val_t:.1f}) übertrifft 'Gebäude' ({val_b:.1f}).")
+                        ctx.log_result(cursor, mid, cid, w_cid, t_cid, 4, _tr_fmt(726, t_name=ctx.get_cat_display_name(t_cid), val_t=val_t, val_b=val_b))  # Massevergleich Transport vs. Gebäude: '{t_name}' ({val_t:.1f}) übertriff...
             # 6. Umgebung:
             elif w_cid == cat_map.get('Umgebung'):
                 val_u = urow.get('dim_calc_outer_Umgebung') or 0
                 if val_u >= val_t:
                     winner_cid = w_cid
-                    ctx.log_result(cursor, mid, cid, t_cid, w_cid, 4, f"Massevergleich Umgebung vs. Transport: 'Umgebung' ({val_u:.1f}) übertrifft '{t_name}' ({val_t:.1f}).")
+                    ctx.log_result(cursor, mid, cid, t_cid, w_cid, 4, _tr_fmt(727, val_u=val_u, t_name=ctx.get_cat_display_name(t_cid), val_t=val_t))  # Massevergleich Umgebung vs. Transport: 'Umgebung' ({val_u:.1f}) übertrif...
                 else:
                     winner_cid = t_cid
-                    ctx.log_result(cursor, mid, cid, w_cid, t_cid, 4, f"Massevergleich Transport vs. Umgebung: '{t_name}' ({val_t:.1f}) übertrifft 'Umgebung' ({val_u:.1f}).")
+                    ctx.log_result(cursor, mid, cid, w_cid, t_cid, 4, _tr_fmt(728, t_name=ctx.get_cat_display_name(t_cid), val_t=val_t, val_u=val_u))  # Massevergleich Transport vs. Umgebung: '{t_name}' ({val_t:.1f}) übertrif...
             else:
                 if val_t >= val_w:
                     winner_cid = t_cid
-                    ctx.log_result(cursor, mid, cid, w_cid, t_cid, 4, f"Massevergleich Transport vs. {w_name}: '{t_name}' ({val_t:.1f}) übertrifft '{w_name}' ({val_w:.1f}).")
+                    ctx.log_result(cursor, mid, cid, w_cid, t_cid, 4, _tr_fmt(729, w_name=ctx.get_cat_display_name(w_cid), t_name=ctx.get_cat_display_name(t_cid), val_t=val_t, val_w=val_w))  # Massevergleich Transport vs. {w_name}: '{t_name}' ({val_t:.1f}) übertrif...
                 else:
                     winner_cid = w_cid
-                    ctx.log_result(cursor, mid, cid, t_cid, w_cid, 4, f"Massevergleich {w_name} vs. Transport: '{w_name}' ({val_w:.1f}) übertrifft '{t_name}' ({val_t:.1f}).")
+                    ctx.log_result(cursor, mid, cid, t_cid, w_cid, 4, _tr_fmt(730, w_name=ctx.get_cat_display_name(w_cid), val_w=val_w, t_name=ctx.get_cat_display_name(t_cid), val_t=val_t))  # Massevergleich {w_name} vs. Transport: '{w_name}' ({val_w:.1f}) übertrif...
 
             if winner_cid is not None:
                 ctx.promote_winner(cursor, mid, cid, winner_cid, non_duel_ids)
@@ -3035,39 +3061,39 @@ def _step_objects_vs_character(cursor, cat_map, cat_ids, ctx):
             # 1. Duell: Waffen vs. Charakter (KO für echte Handfeuerwaffen)
             if o_name == 'Waffen':
                 winner_cid = o_cid
-                ctx.log_result(cursor, mid, cid, c_cid, o_cid, 3, "Handfeuerwaffen und Kampfausrüstung ('Waffen') besitzen funktionale Priorität vor Charakter-Styling und Rassen-Gerüsten.")
+                ctx.log_result(cursor, mid, cid, c_cid, o_cid, 3, _tr(731))  # Handfeuerwaffen und Kampfausrüstung ('Waffen') besitzen funktionale Prio...
 
             # 2. Duell: Skins vs. Charakter (KO für Charakter)
             elif o_name == 'Skins':
                 winner_cid = c_cid
-                ctx.log_result(cursor, mid, cid, o_cid, c_cid, 3, "Charakter-Editor-Morphologien und Rassen ('HDPT'/'RACE') greifen tiefer in die Engine als bloße Objekt- und Rüstungs-Skins ('OMOD').")
+                ctx.log_result(cursor, mid, cid, o_cid, c_cid, 3, _tr(732))  # Charakter-Editor-Morphologien und Rassen ('HDPT'/'RACE') greifen tiefer...
 
             # 3. Duell: Kleidung vs. Charakter (Hairpack-Schutz vs. LLO-Nahtbindung / Kleidung-KO)
             elif o_name == 'Kleidung':
                 if hdpt > (2 * armo):
                     # Reines Hair-Pack mit minimalem Haar-Accessoire
                     winner_cid = c_cid
-                    ctx.log_result(cursor, mid, cid, o_cid, c_cid, 4, f"Massevergleich: Dominantes Hair-Pack ('HDPT': {hdpt}) übertrifft Beigabe-Kleidungsstücke ('ARMO': {armo}).")
+                    ctx.log_result(cursor, mid, cid, o_cid, c_cid, 4, _tr_fmt(733, hdpt=hdpt, armo=armo))  # Massevergleich: Dominantes Hair-Pack ('HDPT': {hdpt}) übertrifft Beigabe...
                 elif armo > 0:
                     # Echte Kleidung / Rüstung -> KO für Kleidung (LLO Ladeordnungs-Sicherheit und Nahtbindung)
                     winner_cid = o_cid
-                    ctx.log_result(cursor, mid, cid, c_cid, o_cid, 3, f"Echte Kleidungs- und Rüstungssets ('ARMO': {armo}) besitzen Vorrang vor Charakter-Presets (LLO-Nahtbindung).")
+                    ctx.log_result(cursor, mid, cid, c_cid, o_cid, 3, _tr_fmt(734, armo=armo))  # Echte Kleidungs- und Rüstungssets ('ARMO': {armo}) besitzen Vorrang vor...
                 else:
                     if val_o >= (3 * val_c):
                         winner_cid = o_cid
-                        ctx.log_result(cursor, mid, cid, c_cid, o_cid, 4, f"Massevergleich Kleidung vs. Charakter: 'Kleidung' ({val_o:.1f}) übertrifft 'Charakter' ({val_c:.1f}) um mindestens das 3-Fache.")
+                        ctx.log_result(cursor, mid, cid, c_cid, o_cid, 4, _tr_fmt(735, val_o=val_o, val_c=val_c))  # Massevergleich Kleidung vs. Charakter: 'Kleidung' ({val_o:.1f}) übertrif...
                     else:
                         winner_cid = c_cid
-                        ctx.log_result(cursor, mid, cid, o_cid, c_cid, 4, f"Massevergleich Charakter vs. Kleidung: 'Charakter' ({val_c:.1f}) behauptet sich gegen 'Kleidung' ({val_o:.1f}) bei 3-facher Gewichtung.")
+                        ctx.log_result(cursor, mid, cid, o_cid, c_cid, 4, _tr_fmt(736, val_c=val_c, val_o=val_o))  # Massevergleich Charakter vs. Kleidung: 'Charakter' ({val_c:.1f}) behaupt...
 
             # 4. Duelle: Crafting, Einrichtung, Items, Pflanzen vs. Charakter (3x Gewichtung für Charakter)
             else:
                 if val_o >= (3 * val_c):
                     winner_cid = o_cid
-                    ctx.log_result(cursor, mid, cid, c_cid, o_cid, 4, f"Massevergleich {o_name} vs. Charakter: '{o_name}' ({val_o:.1f}) übertrifft 'Charakter' ({val_c:.1f}) um mindestens das 3-Fache.")
+                    ctx.log_result(cursor, mid, cid, c_cid, o_cid, 4, _tr_fmt(737, o_name=ctx.get_cat_display_name(o_cid), val_o=val_o, val_c=val_c))  # Massevergleich {o_name} vs. Charakter: '{o_name}' ({val_o:.1f}) übertrif...
                 else:
                     winner_cid = c_cid
-                    ctx.log_result(cursor, mid, cid, o_cid, c_cid, 4, f"Massevergleich Charakter vs. {o_name}: 'Charakter' ({val_c:.1f}) behauptet sich gegen '{o_name}' ({val_o:.1f}) bei 3-facher Gewichtung.")
+                    ctx.log_result(cursor, mid, cid, o_cid, c_cid, 4, _tr_fmt(738, o_name=ctx.get_cat_display_name(o_cid), val_c=val_c, val_o=val_o))  # Massevergleich Charakter vs. {o_name}: 'Charakter' ({val_c:.1f}) behaupt...
 
             if winner_cid is not None:
                 ctx.promote_winner(cursor, mid, cid, winner_cid, non_duel_ids)
@@ -3168,27 +3194,27 @@ def _step_objects_vs_systems(cursor, cat_map, cat_ids, ctx):
             if s_name == 'Tweaks':
                 # Physische Objekte stechen reine Einstellungs-Tweaks per Architektur-KO aus
                 winner_cid = o_cid
-                ctx.log_result(cursor, mid, cid, s_cid, o_cid, 3, f"Physische Inhalts-Objekte ('{o_name}') besitzen funktionale Priorität vor reinen Systemeinstellungen und Variablen-Tweaks ('Tweaks').")
+                ctx.log_result(cursor, mid, cid, s_cid, o_cid, 3, _tr_fmt(739, o_name=ctx.get_cat_display_name(o_cid)))  # Physische Inhalts-Objekte ('{o_name}') besitzen funktionale Priorität vo...
 
             elif s_name == 'Sortierung':
                 if has_new_objects:
                     # Neue eigenständige Objekte schlagen Sortierung per Architektur-KO
                     winner_cid = o_cid
-                    ctx.log_result(cursor, mid, cid, s_cid, o_cid, 3, f"Eigenständige neue Inhalts-Objekte ('{o_name}') besitzen Priorität vor reinen Sortierungs- und Namensregeln.")
+                    ctx.log_result(cursor, mid, cid, s_cid, o_cid, 3, _tr_fmt(740, o_name=ctx.get_cat_display_name(o_cid)))  # Eigenständige neue Inhalts-Objekte ('{o_name}') besitzen Priorität vor r...
                 else:
                     # Reine Overrides / INNR zur Sortierung
                     winner_cid = s_cid
-                    ctx.log_result(cursor, mid, cid, o_cid, s_cid, 3, "Modifikation deklariert keine neuen Gegenstände; Namens-Overrides und Instanz-Regeln dienen ausschließlich der Inventar- und Gegenstandssortierung.")
+                    ctx.log_result(cursor, mid, cid, o_cid, s_cid, 3, _tr(741))  # Modifikation deklariert keine neuen Gegenstände; Namens-Overrides und In...
 
             elif s_name == 'Interface':
                 if has_new_equipment:
                     # Echte Ausrüstungs-/Möbel-Objekte besitzen Vorrang; UI-Datei dient als Visier/Icon
                     winner_cid = o_cid
-                    ctx.log_result(cursor, mid, cid, s_cid, o_cid, 3, f"Echte Inhalts- und Ausrüstungsobjekte ('{o_name}') besitzen Priorität; Interface-Dateien dienen als untergeordnete Icons oder Visieranzeigen.")
+                    ctx.log_result(cursor, mid, cid, s_cid, o_cid, 3, _tr_fmt(742, o_name=ctx.get_cat_display_name(o_cid)))  # Echte Inhalts- und Ausrüstungsobjekte ('{o_name}') besitzen Priorität; I...
                 else:
                     # Reine UI-Mod mit Beigabe-Items (Notizen/Slates) oder Skins
                     winner_cid = s_cid
-                    ctx.log_result(cursor, mid, cid, o_cid, s_cid, 3, f"Benutzeroberflächen-Dateien (SWF/GFX) definieren die Hauptfunktion; Beigabe-Notizen und Hilfs-Items ('{o_name}') treten per Architektur zurück.")
+                    ctx.log_result(cursor, mid, cid, o_cid, s_cid, 3, _tr_fmt(743, o_name=ctx.get_cat_display_name(o_cid)))  # Benutzeroberflächen-Dateien (SWF/GFX) definieren die Hauptfunktion; Beig...
 
             # --- BLOCK B: DUELLE GEGEN GAMEPLAY ---
             elif s_name == 'Gameplay':
@@ -3196,59 +3222,59 @@ def _step_objects_vs_systems(cursor, cat_map, cat_ids, ctx):
                     # Gameplay schlägt Beiwerk-Items (Bücher, Notizen, Trigger-Slates) per KO
                     if val_o >= (3 * val_s) and val_s < 5:
                         winner_cid = o_cid
-                        ctx.log_result(cursor, mid, cid, s_cid, o_cid, 4, f"Massevergleich Items vs. Gameplay: Dominante Beute-/Item-Sammlung ('Items': {val_o:.1f}) übertrifft minimale Gameplay-Zusätze ('Gameplay': {val_s:.1f}).")
+                        ctx.log_result(cursor, mid, cid, s_cid, o_cid, 4, _tr_fmt(744, val_o=val_o, val_s=val_s))  # Massevergleich Items vs. Gameplay: Dominante Beute-/Item-Sammlung ('Item...
                     else:
                         winner_cid = s_cid
-                        ctx.log_result(cursor, mid, cid, o_cid, s_cid, 3, "Gameplay-Mechaniken (Zauber, Perks, Alchemie) besitzen funktionale Priorität vor Beiwerk- und Trigger-Items (Bücher/Slates/Notizen).")
+                        ctx.log_result(cursor, mid, cid, o_cid, s_cid, 3, _tr(745))  # Gameplay-Mechaniken (Zauber, Perks, Alchemie) besitzen funktionale Prior...
 
                 elif o_name == 'Skins':
                     # Gameplay schlägt reine kosmetische Skins per KO
                     winner_cid = s_cid
-                    ctx.log_result(cursor, mid, cid, o_cid, s_cid, 3, "Spiellogik, Magie und Perks ('Gameplay') greifen tiefer in das Regelsystem als oberflächliche Ausrüstungs-Skins.")
+                    ctx.log_result(cursor, mid, cid, o_cid, s_cid, 3, _tr(746))  # Spiellogik, Magie und Perks ('Gameplay') greifen tiefer in das Regelsyst...
 
                 elif o_name == 'Crafting':
                     # Reiner Massevergleich Werkbankrezepte vs. Gameplay-Mechaniken
                     if val_o >= val_s:
                         winner_cid = o_cid
-                        ctx.log_result(cursor, mid, cid, s_cid, o_cid, 4, f"Massevergleich Crafting vs. Gameplay: Werkbank- und Herstellungsrezepte ('Crafting': {val_o:.1f}) übertreffen Gameplay-Mechaniken ('Gameplay': {val_s:.1f}).")
+                        ctx.log_result(cursor, mid, cid, s_cid, o_cid, 4, _tr_fmt(747, val_o=val_o, val_s=val_s))  # Massevergleich Crafting vs. Gameplay: Werkbank- und Herstellungsrezepte...
                     else:
                         winner_cid = s_cid
-                        ctx.log_result(cursor, mid, cid, o_cid, s_cid, 4, f"Massevergleich Gameplay vs. Crafting: Gameplay-Mechaniken ('Gameplay': {val_s:.1f}) übertreffen Herstellungsrezepte ('Crafting': {val_o:.1f}).")
+                        ctx.log_result(cursor, mid, cid, o_cid, s_cid, 4, _tr_fmt(748, val_s=val_s, val_o=val_o))  # Massevergleich Gameplay vs. Crafting: Gameplay-Mechaniken ('Gameplay': {...
 
                 elif o_name == 'Waffen':
                     if val_s >= (3 * val_o):
                         winner_cid = s_cid
-                        ctx.log_result(cursor, mid, cid, o_cid, s_cid, 4, f"Massevergleich Gameplay vs. Waffen: Dominantes Gameplay-System ('Gameplay': {val_s:.1f}) übertrifft Beigabe-Waffen ('Waffen': {val_o:.1f} x 3 = {3*val_o:.1f}).")
+                        ctx.log_result(cursor, mid, cid, o_cid, s_cid, 4, _tr_fmt(749, val_s=val_s, val_o=val_o, val_2=3 * val_o))  # Massevergleich Gameplay vs. Waffen: Dominantes Gameplay-System ('Gamepla...
                     else:
                         winner_cid = o_cid
-                        ctx.log_result(cursor, mid, cid, s_cid, o_cid, 3, "Eigenständige Handfeuerwaffen ('Waffen') besitzen Vorrang vor Gameplay-Zusatzmechaniken (LLO-Slot-Sicherheit).")
+                        ctx.log_result(cursor, mid, cid, s_cid, o_cid, 3, _tr(750))  # Eigenständige Handfeuerwaffen ('Waffen') besitzen Vorrang vor Gameplay-Z...
 
                 elif o_name == 'Kleidung':
                     if val_s >= (3 * val_o):
                         winner_cid = s_cid
-                        ctx.log_result(cursor, mid, cid, o_cid, s_cid, 4, f"Massevergleich Gameplay vs. Kleidung: Dominantes Gameplay-System ('Gameplay': {val_s:.1f}) übertrifft Beigabe-Kleidung ('Kleidung': {val_o:.1f} x 3 = {3*val_o:.1f}).")
+                        ctx.log_result(cursor, mid, cid, o_cid, s_cid, 4, _tr_fmt(751, val_s=val_s, val_o=val_o, val_2=3 * val_o))  # Massevergleich Gameplay vs. Kleidung: Dominantes Gameplay-System ('Gamep...
                     elif new_armo > 0 or armo > 0:
                         winner_cid = o_cid
-                        ctx.log_result(cursor, mid, cid, s_cid, o_cid, 3, "Eigenständige Kleidungs- und Rüstungssets ('Kleidung') besitzen Vorrang vor Gameplay-Zusatzmechaniken (LLO-Nahtbindung).")
+                        ctx.log_result(cursor, mid, cid, s_cid, o_cid, 3, _tr(752))  # Eigenständige Kleidungs- und Rüstungssets ('Kleidung') besitzen Vorrang...
                     else:
                         winner_cid = s_cid
-                        ctx.log_result(cursor, mid, cid, o_cid, s_cid, 4, f"Massevergleich Gameplay vs. Kleidung: 'Gameplay' ({val_s:.1f}) übertrifft 'Kleidung' ({val_o:.1f}).")
+                        ctx.log_result(cursor, mid, cid, o_cid, s_cid, 4, _tr_fmt(753, val_s=val_s, val_o=val_o))  # Massevergleich Gameplay vs. Kleidung: 'Gameplay' ({val_s:.1f}) übertriff...
 
                 elif o_name == 'Einrichtung':
                     if val_o >= val_s:
                         winner_cid = o_cid
-                        ctx.log_result(cursor, mid, cid, s_cid, o_cid, 4, f"Massevergleich Einrichtung vs. Gameplay: Einrichtungs- und Möbelobjekte ('Einrichtung': {val_o:.1f}) übertreffen Gameplay-Mechaniken ('Gameplay': {val_s:.1f}).")
+                        ctx.log_result(cursor, mid, cid, s_cid, o_cid, 4, _tr_fmt(754, val_o=val_o, val_s=val_s))  # Massevergleich Einrichtung vs. Gameplay: Einrichtungs- und Möbelobjekte...
                     else:
                         winner_cid = s_cid
-                        ctx.log_result(cursor, mid, cid, o_cid, s_cid, 4, f"Massevergleich Gameplay vs. Einrichtung: Gameplay-Mechaniken ('Gameplay': {val_s:.1f}) übertreffen Möbelobjekte ('Einrichtung': {val_o:.1f}).")
+                        ctx.log_result(cursor, mid, cid, o_cid, s_cid, 4, _tr_fmt(755, val_s=val_s, val_o=val_o))  # Massevergleich Gameplay vs. Einrichtung: Gameplay-Mechaniken ('Gameplay'...
 
                 elif o_name == 'Pflanzen':
                     if val_o >= val_s:
                         winner_cid = o_cid
-                        ctx.log_result(cursor, mid, cid, s_cid, o_cid, 4, f"Massevergleich Pflanzen vs. Gameplay: Flora-Objekte ('Pflanzen': {val_o:.1f}) übertreffen Gameplay-Mechaniken ('Gameplay': {val_s:.1f}).")
+                        ctx.log_result(cursor, mid, cid, s_cid, o_cid, 4, _tr_fmt(756, val_o=val_o, val_s=val_s))  # Massevergleich Pflanzen vs. Gameplay: Flora-Objekte ('Pflanzen': {val_o:...
                     else:
                         winner_cid = s_cid
-                        ctx.log_result(cursor, mid, cid, o_cid, s_cid, 4, f"Massevergleich Gameplay vs. Pflanzen: Gameplay-Mechaniken ('Gameplay': {val_s:.1f}) übertreffen Flora-Objekte ('Pflanzen': {val_o:.1f}).")
+                        ctx.log_result(cursor, mid, cid, o_cid, s_cid, 4, _tr_fmt(757, val_s=val_s, val_o=val_o))  # Massevergleich Gameplay vs. Pflanzen: Gameplay-Mechaniken ('Gameplay': {...
 
             if winner_cid is not None:
                 ctx.promote_winner(cursor, mid, cid, winner_cid, non_duel_ids)
@@ -3317,49 +3343,49 @@ def _step_objects_vs_actors(cursor, cat_map, cat_ids, ctx):
             if a_name == 'Begleiter':
                 if comp > 0 and armo < 10:
                     winner_cid = a_cid
-                    ctx.log_result(cursor, mid, cid, o_cid, a_cid, 3, f"Echter Begleiter ('NPC__KYWD_Companion': {comp}) sticht Beigabe-Objekte ('{o_name}': {val_o:.1f}) per Architektur-KO aus.")
+                    ctx.log_result(cursor, mid, cid, o_cid, a_cid, 3, _tr_fmt(758, comp=comp, o_name=ctx.get_cat_display_name(o_cid), val_o=val_o))  # Echter Begleiter ('NPC__KYWD_Companion': {comp}) sticht Beigabe-Objekte...
                 else:
                     if val_o >= (3 * val_a):
                         winner_cid = o_cid
-                        ctx.log_result(cursor, mid, cid, a_cid, o_cid, 4, f"Massevergleich {o_name} vs. Begleiter: Dominante Objekt-Sammlung ('{o_name}': {val_o:.1f}) übertrifft Begleiter ('Begleiter': {val_a:.1f}) um mindestens das 3-Fache.")
+                        ctx.log_result(cursor, mid, cid, a_cid, o_cid, 4, _tr_fmt(759, o_name=ctx.get_cat_display_name(o_cid), val_o=val_o, val_a=val_a))  # Massevergleich {o_name} vs. Begleiter: Dominante Objekt-Sammlung ('{o_na...
                     else:
                         winner_cid = a_cid
-                        ctx.log_result(cursor, mid, cid, o_cid, a_cid, 4, f"Massevergleich Begleiter vs. {o_name}: 'Begleiter' ({val_a:.1f}) behauptet sich gegen '{o_name}' ({val_o:.1f}) bei 3-facher Gewichtung.")
+                        ctx.log_result(cursor, mid, cid, o_cid, a_cid, 4, _tr_fmt(760, o_name=ctx.get_cat_display_name(o_cid), val_a=val_a, val_o=val_o))  # Massevergleich Begleiter vs. {o_name}: 'Begleiter' ({val_a:.1f}) behaupt...
 
             # --- BLOCK B: NPCS (HUMANOIDEN) VS. OBJEKTE ---
             elif a_name == 'NPCs':
                 # Absicherung: Reiner Dummy-Ausschluss (falls nicht bereits in Schritt 2 abgehandelt)
                 if real_npcs == 0:
                     winner_cid = o_cid
-                    ctx.log_result(cursor, mid, cid, a_cid, o_cid, 3, f"Alle {npc_total} NPC-Einträge sind leblos identifizierte Schaufensterpuppen oder Terminal-Dummies ('NPC__Dummy': {npc_dummy}); keine lebendigen Akteure vorhanden. '{o_name}' siegt per Architektur-KO.")
+                    ctx.log_result(cursor, mid, cid, a_cid, o_cid, 3, _tr_fmt(761, npc_total=npc_total, npc_dummy=npc_dummy, o_name=ctx.get_cat_display_name(o_cid)))  # Alle {npc_total} NPC-Einträge sind leblos identifizierte Schaufensterpup...
                 elif (armo > 0 or weap > 0 or cobj > 0 or furn > 0) and (armo + weap + cobj + furn) >= (3 * real_npcs):
                     # Echte Kleidung / Ausrüstung / Einrichtung übertrifft echte NPCs deutlich (Shop-Mannequins / Händler-Begleitung)
                     winner_cid = o_cid
-                    ctx.log_result(cursor, mid, cid, a_cid, o_cid, 3, f"Objekt-Kollektion ('{o_name}': {val_o:.1f}, ARMO: {armo}, COBJ: {cobj}, FURN: {furn}) übertrifft echte NPCs ({real_npcs} bereinigt) um mehr als das 3-Fache. Shop- und Mannequin-Dummies treten zurück.")
+                    ctx.log_result(cursor, mid, cid, a_cid, o_cid, 3, _tr_fmt(762, o_name=ctx.get_cat_display_name(o_cid), val_o=val_o, armo=armo, cobj=cobj, furn=furn, real_npcs=real_npcs))  # Objekt-Kollektion ('{o_name}': {val_o:.1f}, ARMO: {armo}, COBJ: {cobj},...
                 else:
                     if val_a >= val_o:
                         winner_cid = a_cid
-                        ctx.log_result(cursor, mid, cid, o_cid, a_cid, 4, f"Massevergleich NPCs vs. {o_name}: Echte NPC-Bevölkerung ('NPCs': {val_a:.1f}, {real_npcs} bereinigt) übertrifft '{o_name}' ({val_o:.1f}).")
+                        ctx.log_result(cursor, mid, cid, o_cid, a_cid, 4, _tr_fmt(763, o_name=ctx.get_cat_display_name(o_cid), val_a=val_a, real_npcs=real_npcs, val_o=val_o))  # Massevergleich NPCs vs. {o_name}: Echte NPC-Bevölkerung ('NPCs': {val_a:...
                     else:
                         winner_cid = o_cid
-                        ctx.log_result(cursor, mid, cid, a_cid, o_cid, 4, f"Massevergleich {o_name} vs. NPCs: '{o_name}' ({val_o:.1f}) übertrifft 'NPCs' ({val_a:.1f}).")
+                        ctx.log_result(cursor, mid, cid, a_cid, o_cid, 4, _tr_fmt(764, o_name=ctx.get_cat_display_name(o_cid), val_o=val_o, val_a=val_a))  # Massevergleich {o_name} vs. NPCs: '{o_name}' ({val_o:.1f}) übertrifft 'N...
 
             # --- BLOCK C: KREATUREN VS. OBJEKTE ---
             elif a_name == 'Kreaturen':
                 # Absicherung: Reiner Dummy-Ausschluss (falls nicht bereits in Schritt 2 abgehandelt)
                 if creat == 0 and real_npcs == 0:
                     winner_cid = o_cid
-                    ctx.log_result(cursor, mid, cid, a_cid, o_cid, 3, f"Keine echten Kreaturen vorhanden ('NPC__Dummy': {npc_dummy}); '{o_name}' siegt per Architektur-KO.")
+                    ctx.log_result(cursor, mid, cid, a_cid, o_cid, 3, _tr_fmt(765, npc_dummy=npc_dummy, o_name=ctx.get_cat_display_name(o_cid)))  # Keine echten Kreaturen vorhanden ('NPC__Dummy': {npc_dummy}); '{o_name}'...
                 elif (furn > 0 or cobj > 10) and (furn + cobj) >= (5 * max(1, creat)):
                     winner_cid = o_cid
-                    ctx.log_result(cursor, mid, cid, a_cid, o_cid, 3, f"Einrichtungs- und Werkbank-Strukturen ('{o_name}': {val_o:.1f}, FURN: {furn}, COBJ: {cobj}) übertreffen untergeordnete Hilfs-Kreaturen ('Kreaturen': {creat}).")
+                    ctx.log_result(cursor, mid, cid, a_cid, o_cid, 3, _tr_fmt(766, o_name=ctx.get_cat_display_name(o_cid), val_o=val_o, furn=furn, cobj=cobj, creat=creat))  # Einrichtungs- und Werkbank-Strukturen ('{o_name}': {val_o:.1f}, FURN: {f...
                 else:
                     if val_a >= val_o:
                         winner_cid = a_cid
-                        ctx.log_result(cursor, mid, cid, o_cid, a_cid, 4, f"Massevergleich Kreaturen vs. {o_name}: 'Kreaturen' ({val_a:.1f}) übertrifft '{o_name}' ({val_o:.1f}).")
+                        ctx.log_result(cursor, mid, cid, o_cid, a_cid, 4, _tr_fmt(767, o_name=ctx.get_cat_display_name(o_cid), val_a=val_a, val_o=val_o))  # Massevergleich Kreaturen vs. {o_name}: 'Kreaturen' ({val_a:.1f}) übertri...
                     else:
                         winner_cid = o_cid
-                        ctx.log_result(cursor, mid, cid, a_cid, o_cid, 4, f"Massevergleich {o_name} vs. Kreaturen: '{o_name}' ({val_o:.1f}) übertrifft 'Kreaturen' ({val_a:.1f}).")
+                        ctx.log_result(cursor, mid, cid, a_cid, o_cid, 4, _tr_fmt(768, o_name=ctx.get_cat_display_name(o_cid), val_o=val_o, val_a=val_a))  # Massevergleich {o_name} vs. Kreaturen: '{o_name}' ({val_o:.1f}) übertrif...
 
             if winner_cid is not None:
                 ctx.promote_winner(cursor, mid, cid, winner_cid, non_duel_ids)
@@ -3428,19 +3454,19 @@ def _step_objects_vs_world(cursor, cat_map, cat_ids, ctx):
             # --- BLOCK 1: POIs ---
             if w_cid == cat_map.get('POIs'):
                 winner_cid = w_cid
-                ctx.log_result(cursor, mid, cid, o_cid, w_cid, 3, "Dynamische POI-Systeme und Planeten-Verteilung besitzen Priorität vor Objekt-Inhalten.")
+                ctx.log_result(cursor, mid, cid, o_cid, w_cid, 3, _tr(769))  # Dynamische POI-Systeme und Planeten-Verteilung besitzen Priorität vor Ob...
 
             # --- BLOCK 2: AUSSENPOSTEN ---
             elif w_cid == cat_map.get('Außenposten'):
                 if cobj_op > 0 and o_name in ('Crafting', 'Einrichtung', 'Items', 'Pflanzen'):
                     winner_cid = w_cid
-                    ctx.log_result(cursor, mid, cid, o_cid, w_cid, 3, "Außenposten-Module und Werkbank-Strukturen besitzen Vorrang vor allgemeiner Einrichtung.")
+                    ctx.log_result(cursor, mid, cid, o_cid, w_cid, 3, _tr(770))  # Außenposten-Module und Werkbank-Strukturen besitzen Vorrang vor allgemei...
                 elif val_o >= (3 * val_w):
                     winner_cid = o_cid
-                    ctx.log_result(cursor, mid, cid, w_cid, o_cid, 4, f"Massevergleich {o_name} vs. Außenposten: Dominante Ausrüstung ('{o_name}': {val_o:.1f}) übertrifft Außenposten-Rezepte ({val_w:.1f}).")
+                    ctx.log_result(cursor, mid, cid, w_cid, o_cid, 4, _tr_fmt(771, o_name=ctx.get_cat_display_name(o_cid), val_o=val_o, val_w=val_w))  # Massevergleich {o_name} vs. Außenposten: Dominante Ausrüstung ('{o_name}...
                 else:
                     winner_cid = w_cid
-                    ctx.log_result(cursor, mid, cid, o_cid, w_cid, 4, f"Massevergleich Außenposten vs. {o_name}: Außenposten ({val_w:.1f}) übertrifft '{o_name}' ({val_o:.1f}).")
+                    ctx.log_result(cursor, mid, cid, o_cid, w_cid, 4, _tr_fmt(772, o_name=ctx.get_cat_display_name(o_cid), val_w=val_w, val_o=val_o))  # Massevergleich Außenposten vs. {o_name}: Außenposten ({val_w:.1f}) übert...
 
             # --- BLOCK 3: RÄUMLICHE WELTKATEGORIEN (SPIELERHEIME, STÄDTE, GEBÄUDE, UMGEBUNG) ---
             else:
@@ -3451,13 +3477,13 @@ def _step_objects_vs_world(cursor, cat_map, cat_ids, ctx):
 
                 if is_pure_helper:
                     winner_cid = o_cid
-                    ctx.log_result(cursor, mid, cid, w_cid, o_cid, 3, f"Mod-eigene Hilfsobjekte (Kisten/Werkbänke/Dummies, Helper-Ratio: {helper_ratio:.2f}) dienen rein der Übergabe von '{o_name}'. '{w_name}' tritt per Architektur-KO zurück.")
+                    ctx.log_result(cursor, mid, cid, w_cid, o_cid, 3, _tr_fmt(773, helper_ratio=helper_ratio, o_name=ctx.get_cat_display_name(o_cid), w_name=ctx.get_cat_display_name(w_cid)))  # Mod-eigene Hilfsobjekte (Kisten/Werkbänke/Dummies, Helper-Ratio: {helper...
                 elif o_name in ('Waffen', 'Kleidung', 'Skins') and val_o >= val_w:
                     winner_cid = o_cid
-                    ctx.log_result(cursor, mid, cid, w_cid, o_cid, 4, f"Massevergleich {o_name} vs. {w_name}: Dominante Ausrüstung ('{o_name}': {val_o:.1f}) übertrifft Raumeingriff ('{w_name}': {val_w:.1f}).")
+                    ctx.log_result(cursor, mid, cid, w_cid, o_cid, 4, _tr_fmt(774, o_name=ctx.get_cat_display_name(o_cid), w_name=ctx.get_cat_display_name(w_cid), val_o=val_o, val_w=val_w))  # Massevergleich {o_name} vs. {w_name}: Dominante Ausrüstung ('{o_name}':...
                 else:
                     winner_cid = w_cid
-                    ctx.log_result(cursor, mid, cid, o_cid, w_cid, 3, f"Echter baulicher/landschaftlicher Raumeingriff ('{w_name}') besitzt Vorrang vor Beigabe-Objekten ('{o_name}').")
+                    ctx.log_result(cursor, mid, cid, o_cid, w_cid, 3, _tr_fmt(775, w_name=ctx.get_cat_display_name(w_cid), o_name=ctx.get_cat_display_name(o_cid)))  # Echter baulicher/landschaftlicher Raumeingriff ('{w_name}') besitzt Vorr...
 
             if winner_cid is not None:
                 ctx.promote_winner(cursor, mid, cid, winner_cid, non_duel_ids)
@@ -3503,12 +3529,12 @@ def _step_character_vs_systems(cursor, cat_map, cat_ids, ctx):
             # 1. Gameplay vs. Charakter -> Gameplay gewinnt per Architektur-KO (Typ 3)
             if s_cid == cat_map.get('Gameplay'):
                 winner_cid = s_cid
-                ctx.log_result(cursor, mid, cid, c_cid, s_cid, 3, "Aktive Gameplay-Mechaniken (Fähigkeiten, Verzauberungen, Tränke/Chems oder Spielregeln) besitzen Vorrang vor reinem Charakter-Styling.")
+                ctx.log_result(cursor, mid, cid, c_cid, s_cid, 3, _tr(776))  # Aktive Gameplay-Mechaniken (Fähigkeiten, Verzauberungen, Tränke/Chems od...
 
             # 2. Tweaks, Sortierung, Interface vs. Charakter -> Charakter gewinnt per Architektur-KO (Typ 3)
             else:
                 winner_cid = c_cid
-                ctx.log_result(cursor, mid, cid, s_cid, c_cid, 3, f"Physische und visuelle Charakter-Morphologien ('{c_name}') besitzen Vorrang vor reinen Hilfssystemen ('{s_name}').")
+                ctx.log_result(cursor, mid, cid, s_cid, c_cid, 3, _tr_fmt(777, c_name=ctx.get_cat_display_name(c_cid), s_name=ctx.get_cat_display_name(s_cid)))  # Physische und visuelle Charakter-Morphologien ('{c_name}') besitzen Vorr...
 
             if winner_cid is not None:
                 ctx.promote_winner(cursor, mid, cid, winner_cid, non_duel_ids)
@@ -3558,28 +3584,28 @@ def _step_character_vs_actors(cursor, cat_map, cat_ids, ctx):
             # --- BLOCK A: BEGLEITER VS. CHARAKTER ---
             if a_name == 'Begleiter':
                 winner_cid = a_cid
-                ctx.log_result(cursor, mid, cid, c_cid, a_cid, 3, "Begleiter-Logik und KI besitzen funktionale Priorität vor Charakter-Styling; mitgelieferte Frisuren und Presets dienen der visuellen Gestaltung des Begleiters.")
+                ctx.log_result(cursor, mid, cid, c_cid, a_cid, 3, _tr(778))  # Begleiter-Logik und KI besitzen funktionale Priorität vor Charakter-Styl...
 
             # --- BLOCK B: NPCS VS. CHARAKTER ---
             elif a_name == 'NPCs':
                 if val_c >= (3 * val_a):
                     winner_cid = c_cid
-                    ctx.log_result(cursor, mid, cid, a_cid, c_cid, 4, f"Massevergleich Charakter vs. NPCs: Dominantes Charakter-Styling ('Charakter': {val_c:.1f}) übertrifft Welt-NPCs ('NPCs': {val_a:.1f} x 3 = {3*val_a:.1f}) um mindestens das 3-Fache.")
+                    ctx.log_result(cursor, mid, cid, a_cid, c_cid, 4, _tr_fmt(779, val_c=val_c, val_a=val_a, val_2=3 * val_a))  # Massevergleich Charakter vs. NPCs: Dominantes Charakter-Styling ('Charak...
                 else:
                     winner_cid = a_cid
-                    ctx.log_result(cursor, mid, cid, c_cid, a_cid, 4, f"Massevergleich NPCs vs. Charakter: Welt-NPCs und Bevölkerungs-Inhalte ('NPCs': {val_a:.1f}) behaupten sich gegen Charakter-Styling ('Charakter': {val_c:.1f}).")
+                    ctx.log_result(cursor, mid, cid, c_cid, a_cid, 4, _tr_fmt(780, val_a=val_a, val_c=val_c))  # Massevergleich NPCs vs. Charakter: Welt-NPCs und Bevölkerungs-Inhalte ('...
 
             # --- BLOCK C: KREATUREN VS. CHARAKTER ---
             elif a_name == 'Kreaturen':
                 if npc_creature == 0:
                     winner_cid = c_cid
-                    ctx.log_result(cursor, mid, cid, a_cid, c_cid, 3, "Keine eigenständigen Kreaturen-Akteure in der Spielwelt vorhanden ('NPC__KYWD_Creature': 0); der Rassen-Datensatz (RACE) dient rein als anatomisches Gerüst für den Spieler-Charaktereditor.")
+                    ctx.log_result(cursor, mid, cid, a_cid, c_cid, 3, _tr(781))  # Keine eigenständigen Kreaturen-Akteure in der Spielwelt vorhanden ('NPC_...
                 elif val_c >= (3 * val_a):
                     winner_cid = c_cid
-                    ctx.log_result(cursor, mid, cid, a_cid, c_cid, 4, f"Massevergleich Charakter vs. Kreaturen: Dominantes Charakter-Styling ('Charakter': {val_c:.1f}) übertrifft Kreaturen ('Kreaturen': {val_a:.1f} x 3 = {3*val_a:.1f}) um mindestens das 3-Fache.")
+                    ctx.log_result(cursor, mid, cid, a_cid, c_cid, 4, _tr_fmt(782, val_c=val_c, val_a=val_a, val_2=3 * val_a))  # Massevergleich Charakter vs. Kreaturen: Dominantes Charakter-Styling ('C...
                 else:
                     winner_cid = a_cid
-                    ctx.log_result(cursor, mid, cid, c_cid, a_cid, 3, f"Funktionale Spielwelt-Kreaturen und Alien-Fauna ('Kreaturen': {val_a:.1f}) besitzen funktionale Priorität vor Charakter-Styling.")
+                    ctx.log_result(cursor, mid, cid, c_cid, a_cid, 3, _tr_fmt(783, val_a=val_a))  # Funktionale Spielwelt-Kreaturen und Alien-Fauna ('Kreaturen': {val_a:.1f...
 
             if winner_cid is not None:
                 ctx.promote_winner(cursor, mid, cid, winner_cid, non_duel_ids)
@@ -3630,32 +3656,32 @@ def _step_character_vs_world(cursor, cat_map, cat_ids, ctx):
             # --- BLOCK A: FESTE RAUM-, GEOMETRIE- & WELT-KATEGORIEN (REINER ARCHITEKTUR-KO / TYP 3) ---
             if w_name == 'Städte':
                 winner_cid = w_cid
-                ctx.log_result(cursor, mid, cid, c_cid, w_cid, 3, "Städtische Zellen, PreVis-Daten und urbane Raumstrukturen ('Städte') besitzen absolute Ladeordnungs-Priorität vor Charakter-Styling.")
+                ctx.log_result(cursor, mid, cid, c_cid, w_cid, 3, _tr(784))  # Städtische Zellen, PreVis-Daten und urbane Raumstrukturen ('Städte') bes...
 
             elif w_name == 'Gebäude':
                 winner_cid = w_cid
-                ctx.log_result(cursor, mid, cid, c_cid, w_cid, 3, "Physische Bauwerke, Dungeons und NavMeshes ('Gebäude') besitzen funktionale Ladeordnungs-Priorität vor Charakter-Styling.")
+                ctx.log_result(cursor, mid, cid, c_cid, w_cid, 3, _tr(785))  # Physische Bauwerke, Dungeons und NavMeshes ('Gebäude') besitzen funktion...
 
             elif w_name == 'Spielerheime':
                 winner_cid = w_cid
-                ctx.log_result(cursor, mid, cid, c_cid, w_cid, 3, "Bewohnbare Domizile, Ladezonen und Domizil-Strukturen ('Spielerheime') besitzen funktionale Priorität vor Charakter-Styling.")
+                ctx.log_result(cursor, mid, cid, c_cid, w_cid, 3, _tr(786))  # Bewohnbare Domizile, Ladezonen und Domizil-Strukturen ('Spielerheime') b...
 
             elif w_name == 'POIs':
                 winner_cid = w_cid
-                ctx.log_result(cursor, mid, cid, c_cid, w_cid, 3, "Prozedurale Planeten-Generierungsblöcke und POI-Nodes ('POIs') besitzen fundamentale Engine-Priorität vor Charakter-Styling.")
+                ctx.log_result(cursor, mid, cid, c_cid, w_cid, 3, _tr(787))  # Prozedurale Planeten-Generierungsblöcke und POI-Nodes ('POIs') besitzen...
 
             elif w_name == 'Umgebung':
                 winner_cid = w_cid
-                ctx.log_result(cursor, mid, cid, c_cid, w_cid, 3, "Landschafts-, Biome-, Worldspace- und Wetteranpassungen ('Umgebung') besitzen funktionale Ladeordnungs-Priorität vor Charakter-Styling.")
+                ctx.log_result(cursor, mid, cid, c_cid, w_cid, 3, _tr(788))  # Landschafts-, Biome-, Worldspace- und Wetteranpassungen ('Umgebung') bes...
 
             # --- BLOCK B: WERKSTATT- & WORKSHOP-REZEPTE (AUSSENPOSTEN VS. CHARAKTER) ---
             elif w_name == 'Außenposten':
                 if val_c >= (3 * val_w):
                     winner_cid = c_cid
-                    ctx.log_result(cursor, mid, cid, w_cid, c_cid, 4, f"Massevergleich Charakter vs. Außenposten: Dominantes Charakter-Styling ('Charakter': {val_c:.1f}) übertrifft Außenposten-Rezepte ('Außenposten': {val_w:.1f} x 3 = {3*val_w:.1f}) um mindestens das 3-Fache.")
+                    ctx.log_result(cursor, mid, cid, w_cid, c_cid, 4, _tr_fmt(789, val_c=val_c, val_w=val_w, val_2=3 * val_w))  # Massevergleich Charakter vs. Außenposten: Dominantes Charakter-Styling (...
                 else:
                     winner_cid = w_cid
-                    ctx.log_result(cursor, mid, cid, c_cid, w_cid, 4, f"Massevergleich Außenposten vs. Charakter: Modulare Außenposten-Strukturen ('Außenposten': {val_w:.1f}) behaupten sich gegen Charakter-Styling ('Charakter': {val_c:.1f}).")
+                    ctx.log_result(cursor, mid, cid, c_cid, w_cid, 4, _tr_fmt(790, val_w=val_w, val_c=val_c))  # Massevergleich Außenposten vs. Charakter: Modulare Außenposten-Strukture...
 
             if winner_cid is not None:
                 ctx.promote_winner(cursor, mid, cid, winner_cid, non_duel_ids)
@@ -3702,15 +3728,15 @@ def _step_actors_vs_systems(cursor, cat_map, cat_ids, ctx):
 
             if s_name == 'Gameplay':
                 if a_name == 'Begleiter':
-                    ctx.log_result(cursor, mid, cid, s_cid, a_cid, 3, "Begleiter-Logik, KI und Dialoge besitzen funktionale Ladeordnungs-Priorität (LLO Pos 15) vor Gameplay-Mechaniken; mitgelieferte Perks/Spells dienen als Begleiter-Fähigkeiten.")
+                    ctx.log_result(cursor, mid, cid, s_cid, a_cid, 3, _tr(791))  # Begleiter-Logik, KI und Dialoge besitzen funktionale Ladeordnungs-Priori...
                 elif a_name == 'NPCs':
-                    ctx.log_result(cursor, mid, cid, s_cid, a_cid, 3, "Humanoide Nicht-Spieler-Charaktere ('NPCs') mit KI, Sprachausgabe und Platzierung besitzen funktionale Priorität (LLO Pos 14) vor allgemeinen Gameplay-Mechaniken.")
+                    ctx.log_result(cursor, mid, cid, s_cid, a_cid, 3, _tr(792))  # Humanoide Nicht-Spieler-Charaktere ('NPCs') mit KI, Sprachausgabe und Pl...
                 elif a_name == 'Kreaturen':
-                    ctx.log_result(cursor, mid, cid, s_cid, a_cid, 3, "Spielwelt-Kreaturen, Monster und Alien-Fauna ('Kreaturen') besitzen funktionale Priorität (LLO Pos 16) vor allgemeinen Gameplay-Mechaniken; Angriffszauber und Effekte dienen als Kreaturen-Fähigkeiten.")
+                    ctx.log_result(cursor, mid, cid, s_cid, a_cid, 3, _tr(793))  # Spielwelt-Kreaturen, Monster und Alien-Fauna ('Kreaturen') besitzen funk...
                 else:
-                    ctx.log_result(cursor, mid, cid, s_cid, a_cid, 3, f"Lebendige Spielwelt-Akteure ('{a_name}') besitzen funktionale Priorität vor allgemeinen Gameplay-Mechaniken ('{s_name}').")
+                    ctx.log_result(cursor, mid, cid, s_cid, a_cid, 3, _tr_fmt(794, a_name=ctx.get_cat_display_name(a_cid), s_name=ctx.get_cat_display_name(s_cid)))  # Lebendige Spielwelt-Akteure ('{a_name}') besitzen funktionale Priorität...
             else:
-                ctx.log_result(cursor, mid, cid, s_cid, a_cid, 3, f"Lebendige Spielwelt-Akteure ('{a_name}') mit KI-Paketen und Physis besitzen funktionale Priorität vor reinen Hilfssystemen ('{s_name}').")
+                ctx.log_result(cursor, mid, cid, s_cid, a_cid, 3, _tr_fmt(795, a_name=ctx.get_cat_display_name(a_cid), s_name=ctx.get_cat_display_name(s_cid)))  # Lebendige Spielwelt-Akteure ('{a_name}') mit KI-Paketen und Physis besit...
 
             if winner_cid is not None:
                 ctx.promote_winner(cursor, mid, cid, winner_cid, non_duel_ids)
@@ -3765,38 +3791,38 @@ def _step_actors_vs_world(cursor, cat_map, cat_ids, ctx):
             # --- BLOCK A: FESTE RAUM-, GEOMETRIE- & WELT-KATEGORIEN (REINER ARCHITEKTUR-KO / TYP 3) ---
             if w_name == 'Städte':
                 winner_cid = w_cid
-                ctx.log_result(cursor, mid, cid, a_cid, w_cid, 3, f"Städtische Zellen, PreVis-Daten und urbane Raumstrukturen ('Städte') besitzen absolute Ladeordnungs-Priorität (LLO Pos 06) vor platzierten Akteuren ('{a_name}').")
+                ctx.log_result(cursor, mid, cid, a_cid, w_cid, 3, _tr_fmt(796, a_name=ctx.get_cat_display_name(a_cid)))  # Städtische Zellen, PreVis-Daten und urbane Raumstrukturen ('Städte') bes...
 
             elif w_name == 'Gebäude':
                 winner_cid = w_cid
-                ctx.log_result(cursor, mid, cid, a_cid, w_cid, 3, f"Physische Bauwerke, Dungeons und NavMeshes ('Gebäude') besitzen funktionale Ladeordnungs-Priorität (LLO Pos 07) vor platzierten Akteuren ('{a_name}').")
+                ctx.log_result(cursor, mid, cid, a_cid, w_cid, 3, _tr_fmt(797, a_name=ctx.get_cat_display_name(a_cid)))  # Physische Bauwerke, Dungeons und NavMeshes ('Gebäude') besitzen funktion...
 
             elif w_name == 'Spielerheime':
                 winner_cid = w_cid
-                ctx.log_result(cursor, mid, cid, a_cid, w_cid, 3, f"Bewohnbare Domizile, Ladezonen und Domizil-Strukturen ('Spielerheime') besitzen funktionale Priorität (LLO Pos 08) vor platzierten Akteuren ('{a_name}').")
+                ctx.log_result(cursor, mid, cid, a_cid, w_cid, 3, _tr_fmt(798, a_name=ctx.get_cat_display_name(a_cid)))  # Bewohnbare Domizile, Ladezonen und Domizil-Strukturen ('Spielerheime') b...
 
             elif w_name == 'POIs':
                 winner_cid = w_cid
-                ctx.log_result(cursor, mid, cid, a_cid, w_cid, 3, f"Prozedurale Planeten-Generierungsblöcke und POI-Nodes ('POIs') besitzen fundamentale Engine-Priorität (LLO Pos 11) vor Akteuren ('{a_name}').")
+                ctx.log_result(cursor, mid, cid, a_cid, w_cid, 3, _tr_fmt(799, a_name=ctx.get_cat_display_name(a_cid)))  # Prozedurale Planeten-Generierungsblöcke und POI-Nodes ('POIs') besitzen...
 
             elif w_name == 'Umgebung':
                 winner_cid = w_cid
-                ctx.log_result(cursor, mid, cid, a_cid, w_cid, 3, f"Landschafts-, Biome-, Worldspace- und Wetteranpassungen ('Umgebung') besitzen funktionale Ladeordnungs-Priorität (LLO Pos 05) vor platzierten Akteuren ('{a_name}').")
+                ctx.log_result(cursor, mid, cid, a_cid, w_cid, 3, _tr_fmt(800, a_name=ctx.get_cat_display_name(a_cid)))  # Landschafts-, Biome-, Worldspace- und Wetteranpassungen ('Umgebung') bes...
 
             # --- BLOCK B: WERKSTATT- & WORKSHOP-REZEPTE (AUSSENPOSTEN VS. AKTEURE) ---
             elif w_name == 'Außenposten':
                 if a_name == 'Begleiter':
                     winner_cid = a_cid
-                    ctx.log_result(cursor, mid, cid, w_cid, a_cid, 3, "Begleiter-Logik, KI und Dialoge besitzen funktionale Ladeordnungs-Priorität (LLO Pos 15) vor Außenposten-Baurezepten (LLO Pos 09).")
+                    ctx.log_result(cursor, mid, cid, w_cid, a_cid, 3, _tr(801))  # Begleiter-Logik, KI und Dialoge besitzen funktionale Ladeordnungs-Priori...
                 elif val_a >= (3 * val_w):
                     winner_cid = a_cid
-                    ctx.log_result(cursor, mid, cid, w_cid, a_cid, 4, f"Massevergleich {a_name} vs. Außenposten: Dominante Akteur-Inhalte ('{a_name}': {val_a:.1f}) übertreffen Außenposten-Rezepte ('Außenposten': {val_w:.1f} x 3 = {3*val_w:.1f}) um mindestens das 3-Fache.")
+                    ctx.log_result(cursor, mid, cid, w_cid, a_cid, 4, _tr_fmt(802, a_name=ctx.get_cat_display_name(a_cid), val_a=val_a, val_w=val_w, val_3=3 * val_w))  # Massevergleich {a_name} vs. Außenposten: Dominante Akteur-Inhalte ('{a_n...
                 elif cobj_op > 0:
                     winner_cid = w_cid
-                    ctx.log_result(cursor, mid, cid, a_cid, w_cid, 3, f"Modulare Außenposten-Bausysteme (Habs, Wohnmodule und Extraktoren, LLO Pos 09) bilden das tragende Baufundament vor platzierten Akteuren ('{a_name}', LLO Pos 14/16).")
+                    ctx.log_result(cursor, mid, cid, a_cid, w_cid, 3, _tr_fmt(803, a_name=ctx.get_cat_display_name(a_cid)))  # Modulare Außenposten-Bausysteme (Habs, Wohnmodule und Extraktoren, LLO P...
                 else:
                     winner_cid = w_cid
-                    ctx.log_result(cursor, mid, cid, a_cid, w_cid, 4, f"Massevergleich Außenposten vs. {a_name}: Außenposten-Strukturen ('Außenposten': {val_w:.1f}) behaupten sich gegen Beigabe-Akteure ('{a_name}': {val_a:.1f}).")
+                    ctx.log_result(cursor, mid, cid, a_cid, w_cid, 4, _tr_fmt(804, a_name=ctx.get_cat_display_name(a_cid), val_w=val_w, val_a=val_a))  # Massevergleich Außenposten vs. {a_name}: Außenposten-Strukturen ('Außenp...
 
             if winner_cid is not None:
                 ctx.promote_winner(cursor, mid, cid, winner_cid, non_duel_ids)
@@ -3850,30 +3876,30 @@ def _step_systems_vs_world(cursor, cat_map, cat_ids, ctx):
             # --- BLOCK A: FESTE RAUM-, GEOMETRIE- & WELT-KATEGORIEN (REINER ARCHITEKTUR-KO / TYP 3) ---
             if w_name == 'Umgebung':
                 winner_cid = w_cid
-                ctx.log_result(cursor, mid, cid, s_cid, w_cid, 3, f"Landschafts-, Biome-, Worldspace- und Wetteranpassungen ('Umgebung') besitzen fundamentale Ladeordnungs-Priorität (LLO Pos 05) vor System- und Gameplay-Mechaniken ('{s_name}').")
+                ctx.log_result(cursor, mid, cid, s_cid, w_cid, 3, _tr_fmt(805, s_name=ctx.get_cat_display_name(s_cid)))  # Landschafts-, Biome-, Worldspace- und Wetteranpassungen ('Umgebung') bes...
 
             elif w_name == 'Städte':
                 winner_cid = w_cid
-                ctx.log_result(cursor, mid, cid, s_cid, w_cid, 3, f"Städtische Zellen, PreVis-Daten und urbane Raumstrukturen ('Städte') besitzen absolute Ladeordnungs-Priorität (LLO Pos 06) vor System- und Gameplay-Mechaniken ('{s_name}').")
+                ctx.log_result(cursor, mid, cid, s_cid, w_cid, 3, _tr_fmt(806, s_name=ctx.get_cat_display_name(s_cid)))  # Städtische Zellen, PreVis-Daten und urbane Raumstrukturen ('Städte') bes...
 
             elif w_name == 'Gebäude':
                 winner_cid = w_cid
-                ctx.log_result(cursor, mid, cid, s_cid, w_cid, 3, f"Physische Bauwerke, Dungeons und NavMeshes ('Gebäude') besitzen funktionale Ladeordnungs-Priorität (LLO Pos 07) vor System- und Gameplay-Mechaniken ('{s_name}').")
+                ctx.log_result(cursor, mid, cid, s_cid, w_cid, 3, _tr_fmt(807, s_name=ctx.get_cat_display_name(s_cid)))  # Physische Bauwerke, Dungeons und NavMeshes ('Gebäude') besitzen funktion...
 
             elif w_name == 'Spielerheime':
                 winner_cid = w_cid
-                ctx.log_result(cursor, mid, cid, s_cid, w_cid, 3, f"Bewohnbare Domizile, Ladezonen und Domizil-Strukturen ('Spielerheime') besitzen funktionale Priorität (LLO Pos 08) vor System- und Gameplay-Mechaniken ('{s_name}').")
+                ctx.log_result(cursor, mid, cid, s_cid, w_cid, 3, _tr_fmt(808, s_name=ctx.get_cat_display_name(s_cid)))  # Bewohnbare Domizile, Ladezonen und Domizil-Strukturen ('Spielerheime') b...
 
             elif w_name == 'POIs':
                 winner_cid = w_cid
-                ctx.log_result(cursor, mid, cid, s_cid, w_cid, 3, f"Prozedurale Planeten-Generierungsblöcke und POI-Nodes ('POIs') besitzen fundamentale Engine-Priorität (LLO Pos 11) vor System- und Gameplay-Mechaniken ('{s_name}').")
+                ctx.log_result(cursor, mid, cid, s_cid, w_cid, 3, _tr_fmt(809, s_name=ctx.get_cat_display_name(s_cid)))  # Prozedurale Planeten-Generierungsblöcke und POI-Nodes ('POIs') besitzen...
 
             # --- BLOCK B & C: AUSSENPOSTEN VS. SYSTEME ---
             elif w_name == 'Außenposten':
                 # Block B: Außenposten vs. Hilfssysteme (Tweaks, Sortierung, Interface)
                 if s_name in ('Tweaks', 'Sortierung', 'Interface'):
                     winner_cid = w_cid
-                    ctx.log_result(cursor, mid, cid, s_cid, w_cid, 3, f"Modulare Außenposten-Bausysteme (LLO Pos 09) bilden handfeste Inhaltskomponenten vor passiven Einstellungen oder Menüs ('{s_name}', LLO Pos 21-23).")
+                    ctx.log_result(cursor, mid, cid, s_cid, w_cid, 3, _tr_fmt(810, s_name=ctx.get_cat_display_name(s_cid)))  # Modulare Außenposten-Bausysteme (LLO Pos 09) bilden handfeste Inhaltskom...
 
                 # Block C: Außenposten vs. Gameplay
                 elif s_name == 'Gameplay':
@@ -3893,12 +3919,12 @@ def _step_systems_vs_world(cursor, cat_map, cat_ids, ctx):
                     # Stufe 1: Bauliche Schnittstellen-Erkennung (Typ 3 für Gameplay)
                     if (core_gp >= 2 or (core_gp > 0 and glob >= 5)) and cobj_op <= 5:
                         winner_cid = s_cid
-                        ctx.log_result(cursor, mid, cid, w_cid, s_cid, 3, f"Aktive Gameplay-Spiellogik (Kern-Score: {core_gp}, Globals: {glob}) dominiert; Außenposten-Rezepte ({cobj_op}) dienen ausschließlich als bauliche Übergabe-Schnittstelle (Dispenser).")
+                        ctx.log_result(cursor, mid, cid, w_cid, s_cid, 3, _tr_fmt(811, core_gp=core_gp, glob=glob, cobj_op=cobj_op))  # Aktive Gameplay-Spiellogik (Kern-Score: {core_gp}, Globals: {glob}) domi...
 
                     # Stufe 2: Dominantes Werkstatt-Bausystem (Typ 3 für Außenposten)
                     elif (cobj_op > 15 or cobj_heavy >= 5) and core_gp <= 2:
                         winner_cid = w_cid
-                        ctx.log_result(cursor, mid, cid, s_cid, w_cid, 3, f"Modulare Außenposten-Bausysteme (Rezepte: {cobj_op}, Heavy: {cobj_heavy}) bilden das tragende Baufundament (LLO Pos 09); minimale Gameplay-Elemente (Kern: {core_gp}) dienen als Freischalt-Bedingungen.")
+                        ctx.log_result(cursor, mid, cid, s_cid, w_cid, 3, _tr_fmt(812, cobj_op=cobj_op, cobj_heavy=cobj_heavy, core_gp=core_gp))  # Modulare Außenposten-Bausysteme (Rezepte: {cobj_op}, Heavy: {cobj_heavy}...
 
                     # Stufe 3: Gewichteter Massevergleich für Hybriden (Typ 4)
                     else:
@@ -3906,10 +3932,10 @@ def _step_systems_vs_world(cursor, cat_map, cat_ids, ctx):
                         score_op = float(val_w)
                         if score_gp >= score_op:
                             winner_cid = s_cid
-                            ctx.log_result(cursor, mid, cid, w_cid, s_cid, 4, f"Massevergleich Gameplay vs. Außenposten: Gewichtete Systemlogik ('Gameplay': {score_gp:.1f} [Kern: {core_gp} x 3 + ALCH: {alch}]) übertrifft Außenposten-Strukturen ('Außenposten': {score_op:.1f}).")
+                            ctx.log_result(cursor, mid, cid, w_cid, s_cid, 4, _tr_fmt(813, score_gp=score_gp, core_gp=core_gp, alch=alch, score_op=score_op))  # Massevergleich Gameplay vs. Außenposten: Gewichtete Systemlogik ('Gamepl...
                         else:
                             winner_cid = w_cid
-                            ctx.log_result(cursor, mid, cid, s_cid, w_cid, 4, f"Massevergleich Außenposten vs. Gameplay: Außenposten-Strukturen ('Außenposten': {score_op:.1f}) übertreffen gewichtete Systemlogik ('Gameplay': {score_gp:.1f} [Kern: {core_gp} x 3 + ALCH: {alch}]).")
+                            ctx.log_result(cursor, mid, cid, s_cid, w_cid, 4, _tr_fmt(814, score_op=score_op, score_gp=score_gp, core_gp=core_gp, alch=alch))  # Massevergleich Außenposten vs. Gameplay: Außenposten-Strukturen ('Außenp...
 
             if winner_cid is not None:
                 ctx.promote_winner(cursor, mid, cid, winner_cid, non_duel_ids)
@@ -3990,36 +4016,36 @@ def _step_inheritance(cursor, cat_map, cat_ids, ctx):
 
 # Zentrale, lückenlose Pipeline-Definition mit dynamischer Stufenverwaltung
 PIPELINE_STEPS = [
-    (1, "Ausschlussregeln (Rohdaten)", _step_exclusions),
-    (2, "Ausschlussregeln (Dummies & Hilfsobjekte)", _step_dummy_exclusions),
-    (3, "Priorität BGS", _step_bgs),
-    (4, "Priorität Bugfix", _step_bugfix),
-    (5, "Priorität Overhaul", _step_overhaul),
-    (6, "Priorität Quest", _step_quest),
-    (7, "Gewinner Gruppe Welt-Mods", _step_world_cascade),
-    (8, "Gewinner Gruppe Objekt-Mods", _step_objects),
-    (9, "Gewinner Gruppe Sensorik", _step_sensory),
-    (10, "Gewinner Gruppe Akteure", _step_actors),
-    (11, "Gewinner Gruppe Systeme", _step_systems),
-    (12, "Gewinner Gruppe Transport", _step_transport),
-    (13, "Echte Remover-Mods", _step_remover),
-    (14, "Vorrang Inhalt vor Sensorik", _step_sensory_override),
-    (15, "Gruppenduell Transport vs. Objekte", _step_transport_vs_objects),
-    (16, "Gruppenduell Transport vs. Charakter", _step_transport_vs_character),
-    (17, "Gruppenduell Transport vs. Systeme", _step_transport_vs_systems),
-    (18, "Gruppenduell Transport vs. Akteure", _step_transport_vs_actors),
-    (19, "Gruppenduell Transport vs. Welt", _step_transport_vs_world),
-    (20, "Gruppenduell Objekte vs. Charakter", _step_objects_vs_character),
-    (21, "Gruppenduell Objekte vs. Systeme", _step_objects_vs_systems),
-    (22, "Gruppenduell Objekte vs. Akteure", _step_objects_vs_actors),
-    (23, "Gruppenduell Objekte vs. Welt", _step_objects_vs_world),
-    (24, "Gruppenduell Charakter vs. Systeme", _step_character_vs_systems),
-    (25, "Gruppenduell Charakter vs. Akteure", _step_character_vs_actors),
-    (26, "Gruppenduell Charakter vs. Welt", _step_character_vs_world),
-    (27, "Gruppenduell Akteure vs. Systeme", _step_actors_vs_systems),
-    (28, "Gruppenduell Akteure vs. Welt", _step_actors_vs_world),
-    (29, "Gruppenduell Systeme vs. Welt", _step_systems_vs_world),
-    (30, "Kategorie-Vererbung (Inheritance)", _step_inheritance),
+    (1, 551, _step_exclusions),  # Ausschlussregeln (Rohdaten)
+    (2, 552, _step_dummy_exclusions),  # Ausschlussregeln (Dummies & Hilfsobjekte)
+    (3, 553, _step_bgs),  # Priorität BGS
+    (4, 554, _step_bugfix),  # Priorität Bugfix
+    (5, 555, _step_overhaul),  # Priorität Overhaul
+    (6, 556, _step_quest),  # Priorität Quest
+    (7, 557, _step_world_cascade),  # Gewinner Gruppe Welt-Mods
+    (8, 558, _step_objects),  # Gewinner Gruppe Objekt-Mods
+    (9, 559, _step_sensory),  # Gewinner Gruppe Sensorik
+    (10, 560, _step_actors),  # Gewinner Gruppe Akteure
+    (11, 561, _step_systems),  # Gewinner Gruppe Systeme
+    (12, 562, _step_transport),  # Gewinner Gruppe Transport
+    (13, 563, _step_remover),  # Echte Remover-Mods
+    (14, 564, _step_sensory_override),  # Vorrang Inhalt vor Sensorik
+    (15, 565, _step_transport_vs_objects),  # Gruppenduell Transport vs. Objekte
+    (16, 566, _step_transport_vs_character),  # Gruppenduell Transport vs. Charakter
+    (17, 567, _step_transport_vs_systems),  # Gruppenduell Transport vs. Systeme
+    (18, 568, _step_transport_vs_actors),  # Gruppenduell Transport vs. Akteure
+    (19, 569, _step_transport_vs_world),  # Gruppenduell Transport vs. Welt
+    (20, 570, _step_objects_vs_character),  # Gruppenduell Objekte vs. Charakter
+    (21, 571, _step_objects_vs_systems),  # Gruppenduell Objekte vs. Systeme
+    (22, 572, _step_objects_vs_actors),  # Gruppenduell Objekte vs. Akteure
+    (23, 573, _step_objects_vs_world),  # Gruppenduell Objekte vs. Welt
+    (24, 574, _step_character_vs_systems),  # Gruppenduell Charakter vs. Systeme
+    (25, 575, _step_character_vs_actors),  # Gruppenduell Charakter vs. Akteure
+    (26, 576, _step_character_vs_world),  # Gruppenduell Charakter vs. Welt
+    (27, 577, _step_actors_vs_systems),  # Gruppenduell Akteure vs. Systeme
+    (28, 578, _step_actors_vs_world),  # Gruppenduell Akteure vs. Welt
+    (29, 579, _step_systems_vs_world),  # Gruppenduell Systeme vs. Welt
+    (30, 580, _step_inheritance),  # Kategorie-Vererbung (Inheritance)
 ]
 
 
@@ -4031,7 +4057,6 @@ def run_classifier(log_signal=None):
     write_log_header(CATEGORY_CLASSIFIER_LOG_FILE, "Starfield_LOH_Category_Classifier")
 
     main_log = logging.getLogger("Starfield_LOH")
-    main_log.info(f"Prozess 'Category LOH Classifier' gestartet. Detailliertes Protokoll: {CATEGORY_CLASSIFIER_LOG_FILE}")
 
     def log_msg(msg):
         file_logger.info(msg)
@@ -4041,231 +4066,239 @@ def run_classifier(log_signal=None):
             log_signal(msg)
         else:
             print(msg)
-            
-    conn = None
-    start_dt = datetime.now()
-    record_script_start("Category_LOH_Classifier.py", start_dt)
-    try:
-        log_msg("--- Category LOH Classifier Durchlauf gestartet ---")
-        conn = get_db_connection()
-        conn.row_factory = sqlite3.Row
-        enable_db_performance_mode(conn)
-        set_foreign_keys(conn, False)
-        cursor = conn.cursor()
+
+    with ScopedTranslations(["Category_LOH_Classifier", "tbl_Categories_LOH"]) as tr_c:
+        _scoped_tr_local.tr = tr_c
+        conn = None
+        start_dt = datetime.now()
+        record_script_start("Category_LOH_Classifier.py", start_dt)
+        try:
+            main_log.info(tr_c.tr_fmt(581, log_file=CATEGORY_CLASSIFIER_LOG_FILE))  # Prozess 'Category LOH Classifier' gestartet
+            log_msg(tr_c.tr(584))  # --- Category LOH Classifier Durchlauf gestartet ---
+            conn = get_db_connection()
+            conn.row_factory = sqlite3.Row
+            enable_db_performance_mode(conn)
+            set_foreign_keys(conn, False)
+            cursor = conn.cursor()
+
+            # 1. Dynamisches Laden der Categories_LOH IDs und Namen sortiert nach Position
+            log_msg(tr_c.tr(585))  # Lade Kategorien aus Categories_LOH sortiert nach Position...
+            cursor.execute("""
+                SELECT c.ID, t.Content AS Name, c.ID_Node
+                FROM Categories_LOH c
+                JOIN LOH_Languages_Translations t ON c.ID_Node = t.ID_Node AND t.ID_Language = 1
+                ORDER BY c.Position
+            """)
+            cat_rows = cursor.fetchall()
+            cat_ids = [row[0] for row in cat_rows]
+            cat_map = {row[1]: row[0] for row in cat_rows}
+            cat_names = {row[0]: tr_c.tr(row[2]) for row in cat_rows}
+
+            # 1b. Berechnungen in die statische Tabelle Components_References_Base einfrieren
+            log_msg(tr_c.tr(586))  # Berechne Basis-Referenzen und friere diese in 'Components_References_Base' ein...
+            cursor.execute("DELETE FROM Components_References_Base;")
+            cursor.execute("INSERT INTO Components_References_Base SELECT * FROM View_Components_References_Base;")
+
+            # 1c. Ergebnistabelle LoadOrder_Classifier_Results leeren
+            log_msg(tr_c.tr(587))  # Leere Tabelle 'LoadOrder_Classifier_Results'...
+            cursor.execute("DELETE FROM LoadOrder_Classifier_Results;")
+
+            # 2. Löschen und Neu-Erstellen der Tabelle LoadOrder_Classifier_Matrix
+            log_msg(tr_c.tr(588))  # Erstelle Tabelle LoadOrder_Classifier_Matrix neu...
+            cursor.execute("DROP TABLE IF EXISTS LoadOrder_Classifier_Matrix")
+
+            columns_sql = ", ".join([f'"{cat_id}" INTEGER DEFAULT 1' for cat_id in cat_ids])
+            create_table_sql = f"""
+                CREATE TABLE LoadOrder_Classifier_Matrix (
+                    Mod_ID INTEGER,
+                    Component_ID INTEGER,
+                    {columns_sql},
+                    PRIMARY KEY (Mod_ID, Component_ID),
+                    FOREIGN KEY(Mod_ID) REFERENCES Mods(ID) ON DELETE CASCADE,
+                    FOREIGN KEY(Component_ID) REFERENCES Components(ID) ON DELETE CASCADE
+                )
+            """
+            cursor.execute(create_table_sql)
+
+            # Zurücksetzen aller Klassifizierungen vor dem Durchlauf
+            log_msg(tr_c.tr(589))  # Setze alte Klassifizierungen in der Datenbank (Mods) zurück...
+            cursor.execute("UPDATE Mods SET Category_LOH_Classifier = NULL, Category_LOH_Classifier_Sub = NULL")
         
-        # 1. Dynamisches Laden der Categories_LOH IDs und Namen sortiert nach Position
-        log_msg("-> Lade Kategorien aus Categories_LOH sortiert nach Position...")
-        cursor.execute("""
-            SELECT c.ID, t.Content AS Name
-            FROM Categories_LOH c
-            JOIN LOH_Languages_Translations t ON c.ID_Node = t.ID_Node AND t.ID_Language = 1
-            ORDER BY c.Position
-        """)
-        cat_rows = cursor.fetchall()
-        cat_ids = [row[0] for row in cat_rows]
-        cat_map = {row[1]: row[0] for row in cat_rows}
-        cat_names = {row[0]: row[1] for row in cat_rows}
+            # Initialer Zähler
+            cursor.execute("SELECT COUNT(*) FROM Mods WHERE State = 1")
+            total_installed_mods = cursor.fetchone()[0]
+            unresolved_count = total_installed_mods
+            success_count = 0
         
-        # 1b. Berechnungen in die statische Tabelle Components_References_Base einfrieren
-        log_msg("-> Berechne Basis-Referenzen und friere diese in 'Components_References_Base' ein...")
-        cursor.execute("DELETE FROM Components_References_Base;")
-        cursor.execute("INSERT INTO Components_References_Base SELECT * FROM View_Components_References_Base;")
-        
-        # 1c. Ergebnistabelle LoadOrder_Classifier_Results leeren
-        log_msg("-> Leere Tabelle 'LoadOrder_Classifier_Results'...")
-        cursor.execute("DELETE FROM LoadOrder_Classifier_Results;")
-        
-        # 2. Löschen und Neu-Erstellen der Tabelle LoadOrder_Classifier_Matrix
-        log_msg("-> Erstelle Tabelle LoadOrder_Classifier_Matrix neu...")
-        cursor.execute("DROP TABLE IF EXISTS LoadOrder_Classifier_Matrix")
-        
-        columns_sql = ", ".join([f'"{cat_id}" INTEGER DEFAULT 1' for cat_id in cat_ids])
-        create_table_sql = f"""
-            CREATE TABLE LoadOrder_Classifier_Matrix (
-                Mod_ID INTEGER,
-                Component_ID INTEGER,
-                {columns_sql},
-                PRIMARY KEY (Mod_ID, Component_ID),
-                FOREIGN KEY(Mod_ID) REFERENCES Mods(ID) ON DELETE CASCADE,
-                FOREIGN KEY(Component_ID) REFERENCES Components(ID) ON DELETE CASCADE
-            )
-        """
-        cursor.execute(create_table_sql)
-        
-        # Zurücksetzen aller Klassifizierungen vor dem Durchlauf
-        log_msg("-> Setze alte Klassifizierungen in der Datenbank (Mods) zurück...")
-        cursor.execute("UPDATE Mods SET Category_LOH_Classifier = NULL, Category_LOH_Classifier_Sub = NULL")
-        
-        # Initialer Zähler
-        cursor.execute("SELECT COUNT(*) FROM Mods WHERE State = 1")
-        total_installed_mods = cursor.fetchone()[0]
-        unresolved_count = total_installed_mods
-        success_count = 0
-        
-        # 3. Pipeline sequentiell über dynamische Stufen durchlaufen (Pass 1 - Gold-Turnier)
-        prev_level = 1
-        for step_id, step_name, step_func in PIPELINE_STEPS:
-            if unresolved_count == 0:
-                break
-            ctx = StepContext(
-                step_id=step_id,
-                step_name=step_name,
-                prev_level=prev_level,
-                curr_level=step_id,
-                log_msg_fn=log_msg,
-                cat_map=cat_map,
-                cat_ids=cat_ids
-            )
-            log_msg(f"\n-> Schritt {step_id}: {step_name} ({unresolved_count})...")
-            step_func(cursor, cat_map, cat_ids, ctx)
-
-            # NACH SCHRITT 2: Snapshot des unverfälschten Inhalts-Fingerabdrucks anlegen!
-            if step_id == 2:
-                cursor.execute("DROP TABLE IF EXISTS LoadOrder_Classifier_Matrix_Snapshot;")
-                cursor.execute("CREATE TABLE LoadOrder_Classifier_Matrix_Snapshot AS SELECT * FROM LoadOrder_Classifier_Matrix;")
-                log_msg("  [SNAPSHOT] Inhalts-Fingerabdruck nach Schritt 2 für Subklassifizierung gesichert.")
-
-            newly_assigned, unresolved_count = _evaluate_and_assign_classifications(
-                cursor, cat_ids, log_msg, step_name=f"Schritt {step_id}: {step_name}", cat_names=cat_names
-            )
-            success_count += newly_assigned
-            prev_level = step_id
-
-        # ==============================================================================
-        # 4. DURCHLAUF 2: SUBKLASSIFIZIERUNG (Category_LOH_Classifier_Sub)
-        # ==============================================================================
-        log_msg("\n================================================================================")
-        log_msg("--- Starte 2. Durchlauf: Ermittlung der Subkategorie (Category_LOH_Classifier_Sub) ---")
-        log_msg("================================================================================")
-
-        cursor.execute("DROP TABLE IF EXISTS LoadOrder_Classifier_Matrix_Sub;")
-        cursor.execute("CREATE TABLE LoadOrder_Classifier_Matrix_Sub AS SELECT * FROM LoadOrder_Classifier_Matrix_Snapshot;")
-
-        # Gold-Gewinner in der Sub-Matrix für jede klassifizierte Mod auf 0 sperren
-        cursor.execute("SELECT ID, Category_LOH_Classifier FROM Mods WHERE State = 1 AND Category_LOH_Classifier IS NOT NULL")
-        classified_mods = cursor.fetchall()
-        for m_row in classified_mods:
-            mid = m_row[0]
-            gold_id = m_row[1]
-            cursor.execute(f'UPDATE LoadOrder_Classifier_Matrix_Sub SET "{gold_id}" = 0 WHERE Mod_ID = ?', (mid,))
-
-        # Prüfung der verbleibenden aktiven Kategorien (> 0)
-        col_select = ", ".join([f'"{cat_id}"' for cat_id in cat_ids])
-        cursor.execute(f"SELECT Mod_ID, Component_ID, {col_select} FROM LoadOrder_Classifier_Matrix_Sub")
-        sub_rows = [dict(r) for r in cursor.fetchall()]
-
-        candidates_for_sub_pipeline = set()
-        sub_single_assigned = 0
-        mono_count = 0
-
-        for srow in sub_rows:
-            mid = srow['Mod_ID']
-            cid = srow['Component_ID']
-            pos_cats = [c for c in cat_ids if (srow.get(str(c)) or 0) > 0]
-
-            if len(pos_cats) == 0:
-                # Mono-Mod: keine sekundären Inhalte vorhanden
-                cursor.execute("UPDATE Mods SET Category_LOH_Classifier_Sub = NULL WHERE ID = ?", (mid,))
-                mono_count += 1
-            elif len(pos_cats) == 1:
-                # Genau eine zweite Kategorie verbleibt -> kampflose Zuweisung
-                silver_cat = pos_cats[0]
-                cursor.execute("UPDATE Mods SET Category_LOH_Classifier_Sub = ? WHERE ID = ?", (silver_cat, mid))
-                sub_single_assigned += 1
-            else:
-                candidates_for_sub_pipeline.add(mid)
-
-        log_msg(f"-> Ausgangslage für Subkategorisierung:")
-        log_msg(f"   - {mono_count} Mono-Mods (keine sekundären Inhalte, Sub = NULL).")
-        log_msg(f"   - {sub_single_assigned} Mods mit genau einer eindeutigen Subkategorie kampflos zugewiesen.")
-        log_msg(f"   - {len(candidates_for_sub_pipeline)} Hybrid-Mods mit mehreren Kandidaten starten in das Silber-Turnier.")
-
-        # Falls Hybrid-Kandidaten vorliegen: Pipeline ab Schritt 3 isoliert durchlaufen
-        if candidates_for_sub_pipeline:
-            prev_sub_level = 2
-            for step_id, step_name, step_func in PIPELINE_STEPS[2:]:
-                id_list_str = ", ".join(str(i) for i in candidates_for_sub_pipeline)
-                cursor.execute(f"""
-                    SELECT COUNT(DISTINCT ID) FROM Mods 
-                    WHERE State = 1 AND Category_LOH_Classifier IS NOT NULL 
-                      AND Category_LOH_Classifier_Sub IS NULL 
-                      AND ID IN ({id_list_str})
-                """)
-                rem_candidates = cursor.fetchone()[0] or 0
-                if rem_candidates == 0:
+            # 3. Pipeline sequentiell über dynamische Stufen durchlaufen (Pass 1 - Gold-Turnier)
+            prev_level = 1
+            for step_id, step_node_id, step_func in PIPELINE_STEPS:
+                if unresolved_count == 0:
                     break
-
-                ctx_sub = StepContext(
+                step_name = tr_c.tr(step_node_id)
+                ctx = StepContext(
                     step_id=step_id,
                     step_name=step_name,
-                    prev_level=prev_sub_level,
+                    prev_level=prev_level,
                     curr_level=step_id,
                     log_msg_fn=log_msg,
                     cat_map=cat_map,
                     cat_ids=cat_ids,
-                    is_sub_run=True,
-                    matrix_table="LoadOrder_Classifier_Matrix_Sub"
-                )
-                step_func(cursor, cat_map, cat_ids, ctx_sub)
-                _evaluate_and_assign_classifications(
-                    cursor, cat_ids, log_msg,
-                    step_name=f"Sub-Schritt {step_id}: {step_name}",
-                    target_column="Category_LOH_Classifier_Sub",
-                    matrix_table="LoadOrder_Classifier_Matrix_Sub",
-                    is_sub_run=True,
                     cat_names=cat_names
                 )
-                prev_sub_level = step_id
+                log_msg(tr_c.tr_fmt(590, step_id=step_id, step_name=step_name, unresolved_count=unresolved_count))  # Schritt {step_id}: {step_name} ({unresolved_count})...
+                step_func(cursor, cat_map, cat_ids, ctx)
 
-            # Option A: Kein Notpflaster / Fallback. Unentschiedene Hybride verbleiben mit Subkategorie NULL.
-            cursor.execute("""
-                SELECT m.ID, m.Name_Online, m.Name_ContentCatalog
-                FROM Mods m
-                WHERE m.State = 1 AND m.Category_LOH_Classifier IS NOT NULL AND m.Category_LOH_Classifier_Sub IS NULL
-            """)
-            unresolved_remaining = cursor.fetchall()
-            if unresolved_remaining:
-                log_msg(f"-> {len(unresolved_remaining)} Mods besitzen keine sekundären Merkmale oder blieben unentschieden (Sub = NULL).")
+                # NACH SCHRITT 2: Snapshot des unverfälschten Inhalts-Fingerabdrucks anlegen!
+                if step_id == 2:
+                    cursor.execute("DROP TABLE IF EXISTS LoadOrder_Classifier_Matrix_Snapshot;")
+                    cursor.execute("CREATE TABLE LoadOrder_Classifier_Matrix_Snapshot AS SELECT * FROM LoadOrder_Classifier_Matrix;")
+                    log_msg(tr_c.tr(591))  # [SNAPSHOT] Inhalts-Fingerabdruck nach Schritt 2 gesichert
 
-        # Temporäre Tabellen und Snapshot bereinigen
-        cursor.execute("DROP TABLE IF EXISTS LoadOrder_Classifier_Matrix_Snapshot;")
-        cursor.execute("DROP TABLE IF EXISTS LoadOrder_Classifier_Matrix_Sub;")
-        cursor.execute("DROP TABLE IF EXISTS Components_References_Matrix;")
+                newly_assigned, unresolved_count = _evaluate_and_assign_classifications(
+                    cursor, cat_ids, log_msg, step_name=tr_c.tr_fmt(605, step_id=step_id, step_name=step_name), cat_names=cat_names  # Schritt {step_id}: {step_name}
+                )
+                success_count += newly_assigned
+                prev_level = step_id
+
+            # ==============================================================================
+            # 4. DURCHLAUF 2: SUBKLASSIFIZIERUNG (Category_LOH_Classifier_Sub)
+            # ==============================================================================
+            log_msg("\n================================================================================")
+            log_msg(tr_c.tr(592))  # Starte 2. Durchlauf: Ermittlung der Subkategorie
+            log_msg("================================================================================")
+
+            cursor.execute("DROP TABLE IF EXISTS LoadOrder_Classifier_Matrix_Sub;")
+            cursor.execute("CREATE TABLE LoadOrder_Classifier_Matrix_Sub AS SELECT * FROM LoadOrder_Classifier_Matrix_Snapshot;")
+
+            # Gold-Gewinner in der Sub-Matrix für jede klassifizierte Mod auf 0 sperren
+            cursor.execute("SELECT ID, Category_LOH_Classifier FROM Mods WHERE State = 1 AND Category_LOH_Classifier IS NOT NULL")
+            classified_mods = cursor.fetchall()
+            for m_row in classified_mods:
+                mid = m_row[0]
+                gold_id = m_row[1]
+                cursor.execute(f'UPDATE LoadOrder_Classifier_Matrix_Sub SET "{gold_id}" = 0 WHERE Mod_ID = ?', (mid,))
+
+            # Prüfung der verbleibenden aktiven Kategorien (> 0)
+            col_select = ", ".join([f'"{cat_id}"' for cat_id in cat_ids])
+            cursor.execute(f"SELECT Mod_ID, Component_ID, {col_select} FROM LoadOrder_Classifier_Matrix_Sub")
+            sub_rows = [dict(r) for r in cursor.fetchall()]
+
+            candidates_for_sub_pipeline = set()
+            sub_single_assigned = 0
+            mono_count = 0
+
+            for srow in sub_rows:
+                mid = srow['Mod_ID']
+                cid = srow['Component_ID']
+                pos_cats = [c for c in cat_ids if (srow.get(str(c)) or 0) > 0]
+
+                if len(pos_cats) == 0:
+                    # Mono-Mod: keine sekundären Inhalte vorhanden
+                    cursor.execute("UPDATE Mods SET Category_LOH_Classifier_Sub = NULL WHERE ID = ?", (mid,))
+                    mono_count += 1
+                elif len(pos_cats) == 1:
+                    # Genau eine zweite Kategorie verbleibt -> kampflose Zuweisung
+                    silver_cat = pos_cats[0]
+                    cursor.execute("UPDATE Mods SET Category_LOH_Classifier_Sub = ? WHERE ID = ?", (silver_cat, mid))
+                    sub_single_assigned += 1
+                else:
+                    candidates_for_sub_pipeline.add(mid)
+
+            log_msg(tr_c.tr(593))  # Ausgangslage für Subkategorisierung:
+            log_msg(tr_c.tr_fmt(594, count=mono_count))  # Mono-Mods (keine sekundären Inhalte, Sub = NULL)
+            log_msg(tr_c.tr_fmt(595, count=sub_single_assigned))  # Mods mit eindeutiger Subkategorie kampflos zugewiesen
+            log_msg(tr_c.tr_fmt(596, count=len(candidates_for_sub_pipeline)))  # Hybrid-Mods starten in das Silber-Turnier
+
+            # Falls Hybrid-Kandidaten vorliegen: Pipeline ab Schritt 3 isoliert durchlaufen
+            if candidates_for_sub_pipeline:
+                prev_sub_level = 2
+                for step_id, step_node_id, step_func in PIPELINE_STEPS[2:]:
+                    id_list_str = ", ".join(str(i) for i in candidates_for_sub_pipeline)
+                    cursor.execute(f"""
+                        SELECT COUNT(DISTINCT ID) FROM Mods 
+                        WHERE State = 1 AND Category_LOH_Classifier IS NOT NULL 
+                          AND Category_LOH_Classifier_Sub IS NULL 
+                          AND ID IN ({id_list_str})
+                    """)
+                    rem_candidates = cursor.fetchone()[0] or 0
+                    if rem_candidates == 0:
+                        break
+
+                    step_name = tr_c.tr(step_node_id)
+                    ctx_sub = StepContext(
+                        step_id=step_id,
+                        step_name=step_name,
+                        prev_level=prev_sub_level,
+                        curr_level=step_id,
+                        log_msg_fn=log_msg,
+                        cat_map=cat_map,
+                        cat_ids=cat_ids,
+                        is_sub_run=True,
+                        matrix_table="LoadOrder_Classifier_Matrix_Sub",
+                        cat_names=cat_names
+                    )
+                    step_func(cursor, cat_map, cat_ids, ctx_sub)
+                    _evaluate_and_assign_classifications(
+                        cursor, cat_ids, log_msg,
+                        step_name=tr_c.tr_fmt(606, step_id=step_id, step_name=step_name),  # Sub-Schritt {step_id}: {step_name}
+                        target_column="Category_LOH_Classifier_Sub",
+                        matrix_table="LoadOrder_Classifier_Matrix_Sub",
+                        is_sub_run=True,
+                        cat_names=cat_names
+                    )
+                    prev_sub_level = step_id
+
+                # Option A: Kein Notpflaster / Fallback. Unentschiedene Hybride verbleiben mit Subkategorie NULL.
+                cursor.execute("""
+                    SELECT m.ID, m.Name_Online, m.Name_ContentCatalog
+                    FROM Mods m
+                    WHERE m.State = 1 AND m.Category_LOH_Classifier IS NOT NULL AND m.Category_LOH_Classifier_Sub IS NULL
+                """)
+                unresolved_remaining = cursor.fetchall()
+                if unresolved_remaining:
+                    log_msg(tr_c.tr_fmt(597, count=len(unresolved_remaining)))  # Mods ohne sekundäre Merkmale oder unentschieden (Sub = NULL)
+
+            # Temporäre Tabellen und Snapshot bereinigen
+            cursor.execute("DROP TABLE IF EXISTS LoadOrder_Classifier_Matrix_Snapshot;")
+            cursor.execute("DROP TABLE IF EXISTS LoadOrder_Classifier_Matrix_Sub;")
+            cursor.execute("DROP TABLE IF EXISTS Components_References_Matrix;")
         
-        # Transaktionale Fremdschlüssel-Reaktivierung & Validierung
-        set_foreign_keys(conn, True)
-        fk_violations = cursor.execute("PRAGMA foreign_key_check;").fetchall()
-        if fk_violations:
-            raise RuntimeError(f"Fremdschlüssel-Integritätsverletzung erkannt: {fk_violations}")
+            # Transaktionale Fremdschlüssel-Reaktivierung & Validierung
+            set_foreign_keys(conn, True)
+            fk_violations = cursor.execute("PRAGMA foreign_key_check;").fetchall()
+            if fk_violations:
+                raise RuntimeError(tr_c.tr_fmt(614, violations=fk_violations))  # Fremdschlüssel-Integritätsverletzung erkannt
         
-        conn.commit()
-        log_msg(f"\nDurchlauf abgeschlossen:")
-        log_msg(f"- {success_count} Mods erfolgreich klassifiziert.")
-        log_msg(f"- {unresolved_count} Mods unbestimmt (NULL gesetzt, Matrix in DB gespeichert).")
-        log_msg("--- Category LOH Classifier Durchlauf erfolgreich beendet ---\n")
-        record_script_end("Category_LOH_Classifier.py", datetime.now())
-        main_log.info(f"Prozess 'Category LOH Classifier' erfolgreich abgeschlossen ({success_count} Mods klassifiziert, {unresolved_count} unbestimmt).")
-        return True
+            conn.commit()
+            log_msg(tr_c.tr(598))  # Durchlauf abgeschlossen:
+            log_msg(tr_c.tr_fmt(599, count=success_count))  # {count} Mods erfolgreich klassifiziert
+            log_msg(tr_c.tr_fmt(600, count=unresolved_count))  # {count} Mods unbestimmt
+            log_msg(tr_c.tr(601))  # --- Category LOH Classifier Durchlauf erfolgreich beendet ---
+            record_script_end("Category_LOH_Classifier.py", datetime.now())
+            main_log.info(tr_c.tr_fmt(582, success_count=success_count, unresolved_count=unresolved_count))  # Prozess erfolgreich abgeschlossen
+            return True
         
-    except Exception as e:
-        if conn:
-            try:
-                set_foreign_keys(conn, True)
-            except Exception:
-                pass
-            conn.rollback()
-        import traceback
-        log_msg(f"KRITISCHER FEHLER beim Klassifizierungsdurchlauf: {str(e)}")
-        log_msg(traceback.format_exc())
-        main_log.error(f"Prozess 'Category LOH Classifier' mit Fehlern beendet: {str(e)}")
-        return False
-    finally:
-        if conn:
-            try:
-                restore_db_default_mode(conn)
-            except Exception:
-                pass
-            conn.close()
+        except Exception as e:
+            if conn:
+                try:
+                    set_foreign_keys(conn, True)
+                except Exception:
+                    pass
+                conn.rollback()
+            import traceback
+            log_msg(tr_c.tr_fmt(602, err=str(e)))  # KRITISCHER FEHLER beim Klassifizierungsdurchlauf
+            log_msg(traceback.format_exc())
+            main_log.error(tr_c.tr_fmt(583, err=str(e)))  # Prozess 'Category LOH Classifier' mit Fehlern beendet
+            return False
+        finally:
+            _scoped_tr_local.tr = None
+            if conn:
+                try:
+                    restore_db_default_mode(conn)
+                except Exception:
+                    pass
+                conn.close()
 
 if __name__ == "__main__":
     import sys

@@ -16,8 +16,16 @@ if PROJECT_ROOT not in sys.path:
     sys.path.insert(0, PROJECT_ROOT)
 
 from Structure.Paths import DB_FILE
-from Structure.Mods_Conflicts_Analyzer import analyze_conflicts, CONFLICT_TYPES
+from Structure.Mods_Conflicts_Analyzer import analyze_conflicts
 from Structure.GUI.UI_Theme import setup_starfield_theme, set_dark_title_bar
+
+# Eigenständige Anzeigebezeichnungen für das Tool (entkoppelt vom Analyse-Kernmodul)
+CONFLICT_TYPES = {
+    3: "Kritisch",
+    2: "Normal",
+    1: "Leicht",
+    0: "Keiner",
+}
 
 
 class HexNumericStandardItem(QStandardItem):

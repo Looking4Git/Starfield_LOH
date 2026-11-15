@@ -21,6 +21,7 @@ import sys
 import logging
 import re
 import heapq
+import threading
 from datetime import datetime
 
 # Sicherstellen, dass das Projektverzeichnis im Python-Suchpfad enthalten ist
@@ -37,6 +38,25 @@ from Structure.Database import (
 from Structure.Paths import get_setting, LOADORDER_SORTER_LOG_FILE
 from Structure.LOH_Logging import write_log_header, LOH_LOG_FORMAT, LOH_LOG_DATEFMT
 from Structure.File_ESM_Parser import get_masters_list
+from Structure.Language_Manager import ScopedTranslations
+
+_scoped_tr_local = threading.local()
+
+
+def _tr(node_id: int) -> str:
+    """Thread-lokaler Übersetzungshelfer für LoadOrder_Sorter und tbl_Categories_LOH."""
+    tr = getattr(_scoped_tr_local, "tr", None)
+    if tr is None:
+        return f"[Missing tr:{node_id}]"
+    return tr.tr(node_id)
+
+
+def _tr_fmt(node_id: int, **kwargs) -> str:
+    """Thread-lokaler Formatierungshelfer für LoadOrder_Sorter."""
+    tr = getattr(_scoped_tr_local, "tr", None)
+    if tr is None:
+        return f"[Missing tr:{node_id}]"
+    return tr.tr_fmt(node_id, **kwargs)
 
 def get_loadorder_sorter_logger() -> logging.Logger:
     """Initialisiert und liefert den dedizierten Logger für LoadOrder_Sorter."""
@@ -65,47 +85,47 @@ logger = logging.getLogger("LoadOrder_Sorter")
 # =============================================================================
 LLO_GROUPS = {
     "GRP_01_BGS": {
-        "name": "Offizieller Bethesda-Content",
+        "name_node": 817,  # "Offizieller Bethesda-Content"
         "positions": {1},
     },
     "GRP_02_BUGFIX": {
-        "name": "Grundlegende Engine- & Skript-Fixes",
+        "name_node": 818,  # "Grundlegende Engine- & Skript-Fixes"
         "positions": {2},
     },
     "GRP_03_OVERHAUL": {
-        "name": "Globale Spielsystem-Overhauls",
+        "name_node": 819,  # "Globale Spielsystem-Overhauls"
         "positions": {3},
     },
     "GRP_04_QUEST": {
-        "name": "Quests, Missionen & Kampagnen",
+        "name_node": 820,  # "Quests, Missionen & Kampagnen"
         "positions": {4},
     },
     "GRP_05_WELT": {
-        "name": "Welt, Siedlungen & Bauen",
+        "name_node": 821,  # "Welt, Siedlungen & Bauen"
         "positions": set(range(5, 13)),   # Pos 05–12: Umgebung, Städte, Gebäude, Spielerheime, Außenposten, Einrichtung, POIs, Pflanzen
     },
     "GRP_06_AKTEURE": {
-        "name": "Spiellogik & Akteure",
+        "name_node": 822,  # "Spiellogik & Akteure"
         "positions": set(range(13, 17)),  # Pos 13–16: Gameplay, NPCs, Begleiter, Kreaturen
     },
     "GRP_07_SENSORIK": {
-        "name": "Sensorik & Audio",
+        "name_node": 823,  # "Sensorik & Audio"
         "positions": set(range(17, 21)),  # Pos 17–20: Texturen, Licht, Effekte, Sound
     },
     "GRP_08_UI": {
-        "name": "UI & System-Einstellungen",
+        "name_node": 824,  # "UI & System-Einstellungen"
         "positions": set(range(21, 24)),  # Pos 21–23: Interface, Sortierung, Tweaks
     },
     "GRP_09_AUSRUESTUNG": {
-        "name": "Ausrüstung & Herstellung",
+        "name_node": 825,  # "Ausrüstung & Herstellung"
         "positions": set(range(24, 28)),  # Pos 24–27: Charakter, Kleidung, Waffen, Crafting
     },
     "GRP_10_TRANSPORT": {
-        "name": "Transport & Mobilität",
+        "name_node": 826,  # "Transport & Mobilität"
         "positions": set(range(28, 30)),  # Pos 28–29: Schiffe, Fahrzeuge
     },
     "GRP_11_SPEZIAL": {
-        "name": "Loot, Skins & Removals",
+        "name_node": 827,  # "Loot, Skins & Removals"
         "positions": set(range(30, 33)),  # Pos 30–32: Items, Skins, Remove
     }
 }
@@ -131,10 +151,10 @@ def are_in_same_llo_group(pos_main: int, pos_sub: int) -> bool:
 
 
 def get_llo_group_name_for_position(pos: int) -> str:
-    """Ermittelt den Klarnamen der LLO-Gruppe für eine Position."""
+    """Ermittelt den lokalisierten Klarnamen der LLO-Gruppe für eine Position."""
     group_key = get_llo_group_for_position(pos)
     if group_key and group_key in LLO_GROUPS:
-        return LLO_GROUPS[group_key]["name"]
+        return _tr(LLO_GROUPS[group_key]["name_node"])  # Lokalisierter Gruppenname
     return ""
 
 
@@ -149,15 +169,17 @@ class ModBlock:
     Enthält eine oder mehrere Masterfile-Komponenten, die intern bereits
     vollständig nach Name und interner MAST-Hierarchie validiert und sortiert sind.
     """
-    def __init__(self, mod_id: int, components: list[dict], main_cat_id: int, main_cat_pos: int, main_cat_name: str):
+    def __init__(self, mod_id: int, components: list[dict], main_cat_id: int, main_cat_pos: int, main_cat_name: str, main_cat_node: int | None = None):
         self.mod_id = mod_id
         self.components = components  # list of component dicts, in fest definierter Binnen-Reihenfolge
         self.main_cat_id = main_cat_id
         self.main_cat_pos = main_cat_pos
         self.main_cat_name = main_cat_name
+        self.main_cat_node = main_cat_node
         self.sub_cat_id = components[0].get('Sub_Cat_ID')
         self.sub_cat_pos = components[0].get('Sub_Pos')
         self.sub_cat_name = components[0].get('Sub_Cat_Name')
+        self.sub_cat_node = components[0].get('Sub_Cat_Node')
         self.mod_name = (components[0].get('Name_ContentCatalog') or components[0].get('Name_Online') or components[0]['File'])
         self.lead_file = components[0]['File']
         self.file_names = {c['File'].lower() for c in components}
@@ -183,10 +205,11 @@ class SorterContext:
 
 class CategorySortContext:
     """Kontext-Objekt zur Übergabe von Zuständen innerhalb der Kategorie-Unterpipeline (Schritt 3)."""
-    def __init__(self, cat_id: int, cat_pos: int, cat_name: str, blocks: list[ModBlock]):
+    def __init__(self, cat_id: int, cat_pos: int, cat_name: str, blocks: list[ModBlock], cat_node_id: int | None = None):
         self.cat_id = cat_id
         self.cat_pos = cat_pos
         self.cat_name = cat_name
+        self.cat_node_id = cat_node_id
         self.input_blocks = blocks
         self.band_precursors = []
         self.band_core = []
@@ -268,13 +291,13 @@ def _validate_internal_mod_components(mod_id: int, components: list[dict], data_
     for idx, c in enumerate(sorted_comps):
         if idx == 0:
             c['sorter_step_id'] = f"{parent_step}.1"
-            c['sorter_step_desc'] = 'Basis-Sortierung'
+            c['sorter_step_desc'] = _tr(888)  # "Basis-Sortierung"
             ovr = c.get('calc_Total_Override_Val') or 0
-            c['sorter_reason'] = f"({ovr} Overrides)"
+            c['sorter_reason'] = _tr_fmt(874, ovr=ovr)  # "({ovr} Overrides)"
         else:
             c['sorter_step_id'] = f"{parent_step}.2"
-            c['sorter_step_desc'] = 'Mod-Kohäsion'
-            c['sorter_reason'] = f"Mod-Kohäsion: Komponente {idx+1} von {len(sorted_comps)} (Folge-Plugin nach '{lead_file}')."
+            c['sorter_step_desc'] = _tr(864)  # "Mod-Kohäsion"
+            c['sorter_reason'] = _tr_fmt(875, idx=idx + 1, total=len(sorted_comps), lead_file=lead_file)  # "Mod-Kohäsion: Komponente {idx} von {total} (Folge-Plugin nach '{lead_file}')."
 
     return sorted_comps
 
@@ -303,9 +326,11 @@ def _step_build_mod_blocks(cursor, log_msg, ctx: SorterContext, parent_step=1):
             m.Category_LOH_Classifier_Sub,
             c_main.ID AS Main_Cat_ID,
             c_main.Position AS Main_Pos,
+            c_main.ID_Node AS Main_Cat_Node,
             t_main.Content AS Main_Cat_Name,
             c_sub.ID AS Sub_Cat_ID,
             c_sub.Position AS Sub_Pos,
+            c_sub.ID_Node AS Sub_Cat_Node,
             t_sub.Content AS Sub_Cat_Name,
             crb.*
         FROM Components c
@@ -346,9 +371,10 @@ def _step_build_mod_blocks(cursor, log_msg, ctx: SorterContext, parent_step=1):
         first = validated_comps[0]
         cat_id = first.get('Main_Cat_ID') or 99
         cat_pos = first.get('Main_Pos') or 99
-        cat_name = first.get('Main_Cat_Name') or f"Kategorie {cat_id}"
+        cat_node = first.get('Main_Cat_Node')
+        cat_name = first.get('Main_Cat_Name') or _tr_fmt(862, cat_id=cat_id)  # "Kategorie {cat_id}"
 
-        block = ModBlock(mid, validated_comps, cat_id, cat_pos, cat_name)
+        block = ModBlock(mid, validated_comps, cat_id, cat_pos, cat_name, main_cat_node=cat_node)
         ctx.mod_blocks.append(block)
         total_components += len(validated_comps)
 
@@ -356,11 +382,11 @@ def _step_build_mod_blocks(cursor, log_msg, ctx: SorterContext, parent_step=1):
     multi_blocks = [b for b in ctx.mod_blocks if len(b.components) > 1]
     for b in multi_blocks:
         files_str = ", ".join(c['File'] for c in b.components)
-        log_msg(f"  -> Multi-Mod-Block: {b.mod_name} ({files_str})")
+        log_msg(_tr_fmt(848, mod_name=b.mod_name, files=files_str))  # "  -> Multi-Mod-Block: {mod_name} ({files})"
 
     total_blocks = len(ctx.mod_blocks)
     mono_count = total_blocks - len(multi_blocks)
-    log_msg(f"  -> {total_components} Komponenten in {total_blocks} Mod-Blöcke gekapselt ({len(multi_blocks)} Multi-Mod-Blöcke, {mono_count} Einzelmods).")
+    log_msg(_tr_fmt(849, total_components=total_components, total_blocks=total_blocks, multi_count=len(multi_blocks), mono_count=mono_count))  # "  -> {total_components} Komponenten in {total_blocks} Mod-Blöcke gekapselt..."
 
 
 # =============================================================================
@@ -378,7 +404,7 @@ def _step_presort_by_categories(cursor, log_msg, ctx: SorterContext, parent_step
 
     active_cats = len(ctx.category_blocks)
     total_blocks = len(ctx.mod_blocks)
-    log_msg(f"  -> {total_blocks} Mod-Blöcke erfolgreich auf {active_cats} Hauptkategorien vorverteilt.")
+    log_msg(_tr_fmt(850, total_blocks=total_blocks, active_cats=active_cats))  # "  -> {total_blocks} Mod-Blöcke erfolgreich auf {active_cats} Hauptkategorien vorverteilt."
 
 
 # =============================================================================
@@ -397,7 +423,7 @@ def _step_validate_global_dependencies(cursor, log_msg, ctx: SorterContext, pare
     - Stammdaten in der Tabelle Mods (Category_LOH) bleiben dabei unverändert!
     """
     cursor.execute("""
-        SELECT c.ID, c.Position, t.Content AS Name 
+        SELECT c.ID, c.Position, t.Content AS Name, c.ID_Node
         FROM Categories_LOH c
         JOIN LOH_Languages_Translations t ON c.ID_Node = t.ID_Node AND t.ID_Language = 1
     """)
@@ -405,6 +431,7 @@ def _step_validate_global_dependencies(cursor, log_msg, ctx: SorterContext, pare
     cat_pos_map = {row[0]: row[1] for row in categories}
     cat_id_by_pos = {row[1]: row[0] for row in categories}
     cat_name_map = {row[0]: row[2] for row in categories}
+    cat_node_map = {row[0]: row[3] for row in categories}
 
     cursor.execute("""
         SELECT mrl.ID_Mod, LOWER(mrl.Masterfile)
@@ -483,30 +510,33 @@ def _step_validate_global_dependencies(cursor, log_msg, ctx: SorterContext, pare
 
             ctx.category_blocks.setdefault(target_cat_id, []).append(block)
 
-            target_cat_name = cat_name_map.get(target_cat_id, f"Kategorie {target_cat_id}")
+            target_cat_name = cat_name_map.get(target_cat_id, _tr_fmt(862, cat_id=target_cat_id))  # "Kategorie {cat_id}"
+            target_cat_node = cat_node_map.get(target_cat_id)
+            target_cat_disp = _tr(target_cat_node) if target_cat_node else target_cat_name
             block.main_cat_id = target_cat_id
             block.main_cat_pos = target_cat_pos
             block.main_cat_name = target_cat_name
+            block.main_cat_node = target_cat_node
 
             lead_comp = block.lead_component
             lead_comp['sorter_step_id'] = f"{parent_step}.1"
-            lead_comp['sorter_step_desc'] = 'Globale Abhängigkeit'
-            lead_comp['sorter_reason'] = f"in Kategoriebereich [{target_cat_pos:02d}] {target_cat_name} verschoben. (Globale Abhängigkeit: Voraussetzung '{p_name}')"
+            lead_comp['sorter_step_desc'] = _tr(865)  # "Globale Abhängigkeit"
+            lead_comp['sorter_reason'] = _tr_fmt(876, pos=target_cat_pos, cat_name=target_cat_disp, req_name=p_name)  # "in Kategoriebereich [{pos:02d}] {cat_name} verschoben..."
 
-            log_msg(f"  -> Mod-Block '{block.mod_name}' ({len(block.components)} Datei(en)) in Kategoriebereich [{target_cat_pos:02d}] {target_cat_name} verschoben (Voraussetzung: '{p_name}').")
+            log_msg(_tr_fmt(851, mod_name=block.mod_name, count=len(block.components), pos=target_cat_pos, cat_name=target_cat_disp, req_name=p_name))  # "  -> Mod-Block '{mod_name}' ({count} Datei(en)) in Kategoriebereich..."
             total_shifts += 1
 
     if total_shifts == 0:
-        log_msg("  -> Globale Abhängigkeiten validiert (alle kategorieübergreifenden Voraussetzungen erfüllt).")
+        log_msg(_tr(852))  # "  -> Globale Abhängigkeiten validiert (alle kategorieübergreifenden Voraussetzungen erfüllt)."
     else:
-        log_msg(f"  -> Globale Abhängigkeiten aufgelöst ({total_shifts} Mod-Blöcke in höhere Kategoriebereiche verschoben).")
+        log_msg(_tr_fmt(853, shifts=total_shifts))  # "  -> Globale Abhängigkeiten aufgelöst ({shifts} Mod-Blöcke...)"
 
 
 # =============================================================================
 # Schritt 3: Kategorie-Feinsortierung (Kategorie-Unterpipeline)
 # =============================================================================
 
-def _substep_band_precursors(cursor, log_msg, cat_ctx: CategorySortContext, step_id="3.1", step_desc="Band Vorläufer"):
+def _substep_band_precursors(cursor, log_msg, cat_ctx: CategorySortContext, step_id="3.1", step_desc=None):
     """
     Teilschritt 1 (relativ): Band Vorläufer.
     Filtert alle Blöcke, deren Subkategorie in derselben Binnengruppe vor der Hauptkategorie steht (Sub_Pos < Main_Pos).
@@ -514,6 +544,8 @@ def _substep_band_precursors(cursor, log_msg, cat_ctx: CategorySortContext, step
     1. Primär: Subkategorie-Clustering aufsteigend nach Sub_Pos (z. B. Sub 5 vor Sub 6).
     2. Sekundär: Innerhalb jedes Subkategorie-Blocks zweistufige Fundament-Sortierung (Lokation & Allgemein) auf Block-Ebene.
     """
+    if step_desc is None:
+        step_desc = _tr(833)  # "Band Vorläufer"
     cat_pos = cat_ctx.cat_pos
     cat_name = cat_ctx.cat_name
     precursor_blocks = [
@@ -531,8 +563,8 @@ def _substep_band_precursors(cursor, log_msg, cat_ctx: CategorySortContext, step
         b.band_name = step_desc
         b.lead_component['sorter_step_id'] = step_id
         b.lead_component['sorter_step_desc'] = step_desc
-        sub_name = b.sub_cat_name or ''
-        b.lead_component['sorter_reason'] = f"Subkategorie '{sub_name}' als Vorläufer von '{group_name}' an den oberen Rand verschoben ({b.max_total_override} Overrides)"
+        sub_name = (_tr(b.sub_cat_node) if b.sub_cat_node else b.sub_cat_name) or ''
+        b.lead_component['sorter_reason'] = _tr_fmt(877, sub_name=sub_name, group_name=group_name, ovr=b.max_total_override)  # "Subkategorie '{sub_name}' als Vorläufer von '{group_name}'..."
 
     sub_groups = {}
     for b in precursor_blocks:
@@ -547,7 +579,7 @@ def _substep_band_precursors(cursor, log_msg, cat_ctx: CategorySortContext, step
     cat_ctx.band_precursors = result
 
 
-def _substep_band_core(cursor, log_msg, cat_ctx: CategorySortContext, step_id="3.2", step_desc="Band Kern"):
+def _substep_band_core(cursor, log_msg, cat_ctx: CategorySortContext, step_id="3.2", step_desc=None):
     """
     Teilschritt 2 (relativ): Band Kern.
     Fasst alle Blöcke zusammen, die keine Gravitation an einen Rand der Binnengruppe ausüben:
@@ -558,6 +590,8 @@ def _substep_band_core(cursor, log_msg, cat_ctx: CategorySortContext, step_id="3
     1. Primär: Subkategorie-Clustering aufsteigend nach Sub_Pos (mit cat_pos als Zentrum für Mono-Mods).
     2. Sekundär: Zweistufige Fundament-Sortierung (Lokation & Allgemein) auf Block-Ebene.
     """
+    if step_desc is None:
+        step_desc = _tr(834)  # "Band Kern"
     cat_pos = cat_ctx.cat_pos
     cat_name = cat_ctx.cat_name
     core_blocks = [
@@ -573,10 +607,10 @@ def _substep_band_core(cursor, log_msg, cat_ctx: CategorySortContext, step_id="3
         b.lead_component['sorter_step_id'] = step_id
         b.lead_component['sorter_step_desc'] = step_desc
         if b.sub_cat_name:
-            sub_name = b.sub_cat_name
-            b.lead_component['sorter_reason'] = f"Subkategorie '{sub_name}' ({b.max_total_override} Overrides)"
+            sub_name = _tr(b.sub_cat_node) if b.sub_cat_node else b.sub_cat_name
+            b.lead_component['sorter_reason'] = _tr_fmt(878, sub_name=sub_name, ovr=b.max_total_override)  # "Subkategorie '{sub_name}' ({ovr} Overrides)"
         else:
-            b.lead_component['sorter_reason'] = f"({b.max_total_override} Overrides)"
+            b.lead_component['sorter_reason'] = _tr_fmt(874, ovr=b.max_total_override)  # "({ovr} Overrides)"
 
     sub_groups = {}
     for b in core_blocks:
@@ -593,7 +627,7 @@ def _substep_band_core(cursor, log_msg, cat_ctx: CategorySortContext, step_id="3
     cat_ctx.band_core = result
 
 
-def _substep_band_successors(cursor, log_msg, cat_ctx: CategorySortContext, step_id="3.3", step_desc="Band Nachfolger"):
+def _substep_band_successors(cursor, log_msg, cat_ctx: CategorySortContext, step_id="3.3", step_desc=None):
     """
     Teilschritt 3 (relativ): Band Nachfolger.
     Filtert alle Blöcke, deren Subkategorie in derselben Binnengruppe nach der Hauptkategorie steht (Sub_Pos > Main_Pos).
@@ -602,6 +636,8 @@ def _substep_band_successors(cursor, log_msg, cat_ctx: CategorySortContext, step
     2. Sekundär: Innerhalb jedes Subkategorie-Blocks zweistufige Fundament-Sortierung (Lokation & Allgemein) auf Block-Ebene.
     Führt anschließend die Bänder zu cat_ctx.candidate_blocks zusammen.
     """
+    if step_desc is None:
+        step_desc = _tr(835)  # "Band Nachfolger"
     cat_pos = cat_ctx.cat_pos
     cat_name = cat_ctx.cat_name
     successor_blocks = [
@@ -618,8 +654,8 @@ def _substep_band_successors(cursor, log_msg, cat_ctx: CategorySortContext, step
             b.band_name = step_desc
             b.lead_component['sorter_step_id'] = step_id
             b.lead_component['sorter_step_desc'] = step_desc
-            sub_name = b.sub_cat_name or ''
-            b.lead_component['sorter_reason'] = f"Subkategorie '{sub_name}' als Nachfolger von '{group_name}' an den unteren Rand verschoben ({b.max_total_override} Overrides)"
+            sub_name = (_tr(b.sub_cat_node) if b.sub_cat_node else b.sub_cat_name) or ''
+            b.lead_component['sorter_reason'] = _tr_fmt(879, sub_name=sub_name, group_name=group_name, ovr=b.max_total_override)  # "Subkategorie '{sub_name}' als Nachfolger von '{group_name}'..."
 
         sub_groups = {}
         for b in successor_blocks:
@@ -738,13 +774,13 @@ def _evaluate_intra_category_conflicts(cursor, log_msg, cat_id, cat_name, candid
             if cells_a >= 30 and cells_b <= 15 and (cells_a / max(cells_b, 1)) >= 3.0:
                 edge = (ma, mb)
                 step_id = f"{step_prefix}.1"
-                step_desc = "Konflikt Milderung (Lokal vs Global)"
-                reason = f"hinter '{info_a['Name']}' verschoben. (Konflikt Milderung: lokal begrenzter Mod überschreibt globalen Mod)"
+                step_desc = _tr(867)  # "Konflikt Milderung (Lokal vs Global)"
+                reason = _tr_fmt(880, target_name=info_a['Name'])  # "hinter '{target_name}' verschoben. (Konflikt Milderung: lokal begrenzter Mod überschreibt globalen Mod)"
             elif cells_b >= 30 and cells_a <= 15 and (cells_b / max(cells_a, 1)) >= 3.0:
                 edge = (mb, ma)
                 step_id = f"{step_prefix}.1"
-                step_desc = "Konflikt Milderung (Lokal vs Global)"
-                reason = f"hinter '{info_b['Name']}' verschoben. (Konflikt Milderung: lokal begrenzter Mod überschreibt globalen Mod)"
+                step_desc = _tr(867)  # "Konflikt Milderung (Lokal vs Global)"
+                reason = _tr_fmt(880, target_name=info_b['Name'])  # "hinter '{target_name}' verschoben. (Konflikt Milderung: lokal begrenzter Mod überschreibt globalen Mod)"
 
         # Heuristik 2: Verhältnis der Kollisionen zur Mod-Größe (Gezielter Mod)
         if edge is None and size_a > 0 and size_b > 0:
@@ -752,13 +788,13 @@ def _evaluate_intra_category_conflicts(cursor, log_msg, cat_id, cat_name, candid
             if ratio_size >= 5.0 and size_b <= 100:
                 edge = (ma, mb)
                 step_id = f"{step_prefix}.2"
-                step_desc = "Konflikt Milderung (gezielter Mod)"
-                reason = f"hinter '{info_a['Name']}' verschoben. (Konflikt Milderung: Gezielter Mod überschreibt Sammelwerk)"
+                step_desc = _tr(868)  # "Konflikt Milderung (gezielter Mod)"
+                reason = _tr_fmt(881, target_name=info_a['Name'])  # "hinter '{target_name}' verschoben. (Konflikt Milderung: Gezielter Mod überschreibt Sammelwerk)"
             elif (1.0 / ratio_size) >= 5.0 and size_a <= 100:
                 edge = (mb, ma)
                 step_id = f"{step_prefix}.2"
-                step_desc = "Konflikt Milderung (gezielter Mod)"
-                reason = f"hinter '{info_b['Name']}' verschoben. (Konflikt Milderung: Gezielter Mod überschreibt Sammelwerk)"
+                step_desc = _tr(868)  # "Konflikt Milderung (gezielter Mod)"
+                reason = _tr_fmt(881, target_name=info_b['Name'])  # "hinter '{target_name}' verschoben. (Konflikt Milderung: Gezielter Mod überschreibt Sammelwerk)"
 
         if edge:
             extra_edges.append((edge[0], edge[1], step_id, step_desc, reason))
@@ -834,7 +870,7 @@ def _substep_resolve_internal_dependencies(cursor, log_msg, cat_ctx: CategorySor
                 in_degree[dep_mid] += 1
                 edge_count += 1
                 p_name = mid_to_block[req_mid].mod_name
-                edge_info[(req_mid, dep_mid)] = (dep_step_id, "Mod Abhängigkeit", f"hinter '{p_name}' verschoben. (Mod Abhängigkeit: explizite Mod-Voraussetzung)")
+                edge_info[(req_mid, dep_mid)] = (dep_step_id, _tr(866), _tr_fmt(882, req_name=p_name))  # "Mod Abhängigkeit" / "hinter '{req_name}' verschoben. (Mod Abhängigkeit: explizite Mod-Voraussetzung)"
 
     # 2. Binnen-Masterfiles aus Mods_Requirements_Masterfile_List
     cursor.execute("""
@@ -851,7 +887,7 @@ def _substep_resolve_internal_dependencies(cursor, log_msg, cat_ctx: CategorySor
                 in_degree[dep_mid] += 1
                 edge_count += 1
                 p_name = mid_to_block[parent_mid].mod_name
-                edge_info[(parent_mid, dep_mid)] = (dep_step_id, "Mod Abhängigkeit", f"hinter '{p_name}' verschoben. (Mod Abhängigkeit: Header-Deklaration MAST)")
+                edge_info[(parent_mid, dep_mid)] = (dep_step_id, _tr(866), _tr_fmt(883, req_name=p_name))  # "Mod Abhängigkeit" / "hinter '{req_name}' verschoben. (Mod Abhängigkeit: Header-Deklaration MAST)"
 
     # 3. Binnen-Konflikte aus Mods_Conflicts (Harte Regeln)
     cursor.execute("""
@@ -867,16 +903,16 @@ def _substep_resolve_internal_dependencies(cursor, log_msg, cat_ctx: CategorySor
             p_name = mid_to_block[winner_req].mod_name
             if "Delete vs. Disable" in conf_reason:
                 s_id = hard_conflict_step_id
-                s_desc = "Konflikt Abhängigkeit (Delete vs. Disable)"
-                rsn = f"hinter '{p_name}' verschoben. (Konflikt Abhängigkeit: Delete vs. Disable an REFR; Schutz vor Null-Pointer-Glitches)"
+                s_desc = _tr(869)  # "Konflikt Abhängigkeit (Delete vs. Disable)"
+                rsn = _tr_fmt(884, req_name=p_name)  # "hinter '{req_name}' verschoben. (Konflikt Abhängigkeit: Delete vs. Disable...)"
             elif "Wegfindung" in conf_reason or "NavMesh" in conf_reason:
                 s_id = hard_conflict_step_id
-                s_desc = "Konflikt Abhängigkeit (NavMesh-Reparatur)"
-                rsn = f"hinter '{p_name}' verschoben. (Konflikt Abhängigkeit: Schutz des baulich angepassten NavMesh)"
+                s_desc = _tr(870)  # "Konflikt Abhängigkeit (NavMesh-Reparatur)"
+                rsn = _tr_fmt(885, req_name=p_name)  # "hinter '{req_name}' verschoben. (Konflikt Abhängigkeit: Schutz des baulich angepassten NavMesh)"
             else:
                 s_id = hard_conflict_step_id
-                s_desc = "Konflikt Abhängigkeit (Konflikt-Vorgabe)"
-                rsn = f"hinter '{p_name}' verschoben. (Konflikt Abhängigkeit)"
+                s_desc = _tr(871)  # "Konflikt Abhängigkeit (Konflikt-Vorgabe)"
+                rsn = _tr_fmt(886, req_name=p_name)  # "hinter '{req_name}' verschoben. (Konflikt Abhängigkeit)"
 
             if winner_dep not in adj[winner_req] and not would_create_cycle(winner_req, winner_dep):
                 adj[winner_req].add(winner_dep)
@@ -927,8 +963,8 @@ def _substep_resolve_internal_dependencies(cursor, log_msg, cat_ctx: CategorySor
             block.lead_component['sorter_step_desc'] = s_desc
             block.lead_component['sorter_reason'] = s_rsn
             target_name = mid_to_block[latest_p[0]].mod_name
-            label = "Abhängigkeit" if ("Abhängigkeit" in s_desc and "Konflikt" not in s_desc) else s_desc
-            block.shift_log = f"{label}: nach '{target_name}'"
+            label = _tr(872) if (s_desc == _tr(866)) else s_desc  # "Abhängigkeit" bei Mod-Abhängigkeit, sonst Schrittbeschreibung
+            block.shift_log = _tr_fmt(873, label=label, target_name=target_name)  # "{label}: nach '{target_name}'"
 
         for dep_mid in adj[mid]:
             in_degree[dep_mid] -= 1
@@ -944,7 +980,7 @@ def _substep_resolve_internal_dependencies(cursor, log_msg, cat_ctx: CategorySor
     cat_ctx.sorted_blocks = healed_blocks
 
 
-def _substep_heal_global_final_dependencies(cursor, log_msg, all_blocks: list[ModBlock], step_id="3.5", step_desc="Finale Abhängigkeitsprüfung") -> list[ModBlock]:
+def _substep_heal_global_final_dependencies(cursor, log_msg, all_blocks: list[ModBlock], step_id="3.5", step_desc=None) -> list[ModBlock]:
     """
     Teilschritt 5 (relativ): Finale topologische Schutzprüfung über alle Mod-Blöcke.
     Stellt sicher, dass nach allen Bänder- und Intra-Kategorie-Sortierungen
@@ -953,6 +989,8 @@ def _substep_heal_global_final_dependencies(cursor, log_msg, all_blocks: list[Mo
     unmittelbar hinter den Voraussetzungs-Block verschoben.
     WICHTIG: Binnen-Masterfiles (parent_mid == dep_mid) werden ignoriert.
     """
+    if step_desc is None:
+        step_desc = _tr(837)  # "Finale Abhängigkeitsprüfung"
     if len(all_blocks) <= 1:
         return all_blocks
 
@@ -997,7 +1035,7 @@ def _substep_heal_global_final_dependencies(cursor, log_msg, all_blocks: list[Mo
 
                     ch_block.lead_component['sorter_step_id'] = step_id
                     ch_block.lead_component['sorter_step_desc'] = step_desc
-                    ch_block.lead_component['sorter_reason'] = f"hinter '{parent_name}' verschoben. (Finale Abhängigkeitsheilung)"
+                    ch_block.lead_component['sorter_reason'] = _tr_fmt(887, parent_name=parent_name)  # "hinter '{parent_name}' verschoben. (Finale Abhängigkeitsheilung)"
 
                     total_healed += 1
                     inversion_found = True
@@ -1019,7 +1057,7 @@ def _substep_heal_global_final_dependencies(cursor, log_msg, all_blocks: list[Mo
 
                     ch_block.lead_component['sorter_step_id'] = step_id
                     ch_block.lead_component['sorter_step_desc'] = step_desc
-                    ch_block.lead_component['sorter_reason'] = f"hinter '{parent_name}' verschoben. (Finale Abhängigkeitsheilung)"
+                    ch_block.lead_component['sorter_reason'] = _tr_fmt(887, parent_name=parent_name)  # "hinter '{parent_name}' verschoben. (Finale Abhängigkeitsheilung)"
 
                     total_healed += 1
                     inversion_found = True
@@ -1029,9 +1067,9 @@ def _substep_heal_global_final_dependencies(cursor, log_msg, all_blocks: list[Mo
             break
 
     if total_healed > 0:
-        log_msg(f"  -> Teilschritt {step_id}: {total_healed} finale Block-Inversion(en) geheilt.")
+        log_msg(_tr_fmt(854, step_id=step_id, count=total_healed))  # "  -> Teilschritt {step_id}: {count} finale Block-Inversion(en) geheilt."
     else:
-        log_msg(f"  -> Teilschritt {step_id}: Finale Abhängigkeitsprüfung ohne Abweichungen bestätigt.")
+        log_msg(_tr_fmt(855, step_id=step_id))  # "  -> Teilschritt {step_id}: Finale Abhängigkeitsprüfung ohne Abweichungen bestätigt."
 
     return healed_list
 
@@ -1049,14 +1087,14 @@ def _step_fine_sort_categories(cursor, log_msg, ctx: SorterContext, parent_step=
     """
     # Aufruftabelle der modularen Kategorie-Unterpipeline (gemäß Regel 7 ai-manifest.md)
     CATEGORY_FINE_SORT_STEPS = [
-        (1, "Band Vorläufer", _substep_band_precursors),
-        (2, "Band Kern", _substep_band_core),
-        (3, "Band Nachfolger", _substep_band_successors),
-        (4, "Binnen-Abhängigkeiten & Konflikte", _substep_resolve_internal_dependencies),
+        (1, _tr(833), _substep_band_precursors),              # "Band Vorläufer"
+        (2, _tr(834), _substep_band_core),                    # "Band Kern"
+        (3, _tr(835), _substep_band_successors),              # "Band Nachfolger"
+        (4, _tr(836), _substep_resolve_internal_dependencies), # "Binnen-Abhängigkeiten & Konflikte"
     ]
 
     cursor.execute("""
-        SELECT c.ID, c.Position, t.Content AS Name 
+        SELECT c.ID, c.Position, t.Content AS Name, c.ID_Node
         FROM Categories_LOH c
         JOIN LOH_Languages_Translations t ON c.ID_Node = t.ID_Node AND t.ID_Language = 1
         ORDER BY c.Position ASC
@@ -1065,13 +1103,14 @@ def _step_fine_sort_categories(cursor, log_msg, ctx: SorterContext, parent_step=
 
     all_sorted_blocks = []
 
-    for cat_id, cat_pos, cat_name in categories:
+    for cat_id, cat_pos, cat_name, cat_node_id in categories:
         blocks = ctx.category_blocks.get(cat_id, [])
         if not blocks:
             continue
 
-        log_msg(f"  -> Kategorie [{cat_pos:02d}] {cat_name}: {len(blocks)} Mod-Blöcke...")
-        cat_ctx = CategorySortContext(cat_id, cat_pos, cat_name, blocks)
+        cat_disp = _tr(cat_node_id) if cat_node_id else cat_name
+        log_msg(_tr_fmt(856, pos=cat_pos, cat_name=cat_disp, count=len(blocks)))  # "  -> Kategorie [{pos:02d}] {cat_name}: {count} Mod-Blöcke..."
+        cat_ctx = CategorySortContext(cat_id, cat_pos, cat_name, blocks, cat_node_id=cat_node_id)
 
         # Ausführen der definierten Teilschritte der Kategorie-Unterpipeline
         for sub_id, sub_name, sub_func in CATEGORY_FINE_SORT_STEPS:
@@ -1082,13 +1121,13 @@ def _step_fine_sort_categories(cursor, log_msg, ctx: SorterContext, parent_step=
         ctx.category_blocks[cat_id] = sorted_cat_blocks
 
         for b_idx, b in enumerate(sorted_cat_blocks, start=1):
-            files_str = f" [{len(b.components)} Dateien]" if len(b.components) > 1 else ""
-            band_name = getattr(b, 'band_name', b.lead_component.get('sorter_step_desc', 'Band Kern'))
-            sub_name = b.sub_cat_name if b.sub_cat_name else "-"
+            files_str = _tr_fmt(863, count=len(b.components)) if len(b.components) > 1 else ""  # " [{count} Dateien]"
+            band_name = getattr(b, 'band_name', b.lead_component.get('sorter_step_desc', _tr(834)))  # "Band Kern"
+            sub_name = (_tr(b.sub_cat_node) if b.sub_cat_node else b.sub_cat_name) if b.sub_cat_name else "-"
             inner_val = b.get_inner_override(cat_name)
             inner_str = f"{int(inner_val)}" if inner_val == int(inner_val) else f"{inner_val:g}"
             overrides = b.max_total_override
-            log_msg(f"     ({b_idx:02d}) Mod '{b.mod_name}'{files_str} -> {band_name} -> Sub: {sub_name} -> Inner: {inner_str} / Overrides: {overrides}")
+            log_msg(_tr_fmt(857, idx=b_idx, mod_name=b.mod_name, files_str=files_str, band_name=band_name, sub_name=sub_name, inner_str=inner_str, overrides=overrides))  # "     ({idx:02d}) Mod '{mod_name}'..."
             if hasattr(b, 'shift_log') and b.shift_log:
                 log_msg(f"            => {b.shift_log}")
 
@@ -1097,14 +1136,14 @@ def _step_fine_sort_categories(cursor, log_msg, ctx: SorterContext, parent_step=
     # Teilschritt 5 dynamisch: Finale globale Schutzprüfung
     dyn_heal_step_id = f"{parent_step}.5"
     healed_blocks = _substep_heal_global_final_dependencies(
-        cursor, log_msg, all_sorted_blocks, step_id=dyn_heal_step_id, step_desc="Finale Abhängigkeitsprüfung"
+        cursor, log_msg, all_sorted_blocks, step_id=dyn_heal_step_id, step_desc=_tr(837)  # "Finale Abhängigkeitsprüfung"
     )
 
     ctx.final_sorted_components = []
     for b in healed_blocks:
         ctx.final_sorted_components.extend(b.components)
 
-    log_msg(f"  -> Feinsortierung abgeschlossen: Gesamtumfang {len(ctx.final_sorted_components)} Komponenten in {len(healed_blocks)} Mod-Blöcken.")
+    log_msg(_tr_fmt(858, comp_count=len(ctx.final_sorted_components), block_count=len(healed_blocks)))  # "  -> Feinsortierung abgeschlossen: Gesamtumfang..."
 
 
 # =============================================================================
@@ -1176,9 +1215,9 @@ def _step_persist_sorter_results(cursor, log_msg, ctx: SorterContext, parent_ste
     ]
     cursor.executemany(insert_sql, batch)
 
-    log_msg(f"  -> {len(batch)} Komponenten erfolgreich in 'LoadOrder_Sorter_Results' persistiert.")
-    log_msg(f"  -> Positionen 1 bis {len(batch)} mit transparenter Begründung hinterlegt.")
-    log_msg("  -> Profil 0 aus operativer Tabelle 'LoadOrder' bereinigt.")
+    log_msg(_tr_fmt(859, count=len(batch)))  # "  -> {count} Komponenten erfolgreich in 'LoadOrder_Sorter_Results' persistiert."
+    log_msg(_tr_fmt(860, count=len(batch)))  # "  -> Positionen 1 bis {count} mit transparenter Begründung hinterlegt."
+    log_msg(_tr(861))  # "  -> Profil 0 aus operativer Tabelle 'LoadOrder' bereinigt."
 
 
 def start_sorter_pre_checks(parent=None) -> bool:
@@ -1202,7 +1241,6 @@ def run_load_order_sorter(log_signal=None) -> bool:
     write_log_header(LOADORDER_SORTER_LOG_FILE, "Starfield_LOH_LoadOrder_Sorter")
     get_loadorder_sorter_logger()
     main_log = logging.getLogger("Starfield_LOH")
-    main_log.info(f"Prozess 'LoadOrder Sorter' gestartet. Detailliertes Protokoll: {LOADORDER_SORTER_LOG_FILE}")
 
     def log_msg(msg: str):
         if log_signal and hasattr(log_signal, "emit"):
@@ -1220,67 +1258,68 @@ def run_load_order_sorter(log_signal=None) -> bool:
     start_dt = datetime.now()
 
     conn = None
-    try:
-        conn = get_db_connection()
-        cursor = conn.cursor()
+    with ScopedTranslations(["LoadOrder_Sorter", "tbl_Categories_LOH"]) as tr_s:
+        _scoped_tr_local.tr = tr_s
+        try:
+            main_log.info(_tr_fmt(838, log_file=LOADORDER_SORTER_LOG_FILE))  # "Prozess 'LoadOrder Sorter' gestartet. Detailliertes Protokoll: {log_file}"
+            conn = get_db_connection()
+            cursor = conn.cursor()
 
-        # Initialer Statusbericht
-        prereqs = check_sorter_prerequisites()
-        installed_count = prereqs.get("installed_mods_count", 0)
-        log_msg(f"-> Überprüfe Ausgangslage: {installed_count} aktive Mods in der Datenbank.")
+            # Initialer Statusbericht
+            prereqs = check_sorter_prerequisites()
+            installed_count = prereqs.get("installed_mods_count", 0)
+            log_msg(_tr_fmt(842, count=installed_count))  # "-> Überprüfe Ausgangslage: {count} aktive Mods in der Datenbank."
 
-        if installed_count == 0:
-            log_msg("[ABBRUCH] Keine aktiven Mods vorhanden.")
+            if installed_count == 0:
+                log_msg(_tr(843))  # "[ABBRUCH] Keine aktiven Mods vorhanden."
+                return False
+
+            if prereqs.get("inactive_mods_in_load_order", 0) > 0:
+                abort_msg = _tr(844)  # "[ABBRUCH] In der Ladereihenfolge befinden sich deinstallierte oder inaktive Mods..."
+                log_msg(abort_msg)
+                logger.warning(abort_msg)
+                main_log.warning(_tr(839))  # "Prozess 'LoadOrder Sorter' abgebrochen: Deinstallierte oder inaktive Mods..."
+                return False
+
+            # Hauptpipeline-Definition (gemäß Regel 7 ai-manifest.md direkt in der Funktionsdefinition)
+            SORTER_PIPELINE_STEPS = [
+                (1, _tr(828), _step_build_mod_blocks),               # "Multi-Mod-Blockbildung"
+                (2, _tr(829), _step_presort_by_categories),          # "Vorsortieren nach Kategorien"
+                (3, _tr(830), _step_validate_global_dependencies),   # "Globale Block-Abhängigkeitsauflösung"
+                (4, _tr(831), _step_fine_sort_categories),           # "Kategorie-Feinsortierung & Binnen-Nachbesserung"
+                (5, _tr(832), _step_persist_sorter_results),         # "Persistierung in LoadOrder_Sorter_Results"
+            ]
+
+            ctx = SorterContext()
+            for step_id, step_name, step_func in SORTER_PIPELINE_STEPS:
+                log_msg(_tr_fmt(845, step_id=step_id, step_name=step_name))  # "\n-> Schritt {step_id}: {step_name}..."
+                step_func(cursor, log_msg, ctx, parent_step=step_id)
+
+            conn.commit()
+
+            end_dt = datetime.now()
+            duration = (end_dt - start_dt).total_seconds()
+            log_msg(_tr_fmt(846, duration=duration))  # "\n=== LoadOrder Sorter erfolgreich abgeschlossen in {duration:.2f} Sekunden ==="
+
+            # Erst bei erfolgreichem Abschluss wird Time_End gesetzt!
+            record_script_end("LoadOrder_Sorter.py", end_dt)
+            main_log.info(_tr_fmt(840, duration=duration))  # "Prozess 'LoadOrder Sorter' erfolgreich abgeschlossen in {duration:.2f} Sekunden."
+            return True
+
+        except Exception as e:
+            if conn:
+                conn.rollback()
+            import traceback
+            err_msg = _tr_fmt(847, err=str(e))  # "[FEHLER] KRITISCHER FEHLER im LoadOrder Sorter: {err}"
+            log_msg(err_msg)
+            log_msg(traceback.format_exc())
+            logger.error(err_msg, exc_info=True)
+            main_log.error(_tr_fmt(841, err=e))  # "Prozess 'LoadOrder Sorter' mit Fehlern beendet: {err}"
             return False
-
-        if prereqs.get("inactive_mods_in_load_order", 0) > 0:
-            abort_msg = (
-                "[ABBRUCH] In der Ladereihenfolge befinden sich deinstallierte oder inaktive Mods.\n"
-                "Bitte führen Sie zuerst das Modul 'Starfield LoadOrder' aus, um die Profile zu synchronisieren."
-            )
-            log_msg(abort_msg)
-            logger.warning(abort_msg)
-            main_log.warning("Prozess 'LoadOrder Sorter' abgebrochen: Deinstallierte oder inaktive Mods in LoadOrder vorhanden.")
-            return False
-
-        # Hauptpipeline-Definition (gemäß Regel 7 ai-manifest.md direkt in der Funktionsdefinition)
-        SORTER_PIPELINE_STEPS = [
-            (1, "Multi-Mod-Blockbildung", _step_build_mod_blocks),
-            (2, "Vorsortieren nach Kategorien", _step_presort_by_categories),
-            (3, "Globale Block-Abhängigkeitsauflösung", _step_validate_global_dependencies),
-            (4, "Kategorie-Feinsortierung & Binnen-Nachbesserung", _step_fine_sort_categories),
-            (5, "Persistierung in LoadOrder_Sorter_Results", _step_persist_sorter_results),
-        ]
-
-        ctx = SorterContext()
-        for step_id, step_name, step_func in SORTER_PIPELINE_STEPS:
-            log_msg(f"\n-> Schritt {step_id}: {step_name}...")
-            step_func(cursor, log_msg, ctx, parent_step=step_id)
-
-        conn.commit()
-
-        end_dt = datetime.now()
-        duration = (end_dt - start_dt).total_seconds()
-        log_msg(f"\n=== LoadOrder Sorter erfolgreich abgeschlossen in {duration:.2f} Sekunden ===")
-
-        # Erst bei erfolgreichem Abschluss wird Time_End gesetzt!
-        record_script_end("LoadOrder_Sorter.py", end_dt)
-        main_log.info(f"Prozess 'LoadOrder Sorter' erfolgreich abgeschlossen in {duration:.2f} Sekunden.")
-        return True
-
-    except Exception as e:
-        if conn:
-            conn.rollback()
-        import traceback
-        err_msg = f"[FEHLER] KRITISCHER FEHLER im LoadOrder Sorter: {str(e)}"
-        log_msg(err_msg)
-        log_msg(traceback.format_exc())
-        logger.error(err_msg, exc_info=True)
-        main_log.error(f"Prozess 'LoadOrder Sorter' mit Fehlern beendet: {e}")
-        return False
-    finally:
-        if conn:
-            conn.close()
+        finally:
+            _scoped_tr_local.tr = None
+            if conn:
+                conn.close()
 
 
 if __name__ == "__main__":

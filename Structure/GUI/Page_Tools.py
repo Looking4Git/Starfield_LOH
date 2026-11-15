@@ -341,7 +341,7 @@ class Page_Tools(QWidget):
             old_stdout = sys.stdout
             sys.stdout = StreamRedirector(log_signal)
             try:
-                res = analyze_conflicts(db_path=None)
+                res = analyze_conflicts(db_path=None, reporter=log_signal)
                 if isinstance(res, tuple):
                     success, active_conflicts, active_pairs = res
                     if log_signal:

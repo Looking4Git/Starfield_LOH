@@ -12,7 +12,7 @@ Frühere Versionen des Prüfprozesses scannten `.esm`-Dateien mehrfach (zunächs
 Die konsolidierte Architektur löst dies durch zwei Kernprinzipien:
 1. **Single-Pass-Streaming:** Jede Datei wird in einem einzigen linearen Durchlauf Byte für Byte verarbeitet. GRUP- und Record-Header werden sequenziell ausgelesen, ohne jemals im Dateizeiger zurückspringen zu müssen.
 2. **Selektive Dekomprimierung (`is_core=True` vs. `is_core=False`):**
-   - **Systemdateien (`is_core=True`):** Bethesda-Masterfiles (`Starfield.esm`, DLCs) werden nur für die Zähler `REFR`, `ACHR` und `PKIN` sowie die relationalen Tabellen `CELL`, `LCTN` und `WRLD` ausgewertet. Payloads werden ausschließlich für `CELL`, `LCTN` und `WRLD` entpackt. Für alle anderen ~340.000 Records wird nur der 24-Byte-Record-Header analysiert. Dies senkt die Einlesezeit von `Starfield.esm` von über 30 Sekunden auf **ca. 15–16 Sekunden**.
+   - **Systemdateien (`is_core=True`):** Bethesda-Masterfiles (`Starfield.esm`, DLCs) werden ohne Matrix-Zählung ausschließlich für die relationalen Tabellen `CELL`, `LCTN` und `WRLD` sowie `FormID`-Signaturen ausgewertet. Payloads werden ausschließlich für `CELL`, `LCTN` und `WRLD` entpackt. Für alle anderen ~340.000 Records wird nur der 24-Byte-Record-Header analysiert. Dies senkt die Einlesezeit von `Starfield.esm` von über 30 Sekunden auf **ca. 15–16 Sekunden**.
    - **Mod-Dateien (`is_core=False`):** Bei Mod-Dateien wird jeder Record maximal einmal entpackt. In diesem Durchgang werden parallel FormID-Signaturen, Overrides, Shifter-Merkmale, Dummy-Klassifizierungen und alle Location-Verknüpfungen erhoben.
 
 ---
@@ -24,19 +24,19 @@ Die zentrale Einstiegsfunktion in `Structure/File_ESM_Parser.py`:
 ```python
 def parse_esm_file(file_path, is_core=False, num_full_masters=None, formid_to_sig=None, reporter=None, wrld_to_lctn=None):
     ...
-    return local_counts, local_signatures, locations, cell_locations
+    return local_counts, local_signatures, locations, cell_locations, unique_dummies
 ```
 
 ### 2.1 Eingabeparameter
 * `file_path`: Absoluter Pfad zur `.esm`- oder `.esp`-Datei.
-* `is_core`: `True` für offizielle Bethesda-Spieldateien (aktiviert Dekomprimierungsfilter), `False` für Community-Mods.
+* `is_core`: `True` für offizielle Bethesda-Spieldateien (aktiviert Dekomprimierungsfilter ohne `local_counts`-Zählung), `False` für Community-Mods.
 * `num_full_masters`: Anzahl der Full-Master in der Masterliste (zur präzisen Erkennung von Overrides).
 * `formid_to_sig`: Optionales Mapping lokaler FormIDs auf Typ-Signaturen zur Auflösung von Querverweisen.
 * `reporter`: Optionale Instanz von `ParserProgressReporter` für Live-Terminal-Updates und Logging.
 * `wrld_to_lctn`: Optionales Mapping von Worldspace-FormIDs auf Location-FormIDs.
 
 ### 2.2 Rückgabewerte (Tuple)
-1. **`local_counts` (Dict):** Enthält Zählerstände für alle Spalten der Referenzmatrix (`CORE_POINTER_COLS` bzw. `MOD_POINTER_COLS`), Shifter-Werte und Dummy-Zähler.
+1. **`local_counts` (Dict):** Enthält Zählerstände für alle Spalten der Referenzmatrix (`MOD_POINTER_COLS`), Shifter-Werte und Dummy-Zähler bei Mods (`is_core=False`); bei Systemkomponenten (`is_core=True`) bleibt das Dict leer (`{}`).
 2. **`local_signatures` (Dict):** Mapping `(FormID_Local, Is_Override) -> (Sig, Master_Index, Cell_FormID, EDID, Base_FormID)`. Dient der Erkennung von Komponenten-Konflikten und Overrides.
 3. **`locations` (List of Dicts):** Liste von `{'form_id_local', 'form_id_keyword', 'edid'}` für `Components_[System|ESM]_LCTN`.
 4. **`cell_locations` (List of Dicts):** Liste von `{'cell_form_id', 'form_id_lctn', 'is_pack_in'}` für `Components_[System|ESM]_CELL_LCTN` (enthält sowohl Innenräume mit eigenem `XLCN` als auch Außenkacheln mit vererbter Location aus `GRUP Type 1`).

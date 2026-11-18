@@ -1865,14 +1865,16 @@ CREATE TABLE "Components_References_Base" (
 CREATE TABLE "Components_System" (
             "ID" INTEGER NOT NULL,
             "File" TEXT NOT NULL UNIQUE,
-            "Friendly_Name" TEXT,
-            "Author" TEXT,
-            "Description" TEXT,
-            "REFR" INTEGER DEFAULT 0,
-            "ACHR" INTEGER DEFAULT 0,
-            "PKIN" INTEGER DEFAULT 0,
+            "Is_Masterfile" INTEGER DEFAULT 0,
+            "Is_Blueprint" INTEGER DEFAULT 0,
             "Filedate_Last_Check" TEXT,
             PRIMARY KEY("ID" AUTOINCREMENT)
+        );
+
+CREATE TABLE "Components_System_Names" (
+            "File" TEXT NOT NULL PRIMARY KEY COLLATE NOCASE,
+            "ID_Node" INTEGER NOT NULL,
+            FOREIGN KEY ("ID_Node") REFERENCES "LOH_Languages_Nodes"("ID")
         );
 
 CREATE TABLE Components_System_CELL_LCTN (

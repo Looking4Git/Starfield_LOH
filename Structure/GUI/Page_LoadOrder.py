@@ -732,18 +732,33 @@ class Page_LoadOrder(QWidget):
         mod_small = 0
         mod_pointers_sum = 0
         
+        def _slot_deltas(is_mf_val, is_bp_val):
+            mf = is_mf_val or 0
+            bp = is_bp_val or 0
+            if mf == 1 or (bp == 1 and mf == 0):
+                return 1, 0, 0
+            if mf == 2:
+                return 0, 1, 0
+            if mf == 3:
+                return 0, 0, 1
+            return 0, 0, 0
+
         if self.current_profile_id is not None:
             try:
                 conn = get_db_connection()
                 cursor = conn.cursor()
                 
-                # Zähle offizielle Systemkomponenten (Core)
-                cursor.execute("SELECT COUNT(*) FROM Components_System")
-                core_full = cursor.fetchone()[0]
+                # Zähle offizielle Systemkomponenten differenziert nach Master-Typ (inkl. Blueprints als Full-Slot)
+                cursor.execute("SELECT Is_Masterfile, Is_Blueprint FROM Components_System")
+                for sys_row in cursor.fetchall():
+                    df, dm, ds = _slot_deltas(sys_row["Is_Masterfile"], sys_row["Is_Blueprint"])
+                    core_full += df
+                    core_medium += dm
+                    core_small += ds
                 
-                # Zähle aktive Mod-Masterfiles und summiere Pointer
+                # Zähle aktive Mod-Masterfiles (inkl. Blueprints als Full-Slot) und summiere Pointer
                 query = """
-                    SELECT c.Is_Masterfile, em.REFR, em.ACHR, em.PKIN
+                    SELECT c.Is_Masterfile, c.Is_Blueprint, em.REFR, em.ACHR, em.PKIN
                     FROM LoadOrder lo
                     JOIN Components c ON lo.ID_Component = c.ID
                     LEFT JOIN Components_ESM_References em ON c.ID = em.Component_ID
@@ -754,13 +769,10 @@ class Page_LoadOrder(QWidget):
                 conn.close()
                 
                 for row in rows:
-                    is_mf = row["Is_Masterfile"]
-                    if is_mf == 1:
-                        mod_full += 1
-                    elif is_mf == 2:
-                        mod_medium += 1
-                    elif is_mf == 3:
-                        mod_small += 1
+                    df, dm, ds = _slot_deltas(row["Is_Masterfile"], row["Is_Blueprint"])
+                    mod_full += df
+                    mod_medium += dm
+                    mod_small += ds
                         
                     refr = row["REFR"] or 0
                     achr = row["ACHR"] or 0

@@ -17,10 +17,8 @@ import struct
 import zlib
 
 # ==============================================================================
-# SPALTENLISTEN FÜR MATRIX-ZÄHLER (CORE & MODS)
+# SPALTENLISTEN FÜR MATRIX-ZÄHLER (MODS)
 # ==============================================================================
-
-CORE_POINTER_COLS = ['REFR', 'ACHR', 'PKIN']
 
 MOD_POINTER_COLS = [
     'ACHR', 'ALCH', 'ALCH_Override', 'ALCH_Remove', 'AMMO',
@@ -216,6 +214,65 @@ def check_plugin_flags(file_path):
     except Exception:
         pass
     return 0, 0
+
+
+def get_tes4_header_info(file_path):
+    """
+    Liest den TES4 Header in einem einzigen Lesevorgang aus und liefert
+    Flags, Masterfile-/Blueprint-Einstufung, Author, Description und Master-Liste.
+    """
+    info = {
+        "flags": 0,
+        "is_masterfile": 0,
+        "is_blueprint": 0,
+        "author": "",
+        "description": "",
+        "masters": [],
+    }
+    if not os.path.exists(file_path):
+        return info
+    try:
+        with open(file_path, 'rb') as f:
+            header = f.read(24)
+            if len(header) < 24 or header[:4] != b'TES4':
+                return info
+
+            data_size, flags = struct.unpack('<II', header[4:12])
+            info["flags"] = flags
+            if (flags & 0x0800) != 0:
+                info["is_blueprint"] = 1
+            elif (flags & 0x100) != 0:
+                info["is_masterfile"] = 3
+            elif (flags & 0x400) != 0:
+                info["is_masterfile"] = 2
+            elif (flags & 0x1) != 0:
+                info["is_masterfile"] = 1
+
+            tes4_data = f.read(data_size)
+            if len(tes4_data) < data_size:
+                return info
+
+            offset = 0
+            while offset + 6 <= data_size:
+                sub_sig = tes4_data[offset:offset+4]
+                sub_size, = struct.unpack('<H', tes4_data[offset+4:offset+6])
+                offset += 6
+                if offset + sub_size > data_size:
+                    break
+                sub_data = tes4_data[offset:offset+sub_size]
+                offset += sub_size
+
+                if sub_sig == b'CNAM':
+                    info["author"] = sub_data.split(b'\x00')[0].decode('utf-8', errors='ignore').strip()
+                elif sub_sig == b'SNAM':
+                    info["description"] = sub_data.split(b'\x00')[0].decode('utf-8', errors='ignore').strip()
+                elif sub_sig == b'MAST':
+                    master_name = sub_data[:-1].decode('utf-8', errors='ignore').strip()
+                    if master_name:
+                        info["masters"].append(master_name)
+    except Exception:
+        pass
+    return info
 
 
 # ==============================================================================
@@ -737,7 +794,7 @@ def parse_esm_file(file_path, is_core=False, num_full_masters=None, formid_to_si
     """
     global SYSTEM_WRLD_TO_LCTN
 
-    cols = CORE_POINTER_COLS if is_core else MOD_POINTER_COLS
+    cols = [] if is_core else MOD_POINTER_COLS
     local_counts = {col: 0 for col in cols}
 
     helper_keywords = {0x249fb6}  # AttachableEmbeddedWeaponKeyword
@@ -862,12 +919,13 @@ def parse_esm_file(file_path, is_core=False, num_full_masters=None, formid_to_si
                 base_fid
             )
 
-        if sig == b'ARMA':
-            arma_count += 1
-        elif sig == b'MRPH':
-            mrph_count += 1
+        if not is_core:
+            if sig == b'ARMA':
+                arma_count += 1
+            elif sig == b'MRPH':
+                mrph_count += 1
 
-        if sig in targets:
+        if not is_core and sig in targets:
             sig_str = sig.decode('utf-8', errors='ignore')
 
             # ARMO-Tracking
@@ -1040,29 +1098,30 @@ def parse_esm_file(file_path, is_core=False, num_full_masters=None, formid_to_si
                     _parse_clfm_record(dec, is_override, local_counts)
                 continue
 
-    # POST-PROCESSING: Dummy-Erkennung
-    npc_total = local_counts.get('NPC_', 0)
-    npc_override = local_counts.get('NPC__Override', 0)
-    achr_total = local_counts.get('ACHR', 0)
-    lvln_total = local_counts.get('LVLN', 0)
-    if npc_total > 0 and npc_override == 0 and achr_total == 0 and lvln_total == 0:
-        local_counts['NPC__Dummy'] = max(local_counts.get('NPC__Dummy', 0), npc_total)
+    # POST-PROCESSING: Dummy-Erkennung (ausschließlich für Mod-Dateien)
+    if not is_core:
+        npc_total = local_counts.get('NPC_', 0)
+        npc_override = local_counts.get('NPC__Override', 0)
+        achr_total = local_counts.get('ACHR', 0)
+        lvln_total = local_counts.get('LVLN', 0)
+        if npc_total > 0 and npc_override == 0 and achr_total == 0 and lvln_total == 0:
+            local_counts['NPC__Dummy'] = max(local_counts.get('NPC__Dummy', 0), npc_total)
 
-    armo_total = local_counts.get('ARMO', 0)
-    lvli_total = local_counts.get('LVLI', 0)
-    refr_total = local_counts.get('REFR', 0)
-    real_npc = max(0, npc_total - local_counts.get('NPC__Dummy', 0))
-    has_armo_cobj = bool(armo_formids.intersection(cobj_cnam_fids))
-    is_dedicated_mesh_mod = (mrph_count > 0) or (arma_count >= armo_total and arma_count > 1)
+        armo_total = local_counts.get('ARMO', 0)
+        lvli_total = local_counts.get('LVLI', 0)
+        refr_total = local_counts.get('REFR', 0)
+        real_npc = max(0, npc_total - local_counts.get('NPC__Dummy', 0))
+        has_armo_cobj = bool(armo_formids.intersection(cobj_cnam_fids))
+        is_dedicated_mesh_mod = (mrph_count > 0) or (arma_count >= armo_total and arma_count > 1)
 
-    if armo_total > 0 and not is_dedicated_mesh_mod and not has_armo_cobj and lvli_total == 0 and refr_total == 0 and real_npc == 0:
-        local_counts['ARMO_Dummy'] = max(local_counts.get('ARMO_Dummy', 0), armo_total)
-        for afid in armo_formids:
-            dummy_records.append((afid, 'ARMO', 'DummyArmor'))
-    elif armo_no_full_fids:
-        local_counts['ARMO_Dummy'] = max(local_counts.get('ARMO_Dummy', 0), armo_no_full_count)
-        for afid in armo_no_full_fids:
-            dummy_records.append((afid, 'ARMO', 'DummyArmorNoFull'))
+        if armo_total > 0 and not is_dedicated_mesh_mod and not has_armo_cobj and lvli_total == 0 and refr_total == 0 and real_npc == 0:
+            local_counts['ARMO_Dummy'] = max(local_counts.get('ARMO_Dummy', 0), armo_total)
+            for afid in armo_formids:
+                dummy_records.append((afid, 'ARMO', 'DummyArmor'))
+        elif armo_no_full_fids:
+            local_counts['ARMO_Dummy'] = max(local_counts.get('ARMO_Dummy', 0), armo_no_full_count)
+            for afid in armo_no_full_fids:
+                dummy_records.append((afid, 'ARMO', 'DummyArmorNoFull'))
 
     # Deduplizieren der Dummy-Records
     unique_dummies = list({(fid, sig_name): (fid, sig_name, dtype) for fid, sig_name, dtype in dummy_records}.values())

@@ -36,9 +36,9 @@ from Structure.File_ESM_Parser import (
     parse_tes4_header,
     get_num_masters,
     get_masters_list,
+    get_tes4_header_info,
     scan_esm_for_handles,
     parse_esm_file,
-    CORE_POINTER_COLS,
     MOD_POINTER_COLS
 )
 from Structure.Parser_Reporter import ParserProgressReporter
@@ -100,38 +100,119 @@ def calculate_shifters(counts):
     counts['Shifter_Quest_Ship'] = shifter_ship
 
 
+def _is_primary_system_author(author: str) -> bool:
+    """Prüft, ob der TES4-Autor auf eine offizielle Bethesda-Systemdatei hinweist."""
+    auth_lower = (author or "").strip().lower()
+    return "bethesda" in auth_lower or auth_lower == "python"
+
+
+def _header_consumes_full_slot(hdr: dict) -> bool:
+    """
+    Ermittelt anhand der realen binären TES4-Header-Flags, ob eine Datei einen
+    eigenen Full-Master-Index-Slot belegt:
+    - Full Master (`is_masterfile == 1`) -> True
+    - Blueprint ohne Small- (`0x0100`) und ohne Medium-Flag (`0x0400`) -> True
+    - Small Master (`0x0100`) und Medium Master (`0x0400`) -> False
+    """
+    flags = hdr.get("flags", 0)
+    if (flags & 0x0100) != 0 or (flags & 0x0400) != 0:
+        return False
+    return hdr.get("is_masterfile") == 1 or hdr.get("is_blueprint") == 1
+
+
+def _classify_data_esm_files(mod_components: set[str], existing_system_names: set[str] | None = None):
+    """
+    Zweistufige, regelbasierte Erkennung offizieller Systemkomponenten im Data-Ordner
+    ohne hartcodierte Dateinamen-Listen.
+
+    Rückgabe: (recognized_list, unrecognized_files)
+      recognized_list: Liste von Dicts mit keys ('file', 'filepath', 'is_masterfile', 'is_blueprint')
+      unrecognized_files: Liste nicht identifizierbarer .esm-Dateinamen außerhalb von Components
+    """
+    recognized = []
+    known_system_names = set(existing_system_names or set())
+    if not os.path.exists(STARFIELD_GAME_DATA_PATH):
+        return recognized, []
+
+    candidates = []
+    for fn in sorted(os.listdir(STARFIELD_GAME_DATA_PATH)):
+        if not fn.lower().endswith('.esm'):
+            continue
+        if fn.lower() in mod_components:
+            continue
+        filepath = os.path.join(STARFIELD_GAME_DATA_PATH, fn)
+        hdr = get_tes4_header_info(filepath)
+        candidates.append((fn, filepath, hdr))
+
+    # Durchgang A: Primär-Systemdateien anhand Author ("bethesda" / "python")
+    remaining = []
+    for fn, filepath, hdr in candidates:
+        if _is_primary_system_author(hdr["author"]):
+            known_system_names.add(fn.lower())
+            recognized.append({
+                "file": fn,
+                "filepath": filepath,
+                "is_masterfile": hdr["is_masterfile"],
+                "is_blueprint": hdr["is_blueprint"],
+            })
+        else:
+            remaining.append((fn, filepath, hdr))
+
+    # Durchgang B: Automatische Blueprint-Vererbung nach Engine-Konvention BlueprintShips-<ElternESM>
+    unrecognized = []
+    for fn, filepath, hdr in remaining:
+        fn_lower = fn.lower()
+        masters = hdr["masters"]
+        is_blueprint = hdr["is_blueprint"] == 1 or (hdr["flags"] & 0x0800) != 0
+        if is_blueprint and fn_lower.startswith("blueprintships-") and masters:
+            parent_name = fn_lower[len("blueprintships-"):]
+            if parent_name in known_system_names and all(m.lower() in known_system_names for m in masters):
+                known_system_names.add(fn_lower)
+                recognized.append({
+                    "file": fn,
+                    "filepath": filepath,
+                    "is_masterfile": hdr["is_masterfile"],
+                    "is_blueprint": hdr["is_blueprint"],
+                })
+                continue
+        unrecognized.append(fn)
+
+    return recognized, unrecognized
+
+
 def get_num_full_masters(filepath, cursor):
-    """Ermittelt die Anzahl der Full Master (Is_Masterfile = 1) in der Master-Liste einer ESM/ESP."""
+    """Ermittelt die Anzahl belegter Full-Master-Slots in der Master-Liste einer ESM/ESP."""
     masters = get_masters_list(filepath)
     num_full = 0
     for m in masters:
         m_lower = m.lower()
-        if m_lower in {"starfield.esm", "blueprintships-starfield.esm", "shatteredspace.esm", "constellation.esm", "oldmars.esm"}:
-            num_full += 1
-            continue
-            
-        # Zuerst prüfen, ob die Datei im Spieldatenpfad liegt, und ihre Header-Flags auslesen
+
+        # 1. Primär reale binäre Header-Flags im Spieldatenpfad prüfen
         full_path = os.path.join(STARFIELD_GAME_DATA_PATH, m)
         if os.path.exists(full_path):
-            is_m, is_bp = check_plugin_flags(full_path)
-            if is_m == 1: # 1 = Full Master
+            hdr = get_tes4_header_info(full_path)
+            if _header_consumes_full_slot(hdr):
                 num_full += 1
-                continue
-            else:
-                # Wenn es existiert, aber kein Full Master ist (z.B. Medium oder Small Master),
-                # dann überspringen wir das Zählen
-                continue
-
-        # Fallback: In Components_System prüfen
-        cursor.execute("SELECT 1 FROM Components_System WHERE LOWER(File) = ?", (m_lower,))
-        if cursor.fetchone():
-            num_full += 1
             continue
-            
-        # In Components prüfen
-        cursor.execute("SELECT Is_Masterfile FROM Components WHERE LOWER(File) = ?", (m_lower,))
+
+        # 2. Einheitlicher DB-Fallback: Components_System
+        cursor.execute(
+            "SELECT Is_Masterfile, Is_Blueprint FROM Components_System WHERE LOWER(File) = ?",
+            (m_lower,)
+        )
+        sys_row = cursor.fetchone()
+        if sys_row:
+            if sys_row[0] == 1 or (sys_row[1] == 1 and sys_row[0] == 0):
+                num_full += 1
+            continue
+
+        # 3. Einheitlicher DB-Fallback: Components
+        cursor.execute(
+            "SELECT Is_Masterfile, Is_Blueprint FROM Components WHERE LOWER(File) = ?",
+            (m_lower,)
+        )
         row = cursor.fetchone()
-        if row and row[0] == 1:  # 1 = Full Master
+        if row and (row[0] == 1 or (row[1] == 1 and row[0] == 0)):
             num_full += 1
     return num_full
 
@@ -181,20 +262,11 @@ def register_associated_ba2_files(mod_id, esm_filename, cursor, log_msg):
         log_msg(f"    -> [WARNUNG] Fehler bei der automatischen BA2-Suche für {esm_filename}: {str(e)}")
 
 
-OFFICIAL_DLC_NAMES = {
-    "starfield.esm": "Starfield Hauptspiel",
-    "blueprintships-starfield.esm": "Starfield Schiff-Blaupausen",
-    "shatteredspace.esm": "DLC: Shattered Space",
-    "constellation.esm": "DLC: Constellation Skin Pack",
-    "oldmars.esm": "DLC: Old Mars Skin Pack",
-}
-
-
 def scan_and_update_system_components(log_msg, log_signal=None, force_full_scan: bool = False, context: dict = None):
     """
     Scans the Starfield/Data directory for official Bethesda .esm files that are NOT mods
     (i.e. not registered in Plugins.txt / Components table), gets their modification date,
-    reads their pointers (with caching), and updates the System_Components table.
+    reads their structural records (with caching), and updates Components_System.
     Crash-Resilient & Performant: Nutzt set_foreign_keys für Bulk-Inserts und Transaktions-Siegelung.
     """
     log_msg("\n[System Check] Starte Single-Pass-Scan der offiziellen Spieldateien (Bethesda Masterfiles)...")
@@ -212,42 +284,29 @@ def scan_and_update_system_components(log_msg, log_signal=None, force_full_scan:
         # Hole alle Dateinamen aus Components (LOWER)
         cursor.execute("SELECT LOWER(File) FROM Components")
         mod_components = {row[0] for row in cursor.fetchall()}
-        
-        # Scanne das Data-Verzeichnis nach *.esm
-        files = os.listdir(STARFIELD_GAME_DATA_PATH)
-        esm_files = [f for f in files if f.lower().endswith('.esm')]
-        
-        for esm in esm_files:
+
+        # Zweistufige, regelbasierte Erkennung ohne hartcodierte Dateinamen-Listen
+        recognized_sys, unrecognized_esm = _classify_data_esm_files(mod_components)
+
+        for sys_item in recognized_sys:
+            esm = sys_item["file"]
             esm_lower = esm.lower()
-            
-            # Wenn die Datei eine registrierte Mod ist (z.B. sfta01.esm), überspringen wir sie!
-            if esm_lower in mod_components:
-                continue
-                
-            filepath = os.path.join(STARFIELD_GAME_DATA_PATH, esm)
-            
-            # Prüfen des Headers, um sicherzustellen, dass es Bethesda zuzuordnen ist
-            author, description = parse_tes4_header(filepath)
-            
-            # Wenn nicht Bethesda (Bethesda Game Studios / "Python"), überspringen wir sie
-            if "bethesda" not in author.lower() and author.lower() != "python" and esm_lower not in OFFICIAL_DLC_NAMES:
-                continue
-                
-            # Bestimme den Anzeigenamen (Friendly Name)
-            friendly_name = OFFICIAL_DLC_NAMES.get(esm_lower)
-            if not friendly_name:
-                friendly_name = description if description else f"Official Content: {esm}"
-                
+            filepath = sys_item["filepath"]
+            is_m = sys_item["is_masterfile"]
+            is_bp = sys_item["is_blueprint"]
+
             # Hole Modifikationsdatum
             mtime = os.path.getmtime(filepath)
             mtime_str = datetime.datetime.fromtimestamp(mtime).isoformat()
-            
+
             # Prüfe, ob wir diese System-Komponente schon in der DB haben
-            col_list_str = ", ".join(CORE_POINTER_COLS)
-            cursor.execute(f"SELECT ID, File, {col_list_str}, Filedate_Last_Check FROM Components_System WHERE LOWER(File) = ?", (esm_lower,))
+            cursor.execute(
+                "SELECT ID, File, Is_Masterfile, Is_Blueprint, Filedate_Last_Check FROM Components_System WHERE LOWER(File) = ?",
+                (esm_lower,)
+            )
             row = cursor.fetchone()
 
-            # Casing-Synchronisation auf Festplatte gegen Datenbank prüfen
+            # Casing- und Flag-Synchronisation auf Festplatte gegen Datenbank prüfen
             if row:
                 actual_name = os.path.basename(filepath)
                 if actual_name != row['File']:
@@ -255,14 +314,19 @@ def scan_and_update_system_components(log_msg, log_signal=None, force_full_scan:
                     conn.commit()
                     log_msg(f"    -> [UPDATE CASING SYSTEM] '{row['File']}' auf Dateinamen '{actual_name}' synchronisiert.")
                     esm = actual_name
-            
+                if row['Is_Masterfile'] != is_m or row['Is_Blueprint'] != is_bp:
+                    cursor.execute(
+                        "UPDATE Components_System SET Is_Masterfile = ?, Is_Blueprint = ? WHERE ID = ?",
+                        (is_m, is_bp, row['ID'])
+                    )
+                    conn.commit()
+
             needs_scan = True
-            
             if row and not force_full_scan:
                 if row['Filedate_Last_Check'] == mtime_str:
                     needs_scan = False
-                    log_msg(f"  -> [SYSTEM COMPONENT] '{esm}' ist unverändert (Überspringe binären Scan). Handles: REFR: {row['REFR']}, ACHR: {row['ACHR']}")
-            
+                    log_msg(f"  -> [SYSTEM COMPONENT] '{esm}' ist unverändert (Überspringe binären Scan).")
+
             if needs_scan:
                 sys_comp_id = row['ID'] if row else "(neu)"
                 reporter = ParserProgressReporter(
@@ -272,35 +336,22 @@ def scan_and_update_system_components(log_msg, log_signal=None, force_full_scan:
                     log_signal=log_signal,
                     write_to_log_func=write_to_log
                 )
-                counts, local_sigs, locations, cell_locations, _ = scan_esm_for_handles(
+                _, local_sigs, locations, cell_locations, _ = scan_esm_for_handles(
                     filepath, is_core=True, reporter=reporter
                 )
                 reporter.mark_saving_db()
-                
-                pointer_values = []
-                for col in CORE_POINTER_COLS:
-                    key = col
-                    pointer_values.append(counts.get(key, 0))
-                
+
                 if row:
                     sys_id = row['ID']
-                    set_clause = ", ".join([f"{col} = ?" for col in CORE_POINTER_COLS])
-                    query = f"""
-                        UPDATE Components_System 
-                        SET Friendly_Name = ?, Author = ?, Description = ?, {set_clause}
-                        WHERE ID = ?
-                    """
-                    params = [friendly_name, author, description] + pointer_values + [sys_id]
-                    cursor.execute(query, params)
+                    cursor.execute(
+                        "UPDATE Components_System SET File = ?, Is_Masterfile = ?, Is_Blueprint = ? WHERE ID = ?",
+                        (esm, is_m, is_bp, sys_id)
+                    )
                 else:
-                    col_names_str = ", ".join(CORE_POINTER_COLS)
-                    placeholders = ", ".join(["?"] * len(CORE_POINTER_COLS))
-                    query = f"""
-                        INSERT INTO Components_System (File, Friendly_Name, Author, Description, {col_names_str})
-                        VALUES (?, ?, ?, ?, {placeholders})
-                    """
-                    params = [esm, friendly_name, author, description] + pointer_values
-                    cursor.execute(query, params)
+                    cursor.execute(
+                        "INSERT INTO Components_System (File, Is_Masterfile, Is_Blueprint) VALUES (?, ?, ?)",
+                        (esm, is_m, is_bp)
+                    )
                     sys_id = cursor.lastrowid
                 
                 # Teil 1: Vorab-Bereinigung & Zählung gelöschter Datensätze unter FK = ON
@@ -381,7 +432,11 @@ def scan_and_update_system_components(log_msg, log_signal=None, force_full_scan:
                 cursor.execute("UPDATE Components_System SET Filedate_Last_Check = ? WHERE ID = ?", (mtime_str, sys_id))
                 conn.commit()
                 reporter.finish()
-                
+
+        # Warnhinweis für nicht identifizierbare .esm-Dateien im Data-Ordner
+        for unknown_esm in unrecognized_esm:
+            log_msg(f"  ⚠ WARNUNG: Die Datei '{unknown_esm}' ist nicht in der Plugins.txt geführt und konnte auch nicht als Systemkomponente identifiziert werden!")
+
     except Exception as e:
         log_msg(f"FEHLER beim Scannen der System-Masterfiles: {str(e)}")
         if conn:
@@ -648,6 +703,13 @@ def _step_sync_plugins_and_mods(context, step_id, step_name):
     conn.execute("PRAGMA foreign_keys = ON;")
     cursor = conn.cursor()
 
+    cursor.execute("SELECT LOWER(File) FROM Components_System")
+    known_sys_files = {row[0] for row in cursor.fetchall()}
+    # Falls Components_System initial noch leer ist, potenzielle Systemdateien vorab ermitteln
+    if not known_sys_files:
+        recognized_init, _ = _classify_data_esm_files(set(catalog_mapping.keys()))
+        known_sys_files = {item["file"].lower() for item in recognized_init}
+
     try:
         for line in lines:
             line = line.strip()
@@ -656,8 +718,8 @@ def _step_sync_plugins_and_mods(context, step_id, step_name):
 
             filename = line.lstrip('*')
 
-            # Kern-Masterfiles des Grundspiels & offizielle Addons ignorieren
-            if filename.lower() in {"starfield.esm", "blueprintships-starfield.esm", "shatteredspace.esm", "constellation.esm", "oldmars.esm"}:
+            # Offizielle Systemkomponenten (Grundspiel / DLCs / Updates) im Mod-Sync überspringen
+            if filename.lower() in known_sys_files and filename.lower() not in catalog_mapping:
                 continue
 
             if not (filename.lower().endswith('.esm') or filename.lower().endswith('.esp')):
@@ -773,7 +835,7 @@ def _step_sync_plugins_and_mods(context, step_id, step_name):
                                 if row:
                                     comp_id_to_remove = row[0]
                                     cursor.execute("DELETE FROM Mods_Components WHERE Mod_ID = ? AND Component_ID = ?", (mod_id, comp_id_to_remove))
-                                    log_msg(f"    -> [REMOVE COMPONENT LINK] {e_comp} (nicht mehr im aktuellen Katalog-Eintrag enthalten)")
+                                    log_msg(f"    -> [REMOVE COMPONENT LINK] {e_comp} (nicht mehr in der aktuellen ContentCatalog.txt enthalten)")
 
                         # 2. Schleife über alle Files im ContentCatalog
                         for f_name in all_files:
@@ -938,14 +1000,10 @@ def _step_sync_plugins_and_mods(context, step_id, step_name):
                         except Exception as e:
                             log_msg(f"    -> WARNUNG: Konnte TES4-Header für '{filename}' nicht lesen: {e}")
 
-                    note_val = None
-                    if filename.lower().endswith('.esp'):
-                        note_val = "ACHTUNG: Der Mod nutzt ein nicht erlaubtes .esp Plugin!"
-
                     cursor.execute("""
-                        INSERT INTO Mods (Platform, Name_ContentCatalog, Author, Description, Date_installed, State, Note)
-                        VALUES (3, ?, ?, ?, ?, 1, ?)
-                    """, (filename, author_val, desc_val, date_val, note_val))
+                        INSERT INTO Mods (Platform, Name_ContentCatalog, Author, Description, Date_installed, State)
+                        VALUES (3, ?, ?, ?, ?, 1)
+                    """, (filename, author_val, desc_val, date_val))
                     mod_id = cursor.lastrowid
 
                     cursor.execute("SELECT ID, File, Is_Masterfile, Is_Blueprint FROM Components WHERE LOWER(File) = ?", (filename.lower(),))
@@ -1018,7 +1076,7 @@ def _step_scan_mod_components(context, step_id, step_name):
         cursor.execute("""
             DELETE FROM Components 
             WHERE ID NOT IN (SELECT Component_ID FROM Mods_Components)
-              AND ID NOT IN (SELECT ID FROM Components_System);
+              AND LOWER(File) NOT IN (SELECT LOWER(File) FROM Components_System);
         """)
         deleted_comps = cursor.rowcount
         del_count += deleted_comps

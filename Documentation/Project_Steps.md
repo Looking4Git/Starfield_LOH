@@ -177,6 +177,7 @@ Wir arbeiten iterativ und meilensteinorientiert. Die KI und der Entwickler gener
 - [ ] **Phase ??: Statusprüfung über gesamten Inhalts- & Programm-Status**
   - [ ] Erstellen von zusammenhängenden Prozessabläufen und Prüfroutinen
   - [ ] Umfassender Integritäts-Check zwischen `Starfield_LOH.db`, Dateisystem (`Data/`), `Plugins.txt` und `ContentCatalog.txt`
+  - [ ] Warnmeldung bei .esp Files
   - [ ] Visuelle Konsistenzanzeige und Handlungsempfehlungen für den Benutzer
 
 - [ ] **Phase ??: Updatestrategie für die Release-Version**

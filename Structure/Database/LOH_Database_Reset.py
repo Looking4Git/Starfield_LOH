@@ -85,6 +85,7 @@ def reset_database_tables(db_path: Optional[str] = None, log_signal: Optional[Ca
                 pass
 
         # sqlite_sequence zurücksetzen (außer für Stammdaten)
+        # Hinweis: Components_System_Names hat kein AUTOINCREMENT und steht nicht in tables_to_clear (bleibt erhalten)
         master_tables = [
             "Assessments", "Categories_LOH", "Platforms",
             "Mods_State", "Categories_Creations", "Classifier_Result_Types",

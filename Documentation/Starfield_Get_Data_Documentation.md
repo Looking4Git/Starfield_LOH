@@ -55,7 +55,7 @@ Die eigentliche binäre Analyse der `.esm`- und `.esp`-Dateien sowie das Auslese
   -> [File_ESM_Parser_Documentation.md](file:///d:/Starfield_LOH/Documentation/File_ESM_Parser_Documentation.md)
 
 * **Ergebnisübernahme in die Datenbank:**
-  - **Systemkomponenten (`scan_and_update_system_components`):** Schreibt in `Components_System`, `Components_System_FormIDs`, `Components_System_LCTN` und `Components_System_CELL_LCTN` (inklusive aller Außen-Kacheln mit geerbter Worldspace-Location). Crash-resilient: `Filedate_Last_Check` wird erst ganz am Ende nach erfolgreichem Schreiben aller Kind-Tabellen aktualisiert.
+  - **Systemkomponenten (`scan_and_update_system_components`):** Regelbasierte Erkennung (`Author` + `BlueprintShips-<ElternESM>`), Abgleich von `Is_Masterfile` und `Is_Blueprint` sowie Schreiben in `Components_System`, `Components_System_FormIDs`, `Components_System_LCTN` und `Components_System_CELL_LCTN` (inklusive aller Außen-Kacheln mit geerbter Worldspace-Location). Crash-resilient: `Filedate_Last_Check` wird erst ganz am Ende nach erfolgreichem Schreiben aller Kind-Tabellen aktualisiert. Die Stammdatentabelle `Components_System_Names` hält optionale sprechende Namen (`File` -> `ID_Node`) bereit.
   - **Mod-Komponenten (`scan_and_update_mod_components`):** Schreibt in `Components_ESM_References`, `Components_ESM_FormIDs`, `Components_ESM_Dummies`, `Components_ESM_LCTN` und `Components_ESM_CELL_LCTN`.
   - **Header-Abhängigkeiten (`assign_header_requirements`):** Gleicht die aus den Headern (`MAST`) ermittelten Anforderungen mit den tatsächlich installierten Mod-Komponenten ab und trägt gefundene Abhängigkeiten in `Mods_Requirements` ein.
 

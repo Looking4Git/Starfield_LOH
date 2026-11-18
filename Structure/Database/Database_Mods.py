@@ -716,11 +716,7 @@ def ensure_component_registered(filename: str) -> int:
             return row[0]
             
         # 1. Neuen Mod anlegen (State = 1, Platform = 3)
-        note_val = None
-        if filename.lower().endswith('.esp'):
-            note_val = "ACHTUNG: Der Mod nutzt ein nicht erlaubtes .esp Plugin!"
-            
-        cursor.execute("INSERT INTO Mods (Platform, Name_ContentCatalog, State, Note) VALUES (3, ?, 1, ?)", (filename, note_val))
+        cursor.execute("INSERT INTO Mods (Platform, Name_ContentCatalog, State) VALUES (3, ?, 1)", (filename,))
         mod_id = cursor.lastrowid
         
         # 2. Komponente anlegen

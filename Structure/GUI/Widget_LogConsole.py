@@ -34,11 +34,21 @@ class Widget_LogConsole(QPlainTextEdit):
         Zentraler Eingangs-Slot für Protokollzeilen und Live-Fortschrittsblöcke.
         
         Verarbeitet:
+        - '[PROGRESS_ANCHOR]\n...': Fügt die Startzeile an und setzt den Block-Anker unabhängig vom Textwortlaut.
         - '[PROGRESS_BLOCK]\n...': Ersetzt den Inhalt ab dem Start der aktuellen Datei in-place.
         - '[PROGRESS_FINAL]\n...': Schreibt den finalen Block und schließt die Datei ab.
         - Standard-Strings: Werden normal als neue Zeile angefügt.
         """
         if not text:
+            return
+
+        if text.startswith("[PROGRESS_ANCHOR]\n"):
+            payload = text[len("[PROGRESS_ANCHOR]\n"):]
+            self.appendPlainText(payload)
+            cursor = self.textCursor()
+            cursor.movePosition(QTextCursor.MoveOperation.End)
+            self._block_anchor_pos = cursor.position()
+            self._scroll_to_bottom()
             return
 
         if text.startswith("[PROGRESS_BLOCK]\n"):
@@ -56,17 +66,9 @@ class Widget_LogConsole(QPlainTextEdit):
             self._update_inline_line(payload)
             return
 
-        # Normaler Text
+        # Normaler Text: setzt einen eventuell offenen Block-Anker zurück
         self.appendPlainText(text)
-
-        # Wenn ein Scan für eine Komponente startet, verankern wir die Position für nachfolgende In-Place-Updates
-        if text.strip().startswith("- Parser Scan "):
-            cursor = self.textCursor()
-            cursor.movePosition(QTextCursor.MoveOperation.End)
-            self._block_anchor_pos = cursor.position()
-        else:
-            # Beliebiger sonstiger Zwischentext setzt einen eventuell offenen Block zurück
-            self._block_anchor_pos = None
+        self._block_anchor_pos = None
 
         self._scroll_to_bottom()
 

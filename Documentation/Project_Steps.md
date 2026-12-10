@@ -178,6 +178,7 @@ Wir arbeiten iterativ und meilensteinorientiert. Die KI und der Entwickler gener
   - [ ] Erstellen von zusammenhängenden Prozessabläufen und Prüfroutinen
   - [ ] Umfassender Integritäts-Check zwischen `Starfield_LOH.db`, Dateisystem (`Data/`), `Plugins.txt` und `ContentCatalog.txt`
   - [ ] Warnmeldung bei .esp Files
+  - [ ] Hinweis bei online nicht mehr verfügbaren Mods (HTTP 404 bei Creation-/Update-Abruf, insb. zur Vermeidung von Fehlversuchen bei zuvor erkanntem Update)
   - [ ] Visuelle Konsistenzanzeige und Handlungsempfehlungen für den Benutzer
 
 - [ ] **Phase ??: Updatestrategie für die Release-Version**

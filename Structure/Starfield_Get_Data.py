@@ -14,12 +14,15 @@ import logging
 import struct
 import sys
 import time
+import threading
+from contextlib import contextmanager
 
 from Structure.Paths import (
     STARFIELD_PLUGINS_PATH, STARFIELD_CONTENT_CATALOG_PATH, APP_ROOT,
     BACKUPS_DIR, BACKUPS_GET_DATA_DIR, LOGS_DIR, STARFIELD_GAME_DATA_PATH, GET_DATA_LOG_FILE, CHECK_LOG_FILE
 )
 from Structure.LOH_Logging import write_log_header, LOH_LOG_FORMAT, LOH_LOG_DATEFMT
+from Structure.Language_Manager import ScopedTranslations
 from Structure.Database import (
     check_component_exists,
     get_mod_by_id,
@@ -42,6 +45,38 @@ from Structure.File_ESM_Parser import (
     MOD_POINTER_COLS
 )
 from Structure.Parser_Reporter import ParserProgressReporter
+
+_scoped_tr_local = threading.local()
+
+
+def _tr(node_id: int) -> str:
+    """Thread-lokaler Übersetzungshelfer für Starfield_Get_Data."""
+    tr_obj = getattr(_scoped_tr_local, "tr", None)
+    if tr_obj is None:
+        return f"*NA*({node_id})"
+    return tr_obj.tr(node_id)
+
+
+def _tr_fmt(node_id: int, **kwargs) -> str:
+    """Thread-lokaler Formatierungshelfer für Starfield_Get_Data."""
+    tr_obj = getattr(_scoped_tr_local, "tr", None)
+    if tr_obj is None:
+        return f"*NA*({node_id})"
+    return tr_obj.tr_fmt(node_id, **kwargs)
+
+
+@contextmanager
+def _ensure_scoped_tr():
+    """Stellt bei Standalone-Aufrufen ohne run_local_check einmalig einen ScopedTranslations-Kontext bereit."""
+    if getattr(_scoped_tr_local, "tr", None) is not None:
+        yield _scoped_tr_local.tr
+        return
+    with ScopedTranslations(["Starfield_Get_Data", "tbl_Components_System_Names"]) as tr_gd:
+        _scoped_tr_local.tr = tr_gd
+        try:
+            yield tr_gd
+        finally:
+            _scoped_tr_local.tr = None
 
 
 def calculate_shifters(counts):
@@ -246,20 +281,20 @@ def register_associated_ba2_files(mod_id, esm_filename, cursor, log_msg):
                 if not row:
                     cursor.execute("INSERT INTO Components (File, Is_Masterfile, Is_Blueprint) VALUES (?, 0, 0)", (f_name,))
                     comp_id = cursor.lastrowid
-                    log_msg(f"    -> [AUTO DISCOVER BA2] {f_name} gefunden und als Komponente angelegt.")
+                    log_msg(_tr_fmt(1097, f_name=f_name))  #     -> [AUTO DISCOVER BA2] {f_name} gefunden und als Komponente angelegt.
                 else:
                     comp_id = row[0]
                     db_file = row[1]
                     if db_file != f_name:
                         cursor.execute("UPDATE Components SET File = ? WHERE ID = ?", (f_name, comp_id))
-                        log_msg(f"    -> [UPDATE CASING BA2] '{db_file}' auf '{f_name}' synchronisiert.")
+                        log_msg(_tr_fmt(1098, db_file=db_file, f_name=f_name))  #     -> [UPDATE CASING BA2] '{db_file}' auf '{f_name}' synchronisiert.
                     
                 cursor.execute("SELECT 1 FROM Mods_Components WHERE Mod_ID = ? AND Component_ID = ?", (mod_id, comp_id))
                 if not cursor.fetchone():
                     cursor.execute("INSERT INTO Mods_Components (Mod_ID, Component_ID) VALUES (?, ?)", (mod_id, comp_id))
-                    log_msg(f"    -> [LINK BA2] {f_name} mit Mod ID {mod_id} verknüpft.")
+                    log_msg(_tr_fmt(1099, f_name=f_name, mod_id=mod_id))  #     -> [LINK BA2] {f_name} mit Mod ID {mod_id} verknüpft.
     except Exception as e:
-        log_msg(f"    -> [WARNUNG] Fehler bei der automatischen BA2-Suche für {esm_filename}: {str(e)}")
+        log_msg(_tr_fmt(1100, esm_filename=esm_filename, err=str(e)))  #     -> [WARNUNG] Fehler bei der automatischen BA2-Suche für {esm_filename}: {err}
 
 
 def scan_and_update_system_components(log_msg, log_signal=None, force_full_scan: bool = False, context: dict = None):
@@ -269,186 +304,199 @@ def scan_and_update_system_components(log_msg, log_signal=None, force_full_scan:
     reads their structural records (with caching), and updates Components_System.
     Crash-Resilient & Performant: Nutzt set_foreign_keys für Bulk-Inserts und Transaktions-Siegelung.
     """
-    log_msg("\n[System Check] Starte Single-Pass-Scan der offiziellen Spieldateien (Bethesda Masterfiles)...")
-    
-    if not os.path.exists(STARFIELD_GAME_DATA_PATH):
-        log_msg(f"WARNUNG: Starfield Data Pfad '{STARFIELD_GAME_DATA_PATH}' existiert nicht. Überspringe System-Masterfiles Scan.")
-        return
-
-    conn = None
-    try:
-        conn = get_db_connection()
-        conn.execute("PRAGMA synchronous = NORMAL;")
-        cursor = conn.cursor()
+    with _ensure_scoped_tr() as tr_gd:
+        log_msg(_tr(1101))  # \n[System Check] Starte Single-Pass-Scan der offiziellen Spieldateien (Bethesda Masterfiles)...
         
-        # Hole alle Dateinamen aus Components (LOWER)
-        cursor.execute("SELECT LOWER(File) FROM Components")
-        mod_components = {row[0] for row in cursor.fetchall()}
+        if not os.path.exists(STARFIELD_GAME_DATA_PATH):
+            log_msg(_tr_fmt(1102, path=STARFIELD_GAME_DATA_PATH))  # WARNUNG: Starfield Data Pfad '{path}' existiert nicht. Überspringe System-Masterfiles Scan.
+            return
 
-        # Zweistufige, regelbasierte Erkennung ohne hartcodierte Dateinamen-Listen
-        recognized_sys, unrecognized_esm = _classify_data_esm_files(mod_components)
+        conn = None
+        try:
+            conn = get_db_connection()
+            conn.execute("PRAGMA synchronous = NORMAL;")
+            cursor = conn.cursor()
+            
+            # Hole alle Dateinamen aus Components (LOWER)
+            cursor.execute("SELECT LOWER(File) FROM Components")
+            mod_components = {row[0] for row in cursor.fetchall()}
 
-        for sys_item in recognized_sys:
-            esm = sys_item["file"]
-            esm_lower = esm.lower()
-            filepath = sys_item["filepath"]
-            is_m = sys_item["is_masterfile"]
-            is_bp = sys_item["is_blueprint"]
+            # Stammdaten-Mapping für sprechende Anzeigenamen bekannter Systemkomponenten laden
+            cursor.execute("SELECT LOWER(File), ID_Node FROM Components_System_Names")
+            sys_names_map = {row[0]: row[1] for row in cursor.fetchall()}
 
-            # Hole Modifikationsdatum
-            mtime = os.path.getmtime(filepath)
-            mtime_str = datetime.datetime.fromtimestamp(mtime).isoformat()
+            def _format_sys_display(filename: str) -> str:
+                node_id = sys_names_map.get(filename.lower())
+                if node_id:
+                    return f"{filename} ({_tr(node_id)})"
+                return filename
 
-            # Prüfe, ob wir diese System-Komponente schon in der DB haben
-            cursor.execute(
-                "SELECT ID, File, Is_Masterfile, Is_Blueprint, Filedate_Last_Check FROM Components_System WHERE LOWER(File) = ?",
-                (esm_lower,)
-            )
-            row = cursor.fetchone()
+            # Zweistufige, regelbasierte Erkennung ohne hartcodierte Dateinamen-Listen
+            recognized_sys, unrecognized_esm = _classify_data_esm_files(mod_components)
 
-            # Casing- und Flag-Synchronisation auf Festplatte gegen Datenbank prüfen
-            if row:
-                actual_name = os.path.basename(filepath)
-                if actual_name != row['File']:
-                    cursor.execute("UPDATE Components_System SET File = ? WHERE ID = ?", (actual_name, row['ID']))
-                    conn.commit()
-                    log_msg(f"    -> [UPDATE CASING SYSTEM] '{row['File']}' auf Dateinamen '{actual_name}' synchronisiert.")
-                    esm = actual_name
-                if row['Is_Masterfile'] != is_m or row['Is_Blueprint'] != is_bp:
-                    cursor.execute(
-                        "UPDATE Components_System SET Is_Masterfile = ?, Is_Blueprint = ? WHERE ID = ?",
-                        (is_m, is_bp, row['ID'])
-                    )
-                    conn.commit()
+            for sys_item in recognized_sys:
+                esm = sys_item["file"]
+                esm_lower = esm.lower()
+                filepath = sys_item["filepath"]
+                is_m = sys_item["is_masterfile"]
+                is_bp = sys_item["is_blueprint"]
 
-            needs_scan = True
-            if row and not force_full_scan:
-                if row['Filedate_Last_Check'] == mtime_str:
-                    needs_scan = False
-                    log_msg(f"  -> [SYSTEM COMPONENT] '{esm}' ist unverändert (Überspringe binären Scan).")
+                # Hole Modifikationsdatum
+                mtime = os.path.getmtime(filepath)
+                mtime_str = datetime.datetime.fromtimestamp(mtime).isoformat()
 
-            if needs_scan:
-                sys_comp_id = row['ID'] if row else "(neu)"
-                reporter = ParserProgressReporter(
-                    comp_id=sys_comp_id,
-                    file_name=esm,
-                    is_system=True,
-                    log_signal=log_signal,
-                    write_to_log_func=write_to_log
+                # Prüfe, ob wir diese System-Komponente schon in der DB haben
+                cursor.execute(
+                    "SELECT ID, File, Is_Masterfile, Is_Blueprint, Filedate_Last_Check FROM Components_System WHERE LOWER(File) = ?",
+                    (esm_lower,)
                 )
-                _, local_sigs, locations, cell_locations, _ = scan_esm_for_handles(
-                    filepath, is_core=True, reporter=reporter
-                )
-                reporter.mark_saving_db()
+                row = cursor.fetchone()
 
+                # Casing- und Flag-Synchronisation auf Festplatte gegen Datenbank prüfen
                 if row:
-                    sys_id = row['ID']
-                    cursor.execute(
-                        "UPDATE Components_System SET File = ?, Is_Masterfile = ?, Is_Blueprint = ? WHERE ID = ?",
-                        (esm, is_m, is_bp, sys_id)
-                    )
-                else:
-                    cursor.execute(
-                        "INSERT INTO Components_System (File, Is_Masterfile, Is_Blueprint) VALUES (?, ?, ?)",
-                        (esm, is_m, is_bp)
-                    )
-                    sys_id = cursor.lastrowid
-                
-                # Teil 1: Vorab-Bereinigung & Zählung gelöschter Datensätze unter FK = ON
-                set_foreign_keys(conn, True)
-                del_count = 0
-                cursor.execute("DELETE FROM Components_System_FormIDs WHERE Component_ID = ?", (sys_id,))
-                del_count += cursor.rowcount
-                cursor.execute("DELETE FROM Components_System_LCTN WHERE Component_ID = ?", (sys_id,))
-                del_count += cursor.rowcount
-                cursor.execute("DELETE FROM Components_System_CELL_LCTN WHERE Component_ID = ?", (sys_id,))
-                del_count += cursor.rowcount
-                conn.commit()
-                if context is not None:
-                    context["deleted_records_count"] = context.get("deleted_records_count", 0) + del_count
-
-                # Teil 2: Performante Bulk-Ingestion unter FK = OFF
-                set_foreign_keys(conn, False)
-
-                # FormID Signaturen speichern
-                if local_sigs:
-                    masters = get_masters_list(filepath)
-                    master_id_map = {}
-                    for idx, master_name in enumerate(masters):
-                        cursor.execute("SELECT ID FROM Components_System WHERE LOWER(File) = ?", (master_name.lower(),))
-                        sys_row = cursor.fetchone()
-                        if sys_row:
-                            master_id_map[idx] = (sys_row[0], 1)
-                        else:
-                            master_id_map[idx] = (None, None)
-
-                    insert_sigs = []
-                    for (fid, is_ovr), (sig_bytes, master_idx, cell_fid, edid, base_fid) in local_sigs.items():
-                        master_db_id, is_system = (None, None)
-                        if is_ovr and master_idx is not None and master_idx in master_id_map:
-                            master_db_id, is_system = master_id_map[master_idx]
-
-                        insert_sigs.append((
-                            sys_id,
-                            fid,
-                            sig_bytes.decode('ascii', errors='ignore'),
-                            1 if is_ovr else 0,
-                            master_db_id,
-                            is_system,
-                            cell_fid,
-                            edid,
-                            base_fid
-                        ))
-                    cursor.executemany("""
-                        INSERT OR IGNORE INTO Components_System_FormIDs (
-                            Component_ID, FormID_Local, Sig, Is_Override, Master_Component_ID, Master_Is_System, Cell_FormID, EDID, Base_FormID
+                    actual_name = os.path.basename(filepath)
+                    if actual_name != row['File']:
+                        cursor.execute("UPDATE Components_System SET File = ? WHERE ID = ?", (actual_name, row['ID']))
+                        conn.commit()
+                        log_msg(_tr_fmt(1103, db_file=row['File'], actual_name=actual_name))  #     -> [UPDATE CASING SYSTEM] '{db_file}' auf Dateinamen '{actual_name}' synchronisiert.
+                        esm = actual_name
+                    if row['Is_Masterfile'] != is_m or row['Is_Blueprint'] != is_bp:
+                        cursor.execute(
+                            "UPDATE Components_System SET Is_Masterfile = ?, Is_Blueprint = ? WHERE ID = ?",
+                            (is_m, is_bp, row['ID'])
                         )
-                        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
-                    """, insert_sigs)
+                        conn.commit()
 
-                # Locations in Components_System_LCTN speichern
-                if locations:
-                    insert_locs = []
-                    for loc in locations:
-                        insert_locs.append((sys_id, loc['form_id_local'], loc['form_id_keyword']))
-                    cursor.executemany("""
-                        INSERT OR IGNORE INTO Components_System_LCTN (Component_ID, FormID_Local, FormID_Keyword)
-                        VALUES (?, ?, ?)
-                    """, insert_locs)
-                
-                # Zell-Location-Referenzen in Components_System_CELL_LCTN speichern
-                if cell_locations:
-                    insert_cells = []
-                    for cl in cell_locations:
-                        insert_cells.append((sys_id, cl['cell_form_id'], cl['form_id_lctn'], cl.get('is_pack_in', 0)))
-                    cursor.executemany("""
-                        INSERT OR IGNORE INTO Components_System_CELL_LCTN (Component_ID, Cell_FormID, FormID_LCTN, Is_PackIn)
-                        VALUES (?, ?, ?, ?)
-                    """, insert_cells)
-                conn.commit()
+                display_name = _format_sys_display(esm)
+                needs_scan = True
+                if row and not force_full_scan:
+                    if row['Filedate_Last_Check'] == mtime_str:
+                        needs_scan = False
+                        log_msg(_tr_fmt(1104, display_name=display_name))  #   -> [SYSTEM COMPONENT] '{display_name}' ist unverändert (Überspringe binären Scan).
 
-                # Teil 3: Transaktions-Siegel & Filedate_Last_Check unter FK = ON
-                set_foreign_keys(conn, True)
-                cursor.execute("UPDATE Components_System SET Filedate_Last_Check = ? WHERE ID = ?", (mtime_str, sys_id))
-                conn.commit()
-                reporter.finish()
+                if needs_scan:
+                    sys_comp_id = row['ID'] if row else "(neu)"
+                    reporter = ParserProgressReporter(
+                        comp_id=sys_comp_id,
+                        file_name=display_name,
+                        is_system=True,
+                        log_signal=log_signal,
+                        write_to_log_func=write_to_log,
+                        tr_scope=tr_gd,
+                    )
+                    _, local_sigs, locations, cell_locations, _ = scan_esm_for_handles(
+                        filepath, is_core=True, reporter=reporter
+                    )
+                    reporter.mark_saving_db()
 
-        # Warnhinweis für nicht identifizierbare .esm-Dateien im Data-Ordner
-        for unknown_esm in unrecognized_esm:
-            log_msg(f"  ⚠ WARNUNG: Die Datei '{unknown_esm}' ist nicht in der Plugins.txt geführt und konnte auch nicht als Systemkomponente identifiziert werden!")
+                    if row:
+                        sys_id = row['ID']
+                        cursor.execute(
+                            "UPDATE Components_System SET File = ?, Is_Masterfile = ?, Is_Blueprint = ? WHERE ID = ?",
+                            (esm, is_m, is_bp, sys_id)
+                        )
+                    else:
+                        cursor.execute(
+                            "INSERT INTO Components_System (File, Is_Masterfile, Is_Blueprint) VALUES (?, ?, ?)",
+                            (esm, is_m, is_bp)
+                        )
+                        sys_id = cursor.lastrowid
+                    
+                    # Teil 1: Vorab-Bereinigung & Zählung gelöschter Datensätze unter FK = ON
+                    set_foreign_keys(conn, True)
+                    del_count = 0
+                    cursor.execute("DELETE FROM Components_System_FormIDs WHERE Component_ID = ?", (sys_id,))
+                    del_count += cursor.rowcount
+                    cursor.execute("DELETE FROM Components_System_LCTN WHERE Component_ID = ?", (sys_id,))
+                    del_count += cursor.rowcount
+                    cursor.execute("DELETE FROM Components_System_CELL_LCTN WHERE Component_ID = ?", (sys_id,))
+                    del_count += cursor.rowcount
+                    conn.commit()
+                    if context is not None:
+                        context["deleted_records_count"] = context.get("deleted_records_count", 0) + del_count
 
-    except Exception as e:
-        log_msg(f"FEHLER beim Scannen der System-Masterfiles: {str(e)}")
-        if conn:
-            try:
-                set_foreign_keys(conn, True)
-                conn.rollback()
-            except Exception:
-                pass
-        raise
-    finally:
-        if conn:
-            conn.close()
+                    # Teil 2: Performante Bulk-Ingestion unter FK = OFF
+                    set_foreign_keys(conn, False)
+
+                    # FormID Signaturen speichern
+                    if local_sigs:
+                        masters = get_masters_list(filepath)
+                        master_id_map = {}
+                        for idx, master_name in enumerate(masters):
+                            cursor.execute("SELECT ID FROM Components_System WHERE LOWER(File) = ?", (master_name.lower(),))
+                            sys_row = cursor.fetchone()
+                            if sys_row:
+                                master_id_map[idx] = (sys_row[0], 1)
+                            else:
+                                master_id_map[idx] = (None, None)
+
+                        insert_sigs = []
+                        for (fid, is_ovr), (sig_bytes, master_idx, cell_fid, edid, base_fid) in local_sigs.items():
+                            master_db_id, is_system = (None, None)
+                            if is_ovr and master_idx is not None and master_idx in master_id_map:
+                                master_db_id, is_system = master_id_map[master_idx]
+
+                            insert_sigs.append((
+                                sys_id,
+                                fid,
+                                sig_bytes.decode('ascii', errors='ignore'),
+                                1 if is_ovr else 0,
+                                master_db_id,
+                                is_system,
+                                cell_fid,
+                                edid,
+                                base_fid
+                            ))
+                        cursor.executemany("""
+                            INSERT OR IGNORE INTO Components_System_FormIDs (
+                                Component_ID, FormID_Local, Sig, Is_Override, Master_Component_ID, Master_Is_System, Cell_FormID, EDID, Base_FormID
+                            )
+                            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+                        """, insert_sigs)
+
+                    # Locations in Components_System_LCTN speichern
+                    if locations:
+                        insert_locs = []
+                        for loc in locations:
+                            insert_locs.append((sys_id, loc['form_id_local'], loc['form_id_keyword']))
+                        cursor.executemany("""
+                            INSERT OR IGNORE INTO Components_System_LCTN (Component_ID, FormID_Local, FormID_Keyword)
+                            VALUES (?, ?, ?)
+                        """, insert_locs)
+                    
+                    # Zell-Location-Referenzen in Components_System_CELL_LCTN speichern
+                    if cell_locations:
+                        insert_cells = []
+                        for cl in cell_locations:
+                            insert_cells.append((sys_id, cl['cell_form_id'], cl['form_id_lctn'], cl.get('is_pack_in', 0)))
+                        cursor.executemany("""
+                            INSERT OR IGNORE INTO Components_System_CELL_LCTN (Component_ID, Cell_FormID, FormID_LCTN, Is_PackIn)
+                            VALUES (?, ?, ?, ?)
+                        """, insert_cells)
+                    conn.commit()
+
+                    # Teil 3: Transaktions-Siegel & Filedate_Last_Check unter FK = ON
+                    set_foreign_keys(conn, True)
+                    cursor.execute("UPDATE Components_System SET Filedate_Last_Check = ? WHERE ID = ?", (mtime_str, sys_id))
+                    conn.commit()
+                    reporter.finish()
+
+            # Warnhinweis für nicht identifizierbare .esm-Dateien im Data-Ordner
+            for unknown_esm in unrecognized_esm:
+                log_msg(_tr_fmt(1105, unknown_esm=unknown_esm))  #   ⚠ WARNUNG: Die Datei '{unknown_esm}' ist nicht in der Plugins.txt geführt und konnte auch nicht als Systemkomponente identifiziert werden!
+
+        except Exception as e:
+            log_msg(_tr_fmt(1106, err=str(e)))  # FEHLER beim Scannen der System-Masterfiles: {err}
+            if conn:
+                try:
+                    set_foreign_keys(conn, True)
+                    conn.rollback()
+                except Exception:
+                    pass
+            raise
+        finally:
+            if conn:
+                conn.close()
 
 
 def scan_and_update_mod_components(log_msg, log_signal=None, force_full_scan: bool = False, parent_step_id: str = "4"):
@@ -559,7 +607,7 @@ def build_catalog_mapping(catalog_path, log_msg):
     """
     mapping = {}
     if not os.path.exists(catalog_path):
-        log_msg("WARNUNG: ContentCatalog.txt nicht gefunden.")
+        log_msg(_tr(1107))  # WARNUNG: ContentCatalog.txt nicht gefunden.
         return mapping
         
     try:
@@ -574,7 +622,7 @@ def build_catalog_mapping(catalog_path, log_msg):
                 
             files = value.get("Files", [])
             creation_id = value.get("contentId") or key.replace("TM_", "")
-            title = html.unescape(value.get("Title", "Unbekannt"))
+            title = html.unescape(value.get("Title", _tr(1108)))  # Unbekannt
             version = value.get("Version", "")
             timestamp = value.get("Timestamp", "")
             
@@ -614,7 +662,7 @@ def build_catalog_mapping(catalog_path, log_msg):
                 }
                 
     except Exception as e:
-        log_msg(f"FEHLER beim Parsen von ContentCatalog.txt: {str(e)}")
+        log_msg(_tr_fmt(1109, err=str(e)))  # FEHLER beim Parsen von ContentCatalog.txt: {err}
         
     return mapping
 
@@ -626,34 +674,35 @@ def assign_header_requirements(log_msg):
     mit den tatsächlich installierten Komponenten ab und trägt die gefundenen
     Mod-zu-Mod Abhängigkeiten mit Header_Detection = 1 in Mods_Requirements ein.
     """
-    log_msg("\n[Requirements] Abgleich der Header-Abhängigkeiten (assign_header_requirements)...")
-    conn = None
-    try:
-        conn = get_db_connection()
-        cursor = conn.cursor()
-        
-        # 1. Alle automatisch erkannten Abhängigkeiten löschen
-        cursor.execute("DELETE FROM Mods_Requirements WHERE Header_Detection = 1")
-        
-        # 2. JOIN ausführen und neu einfügen (Selbst-Abhängigkeiten ausschließen)
-        cursor.execute("""
-            INSERT OR IGNORE INTO Mods_Requirements (ID_Mod, ID_Mod_Requirement, Header_Detection)
-            SELECT ml.ID_Mod, mc.Mod_ID, 1
-            FROM Mods_Requirements_Masterfile_List ml
-            JOIN Components c ON LOWER(ml.Masterfile) = LOWER(c.File)
-            JOIN Mods_Components mc ON c.ID = mc.Component_ID
-            WHERE ml.ID_Mod != mc.Mod_ID
-        """)
-        inserted = cursor.rowcount
-        conn.commit()
-        log_msg(f"  -> {inserted} automatische Abhängigkeiten erfolgreich in Mods_Requirements zugewiesen.")
-    except Exception as e:
-        if conn:
-            conn.rollback()
-        log_msg(f"FEHLER beim Zuweisen der Header-Abhängigkeiten: {str(e)}")
-    finally:
-        if conn:
-            conn.close()
+    with _ensure_scoped_tr():
+        log_msg(_tr(1110))  # \n[Requirements] Abgleich der Header-Abhängigkeiten (assign_header_requirements)...
+        conn = None
+        try:
+            conn = get_db_connection()
+            cursor = conn.cursor()
+            
+            # 1. Alle automatisch erkannten Abhängigkeiten löschen
+            cursor.execute("DELETE FROM Mods_Requirements WHERE Header_Detection = 1")
+            
+            # 2. JOIN ausführen und neu einfügen (Selbst-Abhängigkeiten ausschließen)
+            cursor.execute("""
+                INSERT OR IGNORE INTO Mods_Requirements (ID_Mod, ID_Mod_Requirement, Header_Detection)
+                SELECT ml.ID_Mod, mc.Mod_ID, 1
+                FROM Mods_Requirements_Masterfile_List ml
+                JOIN Components c ON LOWER(ml.Masterfile) = LOWER(c.File)
+                JOIN Mods_Components mc ON c.ID = mc.Component_ID
+                WHERE ml.ID_Mod != mc.Mod_ID
+            """)
+            inserted = cursor.rowcount
+            conn.commit()
+            log_msg(_tr_fmt(1111, inserted=inserted))  #   -> {inserted} automatische Abhängigkeiten erfolgreich in Mods_Requirements zugewiesen.
+        except Exception as e:
+            if conn:
+                conn.rollback()
+            log_msg(_tr_fmt(1112, err=str(e)))  # FEHLER beim Zuweisen der Header-Abhängigkeiten: {err}
+        finally:
+            if conn:
+                conn.close()
 
 
 # =========================================================================
@@ -669,17 +718,17 @@ def _step_backup_and_catalog(context, step_id, step_name):
     plugins_backup_path = context["plugins_backup_path"]
     if os.path.exists(STARFIELD_PLUGINS_PATH):
         shutil.copy2(STARFIELD_PLUGINS_PATH, plugins_backup_path)
-        log_msg(f"-> Erfolgreich kopiert: Plugins.txt (nach {backup_dir})")
+        log_msg(_tr_fmt(1113, backup_dir=backup_dir))  # -> Erfolgreich kopiert: Plugins.txt (nach {backup_dir})
     else:
-        log_msg(f"FEHLER: Plugins.txt nicht gefunden.")
-        raise FileNotFoundError(f"Plugins.txt unter '{STARFIELD_PLUGINS_PATH}' nicht gefunden.")
+        log_msg(_tr(1114))  # FEHLER: Plugins.txt nicht gefunden.
+        raise FileNotFoundError(_tr_fmt(1115, path=STARFIELD_PLUGINS_PATH))  # Plugins.txt unter '{path}' nicht gefunden.
 
     catalog_backup_path = context["catalog_backup_path"]
     if os.path.exists(STARFIELD_CONTENT_CATALOG_PATH):
         shutil.copy2(STARFIELD_CONTENT_CATALOG_PATH, catalog_backup_path)
-        log_msg(f"-> Erfolgreich kopiert: ContentCatalog.txt (nach {backup_dir})")
+        log_msg(_tr_fmt(1116, backup_dir=backup_dir))  # -> Erfolgreich kopiert: ContentCatalog.txt (nach {backup_dir})
 
-    log_msg("Lese ContentCatalog.txt und werte Binary Header (.esm) aus...")
+    log_msg(_tr(1117))  # Lese ContentCatalog.txt und werte Binary Header (.esm) aus...
     context["catalog_mapping"] = build_catalog_mapping(catalog_backup_path, log_msg)
 
 
@@ -737,7 +786,7 @@ def _step_sync_plugins_and_mods(context, step_id, step_name):
 
             if db_comp:
                 # FALL B: Komponente bereits vorhanden (UPDATE MOD)
-                log_msg(f"\n  [UPDATE MOD] {filename}: Mod existiert, prüfe Updates und Status...")
+                log_msg(_tr_fmt(1118, filename=filename))  # \n  [UPDATE MOD] {filename}: Mod existiert, prüfe Updates und Status...
 
                 catalog_data = catalog_mapping.get(filename.lower())
                 if catalog_data:
@@ -757,11 +806,11 @@ def _step_sync_plugins_and_mods(context, step_id, step_name):
                     # Groß-/Kleinschreibung synchronisieren falls abweichend
                     if db_file != filename:
                         cursor.execute("UPDATE Components SET File = ? WHERE ID = ?", (filename, comp_id))
-                        log_msg(f"    -> [UPDATE CASING] '{db_file}' auf '{filename}' synchronisiert.")
+                        log_msg(_tr_fmt(1119, db_file=db_file, filename=filename))  #     -> [UPDATE CASING] '{db_file}' auf '{filename}' synchronisiert.
 
                     if db_is_m != is_m or db_is_bp != is_bp:
                         cursor.execute("UPDATE Components SET Is_Masterfile = ?, Is_Blueprint = ? WHERE ID = ?", (is_m, is_bp, comp_id))
-                        log_msg(f"    -> [UPDATE MASTER COMPONENT] '{filename}' Flags aktualisiert (M:{is_m}, BP:{is_bp}).")
+                        log_msg(_tr_fmt(1120, filename=filename, is_m=is_m, is_bp=is_bp))  #     -> [UPDATE MASTER COMPONENT] '{filename}' Flags aktualisiert (M:{is_m}, BP:{is_bp}).
 
                 mod_id = db_comp.get("Mod_ID")
 
@@ -797,22 +846,22 @@ def _step_sync_plugins_and_mods(context, step_id, step_name):
                                     Version_available = NULL
                                 WHERE ID = ?
                             """, (creation_id, mod_id))
-                            log_msg(f"    -> [UPDATE] Creation_ID von '{db_creation_id}' auf '{creation_id}' geändert (Metadaten-Reset für Neuabruf).")
+                            log_msg(_tr_fmt(1121, db_id=db_creation_id, new_id=creation_id))  #     -> [UPDATE] Creation_ID von '{db_id}' auf '{new_id}' geändert (Metadaten-Reset für Neuabruf).
 
                         catalog_title = catalog_data.get("Title")
                         if db_name_catalog != catalog_title:
                             cursor.execute("UPDATE Mods SET Name_ContentCatalog = ? WHERE ID = ?", (catalog_title, mod_id))
-                            log_msg(f"    -> [UPDATE] Name_ContentCatalog von '{db_name_catalog}' auf '{catalog_title}' geändert.")
+                            log_msg(_tr_fmt(1122, db_name=db_name_catalog, catalog_title=catalog_title))  #     -> [UPDATE] Name_ContentCatalog von '{db_name}' auf '{catalog_title}' geändert.
 
                     if db_state != 1:
                         cursor.execute("UPDATE Mods SET State = 1 WHERE ID = ?", (mod_id,))
-                        log_msg(f"    -> [UPDATE] Mod Status auf 'installiert' (1) geändert.")
+                        log_msg(_tr(1123))  #     -> [UPDATE] Mod Status auf 'installiert' (1) geändert.
 
                     if catalog_data and "Version" in catalog_data:
                         parsed_version, _, _ = parse_version_and_date(catalog_data["Version"], catalog_data["Timestamp"])
                         db_version = str(db_mod_row["Version_installed"] or "")
                         if db_version != parsed_version:
-                            log_msg(f"    -> [UPDATE SKIP] Version in DB ('{db_version}') unterscheidet sich von Catalog ('{parsed_version}'). Keine automatische Versionsaktualisierung.")
+                            log_msg(_tr_fmt(1124, db_ver=db_version, cat_ver=parsed_version))  #     -> [UPDATE SKIP] Version in DB ('{db_ver}') unterscheidet sich von Catalog ('{cat_ver}'). Keine automatische Versionsaktualisierung.
 
                     cursor.execute("""
                         SELECT c.File 
@@ -835,7 +884,7 @@ def _step_sync_plugins_and_mods(context, step_id, step_name):
                                 if row:
                                     comp_id_to_remove = row[0]
                                     cursor.execute("DELETE FROM Mods_Components WHERE Mod_ID = ? AND Component_ID = ?", (mod_id, comp_id_to_remove))
-                                    log_msg(f"    -> [REMOVE COMPONENT LINK] {e_comp} (nicht mehr in der aktuellen ContentCatalog.txt enthalten)")
+                                    log_msg(_tr_fmt(1125, comp=e_comp))  #     -> [REMOVE COMPONENT LINK] {comp} (nicht mehr in der aktuellen ContentCatalog.txt enthalten)
 
                         # 2. Schleife über alle Files im ContentCatalog
                         for f_name in all_files:
@@ -849,7 +898,7 @@ def _step_sync_plugins_and_mods(context, step_id, step_name):
                             if not row:
                                 cursor.execute("INSERT INTO Components (File, Is_Masterfile, Is_Blueprint) VALUES (?, ?, ?)", (f_name, is_m, is_bp))
                                 comp_id = cursor.lastrowid
-                                log_msg(f"    -> [INSERT COMPONENT] {f_name} (Is_Masterfile: {is_m}, Is_Blueprint: {is_bp})")
+                                log_msg(_tr_fmt(1126, f_name=f_name, is_m=is_m, is_bp=is_bp, bp_marker=""))  #     -> [INSERT COMPONENT] {f_name} ...
                             else:
                                 comp_id = row[0]
                                 db_file = row[1]
@@ -858,18 +907,18 @@ def _step_sync_plugins_and_mods(context, step_id, step_name):
 
                                 if db_file != f_name:
                                     cursor.execute("UPDATE Components SET File = ? WHERE ID = ?", (f_name, comp_id))
-                                    log_msg(f"    -> [UPDATE CASING] Komponente '{db_file}' auf '{f_name}' synchronisiert.")
+                                    log_msg(_tr_fmt(1127, db_file=db_file, f_name=f_name))  #     -> [UPDATE CASING] Komponente '{db_file}' auf '{f_name}' synchronisiert.
 
                                 if f_name.lower().endswith('.esm'):
                                     if db_is_m != is_m or db_is_bp != is_bp:
                                         cursor.execute("UPDATE Components SET Is_Masterfile = ?, Is_Blueprint = ? WHERE ID = ?", (is_m, is_bp, comp_id))
-                                        log_msg(f"    -> [UPDATE COMPONENT] '{f_name}' Masterfile/Blueprint Flags aktualisiert (M:{is_m}, BP:{is_bp}).")
+                                        log_msg(_tr_fmt(1128, f_name=f_name, is_m=is_m, is_bp=is_bp))  #     -> [UPDATE COMPONENT] '{f_name}' Masterfile/Blueprint Flags aktualisiert...
 
                             cursor.execute("SELECT 1 FROM Mods_Components WHERE Mod_ID = ? AND Component_ID = ?", (mod_id, comp_id))
                             if not cursor.fetchone():
                                 cursor.execute("INSERT INTO Mods_Components (Mod_ID, Component_ID) VALUES (?, ?)", (mod_id, comp_id))
                                 if row:
-                                    log_msg(f"    -> [RESTORE LINK] Verknüpfung für bestehende Komponente '{f_name}' wiederhergestellt.")
+                                    log_msg(_tr_fmt(1129, f_name=f_name))  #     -> [RESTORE LINK] Verknüpfung für bestehende Komponente '{f_name}' wiederhergestellt.
 
                             dry_run_components.add(f_name.lower())
                     else:
@@ -880,7 +929,7 @@ def _step_sync_plugins_and_mods(context, step_id, step_name):
                             db_file = row[1]
                             if db_file != filename:
                                 cursor.execute("UPDATE Components SET File = ? WHERE ID = ?", (filename, comp_id))
-                                log_msg(f"    -> [UPDATE CASING] Komponente '{db_file}' auf '{filename}' synchronisiert.")
+                                log_msg(_tr_fmt(1127, db_file=db_file, f_name=filename))  #     -> [UPDATE CASING] Komponente '{db_file}' auf '{f_name}' synchronisiert.
                         else:
                             cursor.execute("INSERT INTO Components (File, Is_Masterfile, Is_Blueprint) VALUES (?, ?, ?)", (filename, is_m, is_bp))
                             comp_id = cursor.lastrowid
@@ -888,7 +937,7 @@ def _step_sync_plugins_and_mods(context, step_id, step_name):
                         cursor.execute("SELECT 1 FROM Mods_Components WHERE Mod_ID = ? AND Component_ID = ?", (mod_id, comp_id))
                         if not cursor.fetchone():
                             cursor.execute("INSERT INTO Mods_Components (Mod_ID, Component_ID) VALUES (?, ?)", (mod_id, comp_id))
-                            log_msg(f"    -> [RESTORE LINK] Verknüpfung für bestehende Nexus-Komponente '{filename}' wiederhergestellt.")
+                            log_msg(_tr_fmt(1130, filename=filename))  #     -> [RESTORE LINK] Verknüpfung für bestehende Nexus-Komponente '{filename}' wiederhergestellt.
 
                         dry_run_components.add(filename.lower())
 
@@ -917,9 +966,9 @@ def _step_sync_plugins_and_mods(context, step_id, step_name):
                                 if upd_fields:
                                     upd_params.append(mod_id)
                                     cursor.execute(f"UPDATE Mods SET {', '.join(upd_fields)} WHERE ID = ?", tuple(upd_params))
-                                    log_msg(f"    -> [UPDATE HEADER] Metadaten aus TES4-Header für bestehende Mod '{filename}' nachgepflegt.")
+                                    log_msg(_tr_fmt(1131, filename=filename))  #     -> [UPDATE HEADER] Metadaten aus TES4-Header für bestehende Mod '{filename}' nachgepflegt.
                             except Exception as e:
-                                log_msg(f"    -> WARNUNG: Fehler beim Nachpflegen des TES4-Headers für '{filename}': {e}")
+                                log_msg(_tr_fmt(1132, filename=filename, err=e))  #     -> WARNUNG: Fehler beim Nachpflegen des TES4-Headers für '{filename}': {err}
             else:
                 # FALL A: Masterfile-Komponente noch nicht in Components (NEUER MOD)
                 new_mods_count += 1
@@ -931,9 +980,9 @@ def _step_sync_plugins_and_mods(context, step_id, step_name):
                     creation_id = catalog_data['Creation_ID']
                     processed_mods_this_run.add(creation_id)
 
-                    log_msg(f"\n  [INSERT MOD] NEU: {catalog_data['Title']} (Creation: {creation_id})")
-                    log_msg(f"    - Platform: 1 (Creations)")
-                    log_msg(f"    - Version: {parsed_version} | Datum aus Version: {date_v} | Datum aus 'Timestamp': {date_t}")
+                    log_msg(_tr_fmt(1133, title=catalog_data['Title'], creation_id=creation_id))  # \n  [INSERT MOD] NEU: {title} (Creation: {creation_id})
+                    log_msg(_tr(1134))  #     - Platform: 1 (Creations)
+                    log_msg(_tr_fmt(1135, version=parsed_version, date_v=date_v, date_t=date_t))  #     - Version: {version} | Datum aus Version: {date_v} | Datum aus 'Timestamp': {date_t}
 
                     if parsed_version == "0" or not date_v:
                         date_installed = date_t
@@ -962,27 +1011,27 @@ def _step_sync_plugins_and_mods(context, step_id, step_name):
 
                             if db_file != f_name:
                                 cursor.execute("UPDATE Components SET File = ? WHERE ID = ?", (f_name, comp_id))
-                                log_msg(f"    -> [UPDATE CASING] Komponente '{db_file}' auf '{f_name}' synchronisiert.")
+                                log_msg(_tr_fmt(1127, db_file=db_file, f_name=f_name))  #     -> [UPDATE CASING] Komponente '{db_file}' auf '{f_name}' synchronisiert.
 
                             if f_name.lower().endswith('.esm'):
                                 if db_is_m != is_m or db_is_bp != is_bp:
                                     cursor.execute("UPDATE Components SET Is_Masterfile = ?, Is_Blueprint = ? WHERE ID = ?", (is_m, is_bp, comp_id))
-                                    log_msg(f"    -> [UPDATE COMPONENT] '{f_name}' Masterfile/Blueprint Flags aktualisiert (M:{is_m}, BP:{is_bp}).")
+                                    log_msg(_tr_fmt(1128, f_name=f_name, is_m=is_m, is_bp=is_bp))  #     -> [UPDATE COMPONENT] '{f_name}' Masterfile/Blueprint Flags aktualisiert...
                         else:
                             cursor.execute("INSERT INTO Components (File, Is_Masterfile, Is_Blueprint) VALUES (?, ?, ?)", (f_name, is_m, is_bp))
                             comp_id = cursor.lastrowid
                             bp_marker = " [BLUEPRINT]" if is_bp else ""
-                            log_msg(f"    -> [INSERT COMPONENT] {f_name} (Is_Masterfile: {is_m}, Is_Blueprint: {is_bp}){bp_marker}")
+                            log_msg(_tr_fmt(1126, f_name=f_name, is_m=is_m, is_bp=is_bp, bp_marker=bp_marker))  #     -> [INSERT COMPONENT] {f_name} ...
 
                         dry_run_components.add(f_name.lower())
                         cursor.execute("INSERT INTO Mods_Components (Mod_ID, Component_ID) VALUES (?, ?)", (mod_id, comp_id))
                 else:
-                    log_msg(f"\n  [INSERT MOD] NEU: Unbekannter Mod (nicht im Catalog)")
-                    log_msg(f"    - Platform: 3 (Unbekannt)")
+                    log_msg(_tr(1136))  # \n  [INSERT MOD] NEU: Unbekannter Mod (nicht im Catalog)
+                    log_msg(_tr(1137))  #     - Platform: 3 (Unbekannt)
                     filepath = os.path.join(STARFIELD_GAME_DATA_PATH, filename)
                     master_code, bp_code = check_plugin_flags(filepath)
                     master_code = 1 if master_code == 0 and bp_code == 0 else master_code
-                    log_msg(f"    -> [INSERT COMPONENT] {filename} (Is_Masterfile: {master_code}, Is_Blueprint: {bp_code})")
+                    log_msg(_tr_fmt(1126, f_name=filename, is_m=master_code, is_bp=bp_code, bp_marker=""))  #     -> [INSERT COMPONENT] {f_name} ...
                     dry_run_components.add(filename.lower())
 
                     author_val = None
@@ -998,7 +1047,7 @@ def _step_sync_plugins_and_mods(context, step_id, step_name):
                             mtime = os.path.getmtime(filepath)
                             date_val = datetime.datetime.fromtimestamp(mtime).strftime("%Y-%m-%d %H:%M:%S")
                         except Exception as e:
-                            log_msg(f"    -> WARNUNG: Konnte TES4-Header für '{filename}' nicht lesen: {e}")
+                            log_msg(_tr_fmt(1138, filename=filename, err=e))  #     -> WARNUNG: Konnte TES4-Header für '{filename}' nicht lesen: {err}
 
                     cursor.execute("""
                         INSERT INTO Mods (Platform, Name_ContentCatalog, Author, Description, Date_installed, State)
@@ -1016,12 +1065,12 @@ def _step_sync_plugins_and_mods(context, step_id, step_name):
 
                         if db_file != filename:
                             cursor.execute("UPDATE Components SET File = ? WHERE ID = ?", (filename, comp_id))
-                            log_msg(f"    -> [UPDATE CASING] Komponente '{db_file}' auf '{filename}' synchronisiert.")
+                            log_msg(_tr_fmt(1127, db_file=db_file, f_name=filename))  #     -> [UPDATE CASING] Komponente '{db_file}' auf '{f_name}' synchronisiert.
 
                         if filename.lower().endswith('.esm'):
                             if db_is_m != master_code or db_is_bp != bp_code:
                                 cursor.execute("UPDATE Components SET Is_Masterfile = ?, Is_Blueprint = ? WHERE ID = ?", (master_code, bp_code, comp_id))
-                                log_msg(f"    -> [UPDATE COMPONENT] '{filename}' Masterfile/Blueprint Flags aktualisiert (M:{master_code}, BP:{bp_code}).")
+                                log_msg(_tr_fmt(1128, f_name=filename, is_m=master_code, is_bp=bp_code))  #     -> [UPDATE COMPONENT] '{f_name}' Masterfile/Blueprint Flags aktualisiert...
                     else:
                         cursor.execute("INSERT INTO Components (File, Is_Masterfile, Is_Blueprint) VALUES (?, ?, ?)", (filename, master_code, bp_code))
                         comp_id = cursor.lastrowid
@@ -1032,7 +1081,7 @@ def _step_sync_plugins_and_mods(context, step_id, step_name):
                 register_associated_ba2_files(mod_id, filename, cursor, log_msg)
 
         conn.commit()
-        log_msg("\n--> Alle Änderungen erfolgreich in der Datenbank gespeichert.")
+        log_msg(_tr(1139))  # \n--> Alle Änderungen erfolgreich in der Datenbank gespeichert.
         context["processed_count"] = processed_count
         context["new_mods_count"] = new_mods_count
         context["update_mods_count"] = update_mods_count
@@ -1063,7 +1112,7 @@ def _step_scan_mod_components(context, step_id, step_name):
     log_signal = context.get("log_signal")
     force_full_scan = context.get("force_full_scan", False)
 
-    log_msg("\n[Mod Check] Starte Dreiphasen-Scan der aktiven Mod-Dateien (Creation Engine 2 Masterfiles)...")
+    log_msg(_tr(1140))  # \n[Mod Check] Starte Dreiphasen-Scan der aktiven Mod-Dateien (Creation Engine 2 Masterfiles)...
 
     # -------------------------------------------------------------
     # Teilfunktionen der Unter-Pipeline
@@ -1081,7 +1130,7 @@ def _step_scan_mod_components(context, step_id, step_name):
         deleted_comps = cursor.rowcount
         del_count += deleted_comps
         if deleted_comps > 0:
-            log_msg(f"    -> [FK CLEANUP] {deleted_comps} verwaiste Komponenten kaskadierend entfernt.")
+            log_msg(_tr_fmt(1141, deleted_comps=deleted_comps))  #     -> [FK CLEANUP] {deleted_comps} verwaiste Komponenten kaskadierend entfernt.
 
         # Defensive Bereinigung für Child-Tabellen falls Relikte ohne Master existierten
         cursor.execute("DELETE FROM Components_ESM_References WHERE Component_ID NOT IN (SELECT ID FROM Components);")
@@ -1123,7 +1172,7 @@ def _step_scan_mod_components(context, step_id, step_name):
             if actual_name != file_name:
                 cursor.execute("UPDATE Components SET File = ? WHERE ID = ?", (actual_name, comp_id))
                 conn.commit()
-                log_msg(f"    -> [UPDATE CASING] Komponente '{file_name}' auf Dateinamen '{actual_name}' synchronisiert.")
+                log_msg(_tr_fmt(1127, db_file=file_name, f_name=actual_name))  #     -> [UPDATE CASING] Komponente '{db_file}' auf '{f_name}' synchronisiert.
                 file_name = actual_name
 
             mtime = os.path.getmtime(filepath)
@@ -1132,7 +1181,7 @@ def _step_scan_mod_components(context, step_id, step_name):
             needs_scan = True
             if not force_full_scan and db_mtime == mtime_str:
                 needs_scan = False
-                log_msg(f"  -> [MOD COMPONENT] '{file_name}' ist unverändert (Überspringe binären Scan). Handles: REFR: {comp['REFR'] or 0}")
+                log_msg(_tr_fmt(1142, file_name=file_name, refr=comp['REFR'] or 0))  #   -> [MOD COMPONENT] '{file_name}' ist unverändert...
 
             if needs_scan:
                 pending.append({
@@ -1166,7 +1215,8 @@ def _step_scan_mod_components(context, step_id, step_name):
                 file_name=file_name,
                 is_system=False,
                 log_signal=log_signal,
-                write_to_log_func=write_to_log
+                write_to_log_func=write_to_log,
+                tr_scope=getattr(_scoped_tr_local, "tr", None),
             )
 
             # Teil 1: Bereinigung der Alt-Datensätze dieser Komponente unter FK = ON
@@ -1297,9 +1347,9 @@ def _step_scan_mod_components(context, step_id, step_name):
     # Semantische Unter-Pipeline gemäß Regel 7 (ai-manifest.md)
     # -------------------------------------------------------------
     MOD_SCAN_SUBSTEPS = [
-        (1, "Integritätsprüfung & Bereinigung verwaister Daten (FK = ON)", _substep_cleanup_orphans),
-        (2, "Ermittlung zu aktualisierender Mod-Masterfiles & Casing-Abgleich", _substep_detect_pending),
-        (3, "Performante Bulk-Ingestion (FK = OFF) & Transaktions-Siegelung (FK = ON)", _substep_bulk_ingest_and_seal),
+        (1, _tr(1143), _substep_cleanup_orphans),  # Integritätsprüfung & Bereinigung verwaister Daten (FK = ON)
+        (2, _tr(1144), _substep_detect_pending),  # Ermittlung zu aktualisierender Mod-Masterfiles & Casing-Abgleich
+        (3, _tr(1145), _substep_bulk_ingest_and_seal),  # Performante Bulk-Ingestion (FK = OFF) & Transaktions-Siegelung (FK = ON)
     ]
 
     conn = get_db_connection()
@@ -1310,7 +1360,7 @@ def _step_scan_mod_components(context, step_id, step_name):
         for sub_id, sub_name, sub_func in MOD_SCAN_SUBSTEPS:
             full_step_id = f"{step_id}.{sub_id}"
             sub_start = time.time()
-            log_msg(f"  -> Schritt {full_step_id}: {sub_name}...")
+            log_msg(_tr_fmt(1146, step_id=full_step_id, step_name=sub_name))  #   -> Schritt {step_id}: {step_name}...
             if sub_id == 1:
                 sub_func(conn, cursor, full_step_id, sub_name)
             elif sub_id == 2:
@@ -1318,7 +1368,7 @@ def _step_scan_mod_components(context, step_id, step_name):
             elif sub_id == 3:
                 sub_func(conn, cursor, pending_components, full_step_id, sub_name)
             sub_dur = time.time() - sub_start
-            log_msg(f"     [Schritt {full_step_id} abgeschlossen in {sub_dur:.2f}s]")
+            log_msg(_tr_fmt(1147, step_id=full_step_id, dur=sub_dur))  #      [Schritt {step_id} abgeschlossen in {dur:.2f}s]
     except Exception as e:
         if conn:
             try:
@@ -1326,7 +1376,7 @@ def _step_scan_mod_components(context, step_id, step_name):
                 conn.rollback()
             except Exception:
                 pass
-        log_msg(f"FEHLER beim Scannen der Mod-Masterfiles: {str(e)}")
+        log_msg(_tr_fmt(1148, err=str(e)))  # FEHLER beim Scannen der Mod-Masterfiles: {err}
         raise
     finally:
         if conn:
@@ -1357,19 +1407,19 @@ def _step_vacuum_and_optimize(context, step_id, step_name):
             conn.commit()
 
         if force_full or deleted_count >= VACUUM_THRESHOLD:
-            reason = "Vollständiger Scan erzwungen" if force_full else f"Schwellenwert überschritten ({deleted_count:,} gelöschte Datensätze >= {VACUUM_THRESHOLD:,})"
-            log_msg(f"  -> [VACUUM] Führe physische Datenbankreorganisation durch ({reason})...")
+            reason = _tr(1149) if force_full else _tr_fmt(1150, deleted_count=deleted_count, threshold=VACUUM_THRESHOLD)  # Vollständiger Scan erzwungen / Schwellenwert überschritten (...)
+            log_msg(_tr_fmt(1151, reason=reason))  #   -> [VACUUM] Führe physische Datenbankreorganisation durch ({reason})...
             v_start = time.time()
             set_foreign_keys(conn, True)
             conn.execute("VACUUM;")
             conn.execute("PRAGMA optimize;")
             dur = time.time() - v_start
-            log_msg(f"  -> [VACUUM] Reorganisation und Speicherfreigabe erfolgreich abgeschlossen in {dur:.2f}s.")
+            log_msg(_tr_fmt(1152, dur=dur))  #   -> [VACUUM] Reorganisation und Speicherfreigabe erfolgreich abgeschlossen in {dur:.2f}s.
         else:
             conn.execute("PRAGMA optimize;")
-            log_msg(f"  -> [OPTIMIZE] Keine signifikante Fragmentierung ({deleted_count:,} gelöschte Datensätze < {VACUUM_THRESHOLD:,}). Query-Planer optimiert.")
+            log_msg(_tr_fmt(1153, deleted_count=deleted_count, threshold=VACUUM_THRESHOLD))  #   -> [OPTIMIZE] Keine signifikante Fragmentierung (...). Query-Planer optimiert.
     except Exception as e:
-        log_msg(f"WARNUNG bei Datenbank-Wartung (VACUUM/Optimize): {e}")
+        log_msg(_tr_fmt(1154, err=e))  # WARNUNG bei Datenbank-Wartung (VACUUM/Optimize): {err}
     finally:
         if own_conn and conn:
             conn.close()
@@ -1396,73 +1446,76 @@ def run_local_check(log_signal, force_full_scan: bool = False):
     start_dt = datetime.datetime.now()
     record_script_start("Starfield_Get_Data.py", start_dt)
     main_log = logging.getLogger("Starfield_LOH")
-    main_log.info(f"Prozess 'Starfield Get Data' gestartet. Detailliertes Protokoll: {GET_DATA_LOG_FILE}")
     conn = None
     context = None
-    try:
-        log_msg("--- Neuer Starfield Check Prozess gestartet (Datenbank-Aktualisierung) ---")
-        if force_full_scan:
-            log_msg("-> [HINWEIS] Vollständiges Einlesen erzwungen: Filterung auf unveränderte Dateien deaktiviert.")
+    with ScopedTranslations(["Starfield_Get_Data", "tbl_Components_System_Names"]) as tr_gd:
+        _scoped_tr_local.tr = tr_gd
+        try:
+            main_log.info(_tr_fmt(1155, log_file=GET_DATA_LOG_FILE))  # Prozess 'Starfield Get Data' gestartet. Detailliertes Protokoll: {log_file}
+            log_msg(_tr(1156))  # --- Neuer Starfield Check Prozess gestartet (Datenbank-Aktualisierung) ---
+            if force_full_scan:
+                log_msg(_tr(1157))  # -> [HINWEIS] Vollständiges Einlesen erzwungen: Filterung auf unveränderte Dateien deaktiviert.
 
-        context = {
-            "log_msg": log_msg,
-            "log_signal": log_signal,
-            "force_full_scan": force_full_scan,
-            "backup_dir": BACKUPS_GET_DATA_DIR,
-            "plugins_backup_path": os.path.join(BACKUPS_GET_DATA_DIR, "Plugins.txt"),
-            "catalog_backup_path": os.path.join(BACKUPS_GET_DATA_DIR, "ContentCatalog.txt"),
-            "catalog_mapping": {},
-            "processed_count": 0,
-            "new_mods_count": 0,
-            "update_mods_count": 0,
-            "deleted_records_count": 0,
-            "conn": None,
-        }
+            context = {
+                "log_msg": log_msg,
+                "log_signal": log_signal,
+                "force_full_scan": force_full_scan,
+                "backup_dir": BACKUPS_GET_DATA_DIR,
+                "plugins_backup_path": os.path.join(BACKUPS_GET_DATA_DIR, "Plugins.txt"),
+                "catalog_backup_path": os.path.join(BACKUPS_GET_DATA_DIR, "ContentCatalog.txt"),
+                "catalog_mapping": {},
+                "processed_count": 0,
+                "new_mods_count": 0,
+                "update_mods_count": 0,
+                "deleted_records_count": 0,
+                "conn": None,
+            }
 
-        # -------------------------------------------------------------
-        # Semantische Haupt-Pipeline gemäß Regel 7 (ai-manifest.md)
-        # -------------------------------------------------------------
-        GET_DATA_PIPELINE_STEPS = [
-            (1, "Dateisicherung & Metadaten-Mapping", _step_backup_and_catalog),
-            (2, "Synchronisation von Plugins & Mod-Katalog", _step_sync_plugins_and_mods),
-            (3, "Scan der offiziellen System-Masterfiles", _step_scan_system_components),
-            (4, "Dreiphasen-Scan der Mod-Komponenten", _step_scan_mod_components),
-            (5, "Zuweisung von Mod-Abhängigkeiten (Header Requirements)", _step_assign_header_requirements),
-            (6, "Datenbank-Wartung & Reorganisation (Bedarfsgesteuertes VACUUM / Optimize)", _step_vacuum_and_optimize),
-        ]
+            # -------------------------------------------------------------
+            # Semantische Haupt-Pipeline gemäß Regel 7 (ai-manifest.md)
+            # -------------------------------------------------------------
+            GET_DATA_PIPELINE_STEPS = [
+                (1, _tr(1158), _step_backup_and_catalog),  # Dateisicherung & Metadaten-Mapping
+                (2, _tr(1159), _step_sync_plugins_and_mods),  # Synchronisation von Plugins & Mod-Katalog
+                (3, _tr(1160), _step_scan_system_components),  # Scan der offiziellen System-Masterfiles
+                (4, _tr(1161), _step_scan_mod_components),  # Dreiphasen-Scan der Mod-Komponenten
+                (5, _tr(1162), _step_assign_header_requirements),  # Zuweisung von Mod-Abhängigkeiten (Header Requirements)
+                (6, _tr(1163), _step_vacuum_and_optimize),  # Datenbank-Wartung & Reorganisation (Bedarfsgesteuertes VACUUM / Optimize)
+            ]
 
-        # Performance-Modus für die Gesamtdatenbank aktivieren
-        conn = get_db_connection()
-        enable_db_performance_mode(conn)
-        context["conn"] = conn
+            # Performance-Modus für die Gesamtdatenbank aktivieren
+            conn = get_db_connection()
+            enable_db_performance_mode(conn)
+            context["conn"] = conn
 
-        for step_id, step_name, step_func in GET_DATA_PIPELINE_STEPS:
-            step_start = datetime.datetime.now()
-            log_msg(f"\n[{step_id}] Starte Schritt {step_id}: {step_name}...")
-            step_func(context, step_id, step_name)
-            step_dur = (datetime.datetime.now() - step_start).total_seconds()
-            log_msg(f"   [Schritt {step_id} abgeschlossen in {step_dur:.2f}s]")
+            for step_id, step_name, step_func in GET_DATA_PIPELINE_STEPS:
+                step_start = datetime.datetime.now()
+                log_msg("\n" + _tr_fmt(1164, step_id=step_id, step_name=step_name))  # [{step_id}] Starte Schritt {step_id}: {step_name}...
+                step_func(context, step_id, step_name)
+                step_dur = (datetime.datetime.now() - step_start).total_seconds()
+                log_msg(_tr_fmt(1165, step_id=step_id, dur=step_dur))  #    [Schritt {step_id} abgeschlossen in {dur:.2f}s]
 
-        log_msg(f"\nZusammenfassung:")
-        log_msg(f"- {context['processed_count']} aktivierte Masterfiles (.esm) in Plugins.txt gelesen.")
-        log_msg(f"- {context['new_mods_count']} neue Mods importiert.")
-        log_msg(f"- {context['update_mods_count']} bestehende Mods verarbeitet.")
-        log_msg(f"- {context.get('deleted_records_count', 0):,} Datensätze bereinigt/aktualisiert.")
-        log_msg("\nProzess erfolgreich abgeschlossen.\n")
-        record_script_end("Starfield_Get_Data.py", datetime.datetime.now())
-        main_log.info(f"Prozess 'Starfield Get Data' erfolgreich abgeschlossen ({context['processed_count']} Plugins verarbeitet, {context['new_mods_count']} neu, {context['update_mods_count']} aktualisiert, {context.get('deleted_records_count', 0)} Datensätze bereinigt).")
-        return True
+            log_msg("\n" + _tr(1166))  # Zusammenfassung:
+            log_msg(_tr_fmt(1167, count=context['processed_count']))  # - {count} aktivierte Masterfiles (.esm) in Plugins.txt gelesen.
+            log_msg(_tr_fmt(1168, count=context['new_mods_count']))  # - {count} neue Mods importiert.
+            log_msg(_tr_fmt(1169, count=context['update_mods_count']))  # - {count} bestehende Mods verarbeitet.
+            log_msg(_tr_fmt(1170, count=context.get('deleted_records_count', 0)))  # - {count:,} Datensätze bereinigt/aktualisiert.
+            log_msg("\n" + _tr(1171) + "\n")  # Prozess erfolgreich abgeschlossen.
+            record_script_end("Starfield_Get_Data.py", datetime.datetime.now())
+            main_log.info(_tr_fmt(1172, processed=context['processed_count'], new_mods=context['new_mods_count'], updated_mods=context['update_mods_count'], deleted=context.get('deleted_records_count', 0)))  # Prozess 'Starfield Get Data' erfolgreich abgeschlossen (...)
+            return True
 
-    except Exception as e:
-        import traceback
-        log_msg(f"KRITISCHER FEHLER im Skript: {str(e)}")
-        log_msg(traceback.format_exc())
-        main_log.error(f"Prozess 'Starfield Get Data' mit Fehlern beendet: {str(e)}")
-        return False
-    finally:
-        if conn:
-            restore_db_default_mode(conn)
-            conn.close()
+        except Exception as e:
+            import traceback
+            log_msg(_tr_fmt(1173, err=str(e)))  # KRITISCHER FEHLER im Skript: {err}
+            log_msg(traceback.format_exc())
+            main_log.error(_tr_fmt(1174, err=str(e)))  # Prozess 'Starfield Get Data' mit Fehlern beendet: {err}
+            return False
+        finally:
+            if conn:
+                restore_db_default_mode(conn)
+                conn.close()
+            _scoped_tr_local.tr = None
 
 
 if __name__ == '__main__':

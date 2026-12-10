@@ -12,6 +12,8 @@ import argparse
 import urllib.request
 import sqlite3
 import logging
+import threading
+from contextlib import contextmanager
 from datetime import datetime
 from typing import Dict, List, Optional, Tuple, Any
 
@@ -26,6 +28,37 @@ from Structure.Database import (
     record_script_start,
     record_script_end,
 )
+from Structure.Language_Manager import ScopedTranslations
+
+_scoped_tr_local = threading.local()
+
+
+@contextmanager
+def _ensure_scoped_tr():
+    """Stellt bei Standalone-Aufrufen ohne run_loot_fetch einmalig einen ScopedTranslations-Kontext bereit."""
+    if getattr(_scoped_tr_local, "tr", None) is not None:
+        yield _scoped_tr_local.tr
+        return
+    with ScopedTranslations(["LOOT_Fetch", "tbl_Categories_LOH"]) as tr_loot:
+        _scoped_tr_local.tr = tr_loot
+        try:
+            yield tr_loot
+        finally:
+            _scoped_tr_local.tr = None
+
+
+def _tr(node_id: int) -> str:
+    tr_obj = getattr(_scoped_tr_local, "tr", None)
+    if tr_obj is None:
+        return f"*NA*({node_id})"
+    return tr_obj.tr(node_id)
+
+
+def _tr_fmt(node_id: int, **kwargs) -> str:
+    tr_obj = getattr(_scoped_tr_local, "tr", None)
+    if tr_obj is None:
+        return f"*NA*({node_id})"
+    return tr_obj.tr_fmt(node_id, **kwargs)
 
 LOOT_ONLINE_MASTERLIST_URL = "https://raw.githubusercontent.com/loot/starfield/master/masterlist.yaml"
 
@@ -61,30 +94,31 @@ def load_masterlist_content(force_online: bool = False, log_fn=None) -> Tuple[st
         else:
             print(msg)
 
-    if not force_online:
-        candidate_paths = [p for p in get_local_masterlist_paths() if os.path.exists(p) and os.path.getsize(p) > 0]
-        if candidate_paths:
-            candidate_paths.sort(key=lambda p: os.path.getmtime(p), reverse=True)
-            chosen_path = candidate_paths[0]
-            try:
-                with open(chosen_path, 'r', encoding='utf-8', errors='ignore') as f:
-                    content = f.read()
-                return content, f"Lokale Datei ({chosen_path})"
-            except Exception as e:
-                _log(f"[WARNUNG] Lokale Datei {chosen_path} konnte nicht gelesen werden: {e}")
+    with _ensure_scoped_tr():
+        if not force_online:
+            candidate_paths = [p for p in get_local_masterlist_paths() if os.path.exists(p) and os.path.getsize(p) > 0]
+            if candidate_paths:
+                candidate_paths.sort(key=lambda p: os.path.getmtime(p), reverse=True)
+                chosen_path = candidate_paths[0]
+                try:
+                    with open(chosen_path, 'r', encoding='utf-8', errors='ignore') as f:
+                        content = f.read()
+                    return content, _tr_fmt(1195, path=chosen_path)  # Lokale Datei ({path})
+                except Exception as e:
+                    _log(_tr_fmt(1196, path=chosen_path, err=e))  # [WARNUNG] Lokale Datei {path} konnte nicht gelesen werden: {err}
 
-    # Fallback / Online-Download
-    _log(f"[INFO] Lade aktuelle LOOT-Masterlist von GitHub ({LOOT_ONLINE_MASTERLIST_URL})...")
-    req = urllib.request.Request(
-        LOOT_ONLINE_MASTERLIST_URL,
-        headers={'User-Agent': 'Starfield-LOH-LOOT-Fetch/1.0'}
-    )
-    try:
-        with urllib.request.urlopen(req, timeout=15) as resp:
-            content = resp.read().decode('utf-8', errors='ignore')
-        return content, f"Online GitHub ({LOOT_ONLINE_MASTERLIST_URL})"
-    except Exception as e:
-        raise RuntimeError(f"LOOT-Masterlist konnte weder lokal noch online geladen werden: {e}")
+        # Fallback / Online-Download
+        _log(_tr_fmt(1197, url=LOOT_ONLINE_MASTERLIST_URL))  # [INFO] Lade aktuelle LOOT-Masterlist von GitHub ({url})...
+        req = urllib.request.Request(
+            LOOT_ONLINE_MASTERLIST_URL,
+            headers={'User-Agent': 'Starfield-LOH-LOOT-Fetch/1.0'}
+        )
+        try:
+            with urllib.request.urlopen(req, timeout=15) as resp:
+                content = resp.read().decode('utf-8', errors='ignore')
+            return content, _tr_fmt(1198, url=LOOT_ONLINE_MASTERLIST_URL)  # Online GitHub ({url})
+        except Exception as e:
+            raise RuntimeError(_tr_fmt(1199, err=e))  # LOOT-Masterlist konnte weder lokal noch online geladen werden: {err}
 
 
 def parse_loot_masterlist(content: str) -> Dict[str, Dict[str, Any]]:
@@ -130,50 +164,47 @@ def parse_loot_masterlist(content: str) -> Dict[str, Dict[str, Any]]:
 
 def get_loot_to_loh_mapping(cursor: sqlite3.Cursor) -> Tuple[Dict[str, int], Dict[int, str]]:
     """
-    Erstellt ein dynamisches Mapping von LOOT-Sektionen und -Gruppen auf die IDs der Tabelle Categories_LOH.
+    Erstellt ein relationales Mapping von LOOT-Sektionen und -Gruppen auf die IDs der Tabelle Categories_LOH.
+    Anzeigenamen werden sprachabhängig über ID_Node aus ScopedTranslations aufgelöst.
     """
-    cursor.execute("""
-        SELECT c.ID, t.Content AS Name 
-        FROM Categories_LOH c
-        JOIN LOH_Languages_Translations t ON c.ID_Node = t.ID_Node AND t.ID_Language = 1
-    """)
-    cat_rows = cursor.fetchall()
-    name_to_id = {row[1]: row[0] for row in cat_rows}
-    id_to_name = {row[0]: row[1] for row in cat_rows}
-    
-    # Standard-Kategorie-IDs ermitteln
-    bgs_id = name_to_id.get('BGS', 1)
-    bugfix_id = name_to_id.get('Bugfix', 2)
-    overhaul_id = name_to_id.get('Overhaul', 3)
-    quest_id = name_to_id.get('Quest', 4)
-    umgebung_id = name_to_id.get('Umgebung', 5)
-    staedte_id = name_to_id.get('Städte', 6)
-    gebaeude_id = name_to_id.get('Gebäude', 7)
-    spielerheime_id = name_to_id.get('Spielerheime', 8)
-    pois_id = name_to_id.get('POIs', 9)
-    pflanzen_id = name_to_id.get('Pflanzen', 10)
-    gameplay_id = name_to_id.get('Gameplay', 11)
-    npcs_id = name_to_id.get('NPCs', 12)
-    texturen_id = name_to_id.get('Texturen', 13)
-    licht_id = name_to_id.get('Licht', 14)
-    effekte_id = name_to_id.get('Effekte', 15)
-    sound_id = name_to_id.get('Sound', 16)
-    interface_id = name_to_id.get('Interface', 17)
-    sortierung_id = name_to_id.get('Sortierung', 18)
-    tweaks_id = name_to_id.get('Tweaks', 19)
-    charakter_id = name_to_id.get('Charakter', 20)
-    kleidung_id = name_to_id.get('Kleidung', 21)
-    waffen_id = name_to_id.get('Waffen', 22)
-    crafting_id = name_to_id.get('Crafting', 23)
-    schiffe_id = name_to_id.get('Schiffe', 24)
-    fahrzeuge_id = name_to_id.get('Fahrzeuge', 25)
-    items_id = name_to_id.get('Items', 26)
-    skins_id = name_to_id.get('Skins', 27)
-    remove_id = name_to_id.get('Remove', 28)
-    aussenposten_id = name_to_id.get('Außenposten', 30)
-    einrichtung_id = name_to_id.get('Einrichtung', 31)
-    begleiter_id = name_to_id.get('Begleiter', 32)
-    kreaturen_id = name_to_id.get('Kreaturen', 33)
+    with _ensure_scoped_tr():
+        cursor.execute("SELECT ID, ID_Node FROM Categories_LOH")
+        cat_rows = cursor.fetchall()
+        id_to_name = {row[0]: _tr(row[1]) for row in cat_rows}  # Anzeigename der Kategorie aus tbl_Categories_LOH
+
+    # Relationale Kategorie-IDs aus Categories_LOH
+    bgs_id = 1
+    bugfix_id = 2
+    overhaul_id = 3
+    quest_id = 4
+    umgebung_id = 5
+    staedte_id = 6
+    gebaeude_id = 7
+    spielerheime_id = 8
+    pois_id = 9
+    pflanzen_id = 10
+    gameplay_id = 11
+    npcs_id = 12
+    texturen_id = 13
+    licht_id = 14
+    effekte_id = 15
+    sound_id = 16
+    interface_id = 17
+    sortierung_id = 18
+    tweaks_id = 19
+    charakter_id = 20
+    kleidung_id = 21
+    waffen_id = 22
+    crafting_id = 23
+    schiffe_id = 24
+    fahrzeuge_id = 25
+    items_id = 26
+    skins_id = 27
+    remove_id = 28
+    aussenposten_id = 30
+    einrichtung_id = 31
+    begleiter_id = 32
+    kreaturen_id = 33
     
     section_mapping: Dict[str, int] = {
         # Bethesda / Offiziell
@@ -292,124 +323,128 @@ def run_loot_fetch(log_signal=None, force_online: bool = False) -> bool:
 
     start_dt = datetime.now()
     record_script_start("LOOT_Fetch.py", start_dt)
-    log("--- Starfield LOOT Fetch gestartet ---")
-    
-    # 1. LOOT-Masterlist laden
-    try:
-        content, source_desc = load_masterlist_content(force_online=force_online, log_fn=log)
-        log(f"[QUELLE] Masterlist geladen aus: {source_desc}")
-    except Exception as e:
-        log(f"[FEHLER] Masterlist konnte nicht geladen werden: {e}")
-        record_script_end("LOOT_Fetch.py", datetime.now())
-        return False
-        
-    loot_plugins = parse_loot_masterlist(content)
-    log(f"[INFO] LOOT-Plugins in Masterlist erfasst: {len(loot_plugins)}")
-    
-    conn = None
-    try:
-        conn = get_db_connection()
-        ensure_mods_category_loot_schema(conn)
-        cursor = conn.cursor()
-        
-        # 2. Kategorie-Mapping aufbauen
-        section_mapping, id_to_name = get_loot_to_loh_mapping(cursor)
-        
-        # 3. Alle aktiven Mods und deren Masterfile-Komponenten abfragen
-        query = """
-            SELECT 
-                m.ID AS Mod_ID,
-                m.Name_Online,
-                m.Name_ContentCatalog,
-                c.ID AS Component_ID,
-                c.File AS Component_File
-            FROM Mods m
-            JOIN Mods_Components mc ON m.ID = mc.Mod_ID
-            JOIN Components c ON mc.Component_ID = c.ID
-            WHERE m.State = 1 AND c.Is_Masterfile > 0
-            ORDER BY m.ID, c.ID
-        """
-        cursor.execute(query)
-        rows = cursor.fetchall()
-        
-        mods_dict: Dict[int, Dict[str, Any]] = {}
-        for r in rows:
-            m_id = r['Mod_ID']
-            if m_id not in mods_dict:
-                mods_dict[m_id] = {
-                    'Mod_ID': m_id,
-                    'Name': r['Name_Online'] or r['Name_ContentCatalog'] or f"Mod {m_id}",
-                    'Components': []
-                }
-            mods_dict[m_id]['Components'].append({
-                'Component_ID': r['Component_ID'],
-                'File': r['Component_File']
-            })
-            
-        log(f"[ANALYSE] Aktive installierte Mods mit Masterfiles: {len(mods_dict)}")
-        
-        stat_matched = 0
-        stat_unmatched = 0
-        stat_unmapped = 0
-        
-        to_save: List[Tuple[int, int]] = []
-        
-        for mod_id, mod in mods_dict.items():
-            matched_loot_info = None
-            matched_comp_file = ""
-            
-            for comp in mod['Components']:
-                comp_file = comp['File']
-                loot_match = match_plugin_in_loot(comp_file, loot_plugins)
-                if loot_match:
-                    matched_loot_info = loot_match
-                    matched_comp_file = comp_file
-                    break
-                    
-            if matched_loot_info:
-                sec = matched_loot_info.get('section', 'Uncategorized')
-                grp = matched_loot_info.get('group')
-                
-                target_cat_id = section_mapping.get(sec)
-                if target_cat_id is None and grp:
-                    target_cat_id = section_mapping.get(grp)
-                    
-                if target_cat_id is not None:
-                    stat_matched += 1
-                    target_cat_name = id_to_name.get(target_cat_id, f"ID:{target_cat_id}")
-                    to_save.append((mod_id, target_cat_id))
-                    log(f"  [LOOT] Mod #{mod_id} '{mod['Name'][:30]}' -> {target_cat_name} ({sec})")
+
+    with ScopedTranslations(["LOOT_Fetch", "tbl_Categories_LOH"]) as tr_loot:
+        _scoped_tr_local.tr = tr_loot
+        conn = None
+        try:
+            log(_tr(1200))  # --- Starfield LOOT Fetch gestartet ---
+
+            # 1. LOOT-Masterlist laden
+            try:
+                content, source_desc = load_masterlist_content(force_online=force_online, log_fn=log)
+                log(_tr_fmt(1201, source=source_desc))  # [QUELLE] Masterlist geladen aus: {source}
+            except Exception as e:
+                log(_tr_fmt(1202, err=e))  # [FEHLER] Masterlist konnte nicht geladen werden: {err}
+                record_script_end("LOOT_Fetch.py", datetime.now())
+                return False
+
+            loot_plugins = parse_loot_masterlist(content)
+            log(_tr_fmt(1203, count=len(loot_plugins)))  # [INFO] LOOT-Plugins in Masterlist erfasst: {count}
+
+            conn = get_db_connection()
+            ensure_mods_category_loot_schema(conn)
+            cursor = conn.cursor()
+
+            # 2. Kategorie-Mapping aufbauen
+            section_mapping, id_to_name = get_loot_to_loh_mapping(cursor)
+
+            # 3. Alle aktiven Mods und deren Masterfile-Komponenten abfragen
+            query = """
+                SELECT 
+                    m.ID AS Mod_ID,
+                    m.Name_Online,
+                    m.Name_ContentCatalog,
+                    c.ID AS Component_ID,
+                    c.File AS Component_File
+                FROM Mods m
+                JOIN Mods_Components mc ON m.ID = mc.Mod_ID
+                JOIN Components c ON mc.Component_ID = c.ID
+                WHERE m.State = 1 AND c.Is_Masterfile > 0
+                ORDER BY m.ID, c.ID
+            """
+            cursor.execute(query)
+            rows = cursor.fetchall()
+
+            mods_dict: Dict[int, Dict[str, Any]] = {}
+            for r in rows:
+                m_id = r['Mod_ID']
+                if m_id not in mods_dict:
+                    mods_dict[m_id] = {
+                        'Mod_ID': m_id,
+                        'Name': r['Name_Online'] or r['Name_ContentCatalog'] or f"Mod {m_id}",
+                        'Components': []
+                    }
+                mods_dict[m_id]['Components'].append({
+                    'Component_ID': r['Component_ID'],
+                    'File': r['Component_File']
+                })
+
+            log(_tr_fmt(1204, count=len(mods_dict)))  # [ANALYSE] Aktive installierte Mods mit Masterfiles: {count}
+
+            stat_matched = 0
+            stat_unmatched = 0
+            stat_unmapped = 0
+
+            to_save: List[Tuple[int, int]] = []
+
+            for mod_id, mod in mods_dict.items():
+                matched_loot_info = None
+                matched_comp_file = ""
+
+                for comp in mod['Components']:
+                    comp_file = comp['File']
+                    loot_match = match_plugin_in_loot(comp_file, loot_plugins)
+                    if loot_match:
+                        matched_loot_info = loot_match
+                        matched_comp_file = comp_file
+                        break
+
+                if matched_loot_info:
+                    sec = matched_loot_info.get('section', 'Uncategorized')
+                    grp = matched_loot_info.get('group')
+
+                    target_cat_id = section_mapping.get(sec)
+                    if target_cat_id is None and grp:
+                        target_cat_id = section_mapping.get(grp)
+
+                    if target_cat_id is not None:
+                        stat_matched += 1
+                        target_cat_name = id_to_name.get(target_cat_id, f"ID:{target_cat_id}")
+                        to_save.append((mod_id, target_cat_id))
+                        log(f"  [LOOT] Mod #{mod_id} '{mod['Name'][:30]}' -> {target_cat_name} ({sec})")
+                    else:
+                        stat_unmapped += 1
+                        log(_tr_fmt(1205, mod_id=mod_id, mod_name=mod['Name'][:30], sec=sec))  #   [HINWEIS] Mod #{mod_id} '{mod_name}' in LOOT gefunden ({sec}), aber kein LOH-Mapping hinterlegt.
                 else:
-                    stat_unmapped += 1
-                    log(f"  [HINWEIS] Mod #{mod_id} '{mod['Name'][:30]}' in LOOT gefunden ({sec}), aber kein LOH-Mapping hinterlegt.")
-            else:
-                stat_unmatched += 1
-                
-        # 4. In die Tabelle Mods_Category_LOOT schreiben
-        cursor.execute("DELETE FROM Mods_Category_LOOT")
-        cursor.executemany(
-            "INSERT INTO Mods_Category_LOOT (ID_Mod, Category_LOH_ID) VALUES (?, ?)",
-            to_save
-        )
-        conn.commit()
-        
-        log(f"\n--- LOOT-Abgleich abgeschlossen ---")
-        log(f"  Analysierte aktive Mods: {len(mods_dict)}")
-        log(f"  In LOOT zugeordnet & gespeichert: {stat_matched}")
-        log(f"  Nicht in LOOT: {stat_unmatched}")
-        if stat_unmapped > 0:
-            log(f"  Ohne LOH-Kategorie-Mapping: {stat_unmapped}")
-        log(f"  Tabelle 'Mods_Category_LOOT' erfolgreich aktualisiert.")
-        
-        record_script_end("LOOT_Fetch.py", datetime.now())
-        return True
-    except Exception as e:
-        log(f"[KRITISCHER FEHLER] {e}")
-        record_script_end("LOOT_Fetch.py", datetime.now())
-        return False
-    finally:
-        if conn:
-            conn.close()
+                    stat_unmatched += 1
+
+            # 4. In die Tabelle Mods_Category_LOOT schreiben
+            cursor.execute("DELETE FROM Mods_Category_LOOT")
+            cursor.executemany(
+                "INSERT INTO Mods_Category_LOOT (ID_Mod, Category_LOH_ID) VALUES (?, ?)",
+                to_save
+            )
+            conn.commit()
+
+            log("\n" + _tr(1206))  # --- LOOT-Abgleich abgeschlossen ---
+            log(_tr_fmt(1207, count=len(mods_dict)))  #   Analysierte aktive Mods: {count}
+            log(_tr_fmt(1208, count=stat_matched))  #   In LOOT zugeordnet & gespeichert: {count}
+            log(_tr_fmt(1209, count=stat_unmatched))  #   Nicht in LOOT: {count}
+            if stat_unmapped > 0:
+                log(_tr_fmt(1210, count=stat_unmapped))  #   Ohne LOH-Kategorie-Mapping: {count}
+            log(_tr(1211))  #   Tabelle 'Mods_Category_LOOT' erfolgreich aktualisiert.
+
+            record_script_end("LOOT_Fetch.py", datetime.now())
+            return True
+        except Exception as e:
+            log(_tr_fmt(1212, err=e))  # [KRITISCHER FEHLER] {err}
+            record_script_end("LOOT_Fetch.py", datetime.now())
+            return False
+        finally:
+            if conn:
+                conn.close()
+            _scoped_tr_local.tr = None
 
 
 if __name__ == '__main__':

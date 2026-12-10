@@ -136,6 +136,7 @@ class Page_Update(QWidget):
         self.current_mode = "updates"
         self.setup_ui()
         get_language_manager().language_changed.connect(self.retranslate_ui)
+        self.retranslate_ui(reload_data=False)
 
     def showEvent(self, event):
         super().showEvent(event)
@@ -343,7 +344,7 @@ class Page_Update(QWidget):
         self.table_view.setModel(self.proxy_model)
         self.table_view.selectionModel().selectionChanged.connect(self.on_row_selected)
 
-    def retranslate_ui(self):
+    def retranslate_ui(self, *_args, reload_data: bool = True):
         """Aktualisiert alle UI-Texte, Labels, Buttons und Tooltips bei Sprachwechsel."""
         # 1. Abschnittsüberschriften (Length = 35)
         if hasattr(self, 'lbl_filter') and self.lbl_filter:
@@ -415,7 +416,8 @@ class Page_Update(QWidget):
                 self.lbl_preview_image.setText(tr(170))
 
         # 7. Daten neu laden (aktualisiert Tabelle mit SQL-Join-Status & Update-Feedback in aktiver Sprache)
-        self.load_data()
+        if reload_data:
+            self.load_data()
 
     def update_scrollbar_visibility(self, min_val, max_val):
         vsb = self.scroll_area_detail.verticalScrollBar()

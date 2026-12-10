@@ -3,6 +3,8 @@ from PySide6.QtCore import QObject, QEvent
 from PySide6.QtGui import QWheelEvent
 import logging
 
+from Structure.Language_Manager import tr
+
 logger = logging.getLogger("LOH_Control_Dropdown")
 
 _global_wheel_filter = None
@@ -82,17 +84,17 @@ def setup_dropdown_wheel_guard(app=None):
 
     target_app = app or QApplication.instance()
     if target_app is None:
-        logger.warning("LOH_Control_Dropdown: QApplication.instance() ist noch nicht vorhanden.")
+        logger.warning(tr(1345))  # LOH_Control_Dropdown: QApplication.instance() ist noch nicht vorhanden.
         return
 
     # 1. Klassisches Drop-Down-Verhalten via QProxyStyle erzwingen
     current_style = target_app.style()
     if not isinstance(current_style, LOH_Dropdown_Style):
         target_app.setStyle(LOH_Dropdown_Style(current_style))
-        logger.info("LOH_Control_Dropdown: LOH_Dropdown_Style fuer klassisches Drop-Down erfolgreich installiert.")
+        logger.info(tr(1346))  # LOH_Control_Dropdown: LOH_Dropdown_Style für klassisches Drop-Down erfolgreich installiert.
 
     # 2. Mausrad-Schutz via EventFilter aktivieren
     if _global_wheel_filter is None:
         _global_wheel_filter = DropdownWheelFilter()
         target_app.installEventFilter(_global_wheel_filter)
-        logger.info("LOH_Control_Dropdown: Globaler EventFilter fuer Dropdown-Mausradschutz erfolgreich installiert.")
+        logger.info(tr(1347))  # LOH_Control_Dropdown: Globaler EventFilter für Dropdown-Mausradschutz erfolgreich installiert.

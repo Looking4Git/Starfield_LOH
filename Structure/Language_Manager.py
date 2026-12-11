@@ -275,6 +275,8 @@ class LanguageManager(QObject):
         self._active_code: str = "de"
         self._primary_fallback_code: str = "de"  # In Phase 1–3 de, ab AP 7 en
         self._languages: List[Dict[str, Any]] = []
+        self._platform_languages: List[Dict[str, Any]] = []
+        self._language_markers: Dict[str, set[str]] = {}
 
         self.gui = GUITranslations()
         self.status = StatusTranslations()
@@ -307,9 +309,23 @@ class LanguageManager(QObject):
             self._load_languages_list()
         return list(self._languages)
 
+    def get_platform_languages(self) -> List[Dict[str, Any]]:
+        """Gibt eine Liste aller in LOH_Languages_Platform definierten Plattform-Sprachen zurück."""
+        if not self._platform_languages:
+            self._load_platform_languages()
+        return list(self._platform_languages)
+
+    def get_language_markers(self) -> Dict[str, set[str]]:
+        """Gibt ein Mapping {language_code: {marker, ...}} aus LOH_Languages_Markers zurück."""
+        if not self._language_markers:
+            self._load_language_markers()
+        return {k: set(v) for k, v in self._language_markers.items()}
+
     def reload_configuration(self):
         """Lädt die Konfiguration aus den Settings und initialisiert die permanenten Caches."""
         saved_lang = str(get_setting("Language", "de") or "de").strip().lower()
+        self._platform_languages = []
+        self._language_markers = {}
         self._load_languages_list()
 
         # Prüfen, ob gespeicherte Sprache in den DB-Sprachen existiert
@@ -361,7 +377,7 @@ class LanguageManager(QObject):
             conn = sqlite3.connect(DATABASE_FILE)
             cur = conn.cursor()
             cur.execute("""
-                SELECT ID, Language_Code, Language, IS_Supports_Creations, IS_Supports_Nexus
+                SELECT ID, Language_Code, Language
                 FROM LOH_Languages
                 ORDER BY ID ASC;
             """)
@@ -372,11 +388,62 @@ class LanguageManager(QObject):
                     "id": row[0],
                     "code": str(row[1]).strip().lower(),
                     "name": str(row[2]).strip(),
-                    "creations": bool(row[3]),
-                    "nexus": bool(row[4]),
                 })
         except Exception as e:
             logging.getLogger("Starfield_LOH").error(f"Fehler beim Laden der Sprachen aus DB: {e}")
+        finally:
+            if conn:
+                conn.close()
+
+    def _load_platform_languages(self):
+        """Liest alle Plattform-Sprachunterstützungen aus LOH_Languages_Platform."""
+        self._platform_languages = []
+        if not os.path.exists(DATABASE_FILE):
+            return
+
+        conn = None
+        try:
+            conn = sqlite3.connect(DATABASE_FILE)
+            cur = conn.cursor()
+            cur.execute("""
+                SELECT Language_Code, IS_Supports_Creations, IS_Supports_Nexus
+                FROM LOH_Languages_Platform
+                ORDER BY Language_Code ASC;
+            """)
+            for row in cur.fetchall():
+                self._platform_languages.append({
+                    "code": str(row[0]).strip().lower(),
+                    "creations": bool(row[1]),
+                    "nexus": bool(row[2]),
+                })
+        except Exception as e:
+            logging.getLogger("Starfield_LOH").error(f"Fehler beim Laden der Plattform-Sprachen aus DB: {e}")
+        finally:
+            if conn:
+                conn.close()
+
+    def _load_language_markers(self):
+        """Liest alle 1:n Sprach-Marker aus LOH_Languages_Markers."""
+        self._language_markers = {}
+        if not os.path.exists(DATABASE_FILE):
+            return
+
+        conn = None
+        try:
+            conn = sqlite3.connect(DATABASE_FILE)
+            cur = conn.cursor()
+            cur.execute("""
+                SELECT Language_Code, Marker
+                FROM LOH_Languages_Markers
+                ORDER BY Language_Code ASC, Marker ASC;
+            """)
+            for row in cur.fetchall():
+                code = str(row[0]).strip().lower()
+                marker = str(row[1]).strip().lower()
+                if code and marker:
+                    self._language_markers.setdefault(code, set()).add(marker)
+        except Exception as e:
+            logging.getLogger("Starfield_LOH").error(f"Fehler beim Laden der Sprach-Marker aus DB: {e}")
         finally:
             if conn:
                 conn.close()

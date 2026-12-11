@@ -79,15 +79,15 @@ def _detect_os_language_code() -> str:
 
 def resolve_creations_fetch_language() -> tuple[str, str, str]:
     """
-    Ermittelt die Online-Abfragesprache für Bethesda Creations gemäß LOH_Languages.IS_Supports_Creations:
+    Ermittelt die Online-Abfragesprache für Bethesda Creations gemäß LOH_Languages_Platform.IS_Supports_Creations:
     1. Aktive LOH-Sprache (falls IS_Supports_Creations == 1)
-    2. Fallback auf OS-Systemsprache (falls in LOH_Languages mit IS_Supports_Creations == 1)
+    2. Fallback auf OS-Systemsprache (falls in LOH_Languages_Platform mit IS_Supports_Creations == 1)
     3. Finaler Fallback: 'en'
     Gibt (fetch_lang, source_mode, active_code) zurück.
     """
     mgr = LanguageManager.get_instance()
     active_code = (mgr.active_code or "en").strip().lower()
-    languages = mgr.get_available_languages()
+    languages = mgr.get_platform_languages()
     supported_creations = {
         lang["code"]: bool(lang.get("creations"))
         for lang in languages

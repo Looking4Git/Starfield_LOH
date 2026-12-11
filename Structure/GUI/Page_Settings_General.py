@@ -89,7 +89,7 @@ class NexusKeyValidatorWorker(QThread):
             last_error_msg = msg
 
             # Sofortiger Abbruch ohne Retries bei Authentifizierungs- oder Kontingentfehlern
-            if any(term in msg.lower() for term in ["ungültig", "abgelaufen", "rate-limit", "401", "403"]):
+            if res.get("fatal") or any(term in msg.lower() for term in ["401", "403", "429"]):
                 self.status_signal.emit(
                     f"⚠ {msg}.",
                     "status_critical"

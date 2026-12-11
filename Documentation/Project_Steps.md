@@ -216,3 +216,11 @@ Wir arbeiten iterativ und meilensteinorientiert. Die KI und der Entwickler gener
   - [ ] Projektweites Ersetzen von historisch gewachsenem `os.path.join(APP_ROOT, "Graphics", ...)` durch die offizielle Pfadkonstante `GRAPHICS_DIR` aus [`Structure/Paths.py`](file:///d:/Starfield_LOH/Structure/Paths.py)
   - [ ] Betrifft gezielt `Page_Mods.py`, `Page_LoadOrder.py`, `Page_Update.py` und `Window_Mod_Update_Overlay.py`
   - [ ] Sicherstellung einer durchgängigen Pfad-Disziplin ohne hardcodierte Verzeichnisstrings im GUI-Code
+
+- [ ] **Phase ??: Bereinigung & Mehrsprachigkeit von `Categories_Creations` (`Bethesda_Fetch`)**
+  - [ ] Konzept zur Synchronisation/Bereinigung veralteter Einträge in `Mods_Category_Creations` bei Kategorie-Änderungen oder künftig sprachabhängiger Auslieferung durch Bethesda
+  - [ ] Prüfung, ob `Categories_Creations` mehrsprachig über `ID_Node` verknüpft oder sprachneutral (mit eigener LOH-Zuordnung) gehalten werden sollte
+  - Hintergrundgedanken aus dem Chat, die zu diesem Backlogeintrag geführt haben:
+    - *Frage:* Wenn Bethesda morgen auf die Idee kommen würde, die Kategorien nun auch in der gewählten Sprache anzuzeigen, dann würden diese neu in Deutsch hinzugefügt. Das ist doch korrekt?
+    - *Befund:* Wenn Bethesda die Kategorien sprachabhängig liefert (oder ein Autor eine Kategorie ändert), legt `save_mod_categories()` den neuen Kategorienamen in `Categories_Creations` an und trägt mit `INSERT OR IGNORE` die neue Verknüpfung in `Mods_Category_Creations` ein – die alten englischen Zuweisungen der Mod bleiben aber stehen, sodass dieselbe Mod danach gleichzeitig z. B. `Weapons` und `Waffen` (bzw. alte + geänderte Kategorien) hätte.
+    - *Mögliche Lösung in `save_mod_categories()`:* Wenn `categories_data` gültige Kategorien enthält, vor dem Neueintragen ein kurzes `DELETE FROM Mods_Category_Creations WHERE ID_Mod = ?` ausführen. Dann spiegelt `Mods_Category_Creations` pro Mod immer exakt den aktuellen Stand von Bethesda (keine Altlasten, keine Dubletten). Unbenutzte alte Namen in `Categories_Creations` selbst stören nicht und können bleiben.

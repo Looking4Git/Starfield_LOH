@@ -10,6 +10,7 @@ from PySide6.QtGui import QIcon, QStandardItemModel, QStandardItem, QColor, QFon
 
 from Structure.Paths import APP_ROOT, GRAPHICS_DIR
 from Structure.GUI.UI_Theme import setup_starfield_theme, set_dark_title_bar, get_theme_color
+from Structure.Language_Manager import tr, tr_fmt
 
 ROLE_LOCKED = Qt.ItemDataRole.UserRole + 2
 
@@ -52,7 +53,10 @@ class Dialog_Mod_Activation_Cascade(QDialog):
         self.activated_items = []  # Rückgabe bei Bestätigung: [(position, mod_id), ...]
         self._updating_checkboxes = False
 
-        title_text = "Kaskadierende Mod-Aktivierung" if self.mode == "ACTIVATE" else "Kaskadierende Mod-Deaktivierung"
+        if self.mode == "ACTIVATE":
+            title_text = tr(1568)  # Fenstertitel Kaskadierende Mod-Aktivierung
+        else:
+            title_text = tr(1569)  # Fenstertitel Kaskadierende Mod-Deaktivierung
         self.setWindowTitle(title_text)
         self.setWindowFlags(Qt.WindowType.Dialog | Qt.WindowType.WindowTitleHint | 
                             Qt.WindowType.WindowSystemMenuHint | Qt.WindowType.WindowCloseButtonHint)
@@ -83,23 +87,19 @@ class Dialog_Mod_Activation_Cascade(QDialog):
 
         # Header & Ziel-Mod Anzeige
         target_name = self.cascade_data.get("target_mod_name") or f"Mod #{self.target_mod_id}"
-        header_text = f"Kaskadierende Mod-Aktivierung für: {target_name}" if self.mode == "ACTIVATE" else f"Kaskadierende Mod-Deaktivierung für: {target_name}"
+        if self.mode == "ACTIVATE":
+            header_text = tr_fmt(1570, target_name=target_name)  # Überschrift Aktivierungs-Kaskade
+        else:
+            header_text = tr_fmt(1571, target_name=target_name)  # Überschrift Deaktivierungs-Kaskade
         self.lbl_title = QLabel(header_text)
         self.lbl_title.setObjectName("lbl_dialog_title")
         self.main_layout.addWidget(self.lbl_title)
 
         # Infotext mit universellem Standard-Inhaltstext (variant="description", 14px, Zeilenabstand 1.4)
         if self.mode == "ACTIVATE":
-            info_html = (
-                "• Direkte Voraussetzungen und Abhängigkeiten einer Mod werden bei einer Aktivierung automatisch mit aktiviert.<br>"
-                "• Weitere Abhängigkeiten werden als Vorschlag mit angezeigt und können nach Wunsch hinzugefügt werden.<br>"
-                "• Mods welche bereits in der LoadOrder aktiv sind können nicht umgestellt werden."
-            )
+            info_html = tr(1572)  # Hinweistext Aktivierungs-Kaskade
         else:
-            info_html = (
-                f"Durch das Deaktivieren von '{target_name}' werden alle abhängigen Mods im Profil ebenfalls deaktiviert, um Ladefehler zu verhindern.<br>"
-                "Bitte bestätigen Sie die kaskadierende Deaktivierung der folgenden Positionen:"
-            )
+            info_html = tr_fmt(1573, target_name=target_name)  # Hinweistext Deaktivierungs-Kaskade
         self.lbl_info = QLabel(info_html)
         self.lbl_info.setProperty("variant", "description")
         self.main_layout.addWidget(self.lbl_info)
@@ -113,7 +113,12 @@ class Dialog_Mod_Activation_Cascade(QDialog):
         self.table_view.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Expanding)
         self.table_view.verticalHeader().setVisible(False)
         self.model = QStandardItemModel(self)
-        self.model.setHorizontalHeaderLabels(["Pos.", "Aktiv", "Mod-Name", "Masterfile"])
+        self.model.setHorizontalHeaderLabels([
+            tr(1574),  # Spalte Position
+            tr(1575),  # Spalte Aktiv
+            tr(1576),  # Spalte Mod-Name
+            tr(1577),  # Spalte Masterfile
+        ])
         self.table_view.setModel(self.model)
 
         # Standard-Spaltenüberschriften: Fett und linksbündig wie in Page_LoadOrder
@@ -138,11 +143,14 @@ class Dialog_Mod_Activation_Cascade(QDialog):
         self.spacer = QSpacerItem(40, 20, QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Minimum)
         self.btn_layout.addItem(self.spacer)
 
-        self.btn_cancel = QPushButton("Abbrechen")
+        self.btn_cancel = QPushButton(tr(1578))  # Schaltfläche Abbrechen
         self.btn_cancel.clicked.connect(self.reject)
         self.btn_layout.addWidget(self.btn_cancel)
 
-        action_label = "Aktivieren" if self.mode == "ACTIVATE" else "Deaktivieren"
+        if self.mode == "ACTIVATE":
+            action_label = tr(1579)  # Schaltfläche Aktivieren
+        else:
+            action_label = tr(1580)  # Schaltfläche Deaktivieren
         self.btn_activate = QPushButton(action_label)
         if self.mode == "DEACTIVATE":
             self.btn_activate.setProperty("variant", "red")
@@ -243,21 +251,21 @@ class Dialog_Mod_Activation_Cascade(QDialog):
                 item_active.setCheckState(Qt.CheckState.Checked)
             elif was_active:
                 item_active.setCheckState(Qt.CheckState.Checked)
-                item_active.setToolTip("Bereits im Profil aktiv (kann hier nicht umgestellt werden)")
+                item_active.setToolTip(tr(1581))  # Tooltip bereits im Profil aktiv
             elif rel == "TARGET":
                 item_active.setCheckState(Qt.CheckState.Checked)
-                item_active.setToolTip("Ziel-Mod dieser Aktivierung (kann hier nicht umgestellt werden)")
+                item_active.setToolTip(tr(1582))  # Tooltip Ziel-Mod
             elif rel == "REQUIREMENT":
                 item_active.setCheckState(Qt.CheckState.Checked)
-                item_active.setToolTip("Zwingende Voraussetzung der Ziel-Mod (kann hier nicht umgestellt werden)")
+                item_active.setToolTip(tr(1583))  # Tooltip zwingende Voraussetzung
             else:
                 # DEPENDENT / PROPOSAL im ACTIVATE-Modus:
                 if mod_id in auto_activated_mids:
                     item_active.setCheckState(Qt.CheckState.Checked)
-                    item_active.setToolTip("Folge-Abhängigkeit (alle Voraussetzungen im Profil erfüllt)")
+                    item_active.setToolTip(tr(1584))  # Tooltip erfüllte Folge-Abhängigkeit
                 else:
                     item_active.setCheckState(Qt.CheckState.Unchecked)
-                    item_active.setToolTip("Optionale Abhängigkeit / Vorschlag (Voraussetzungen noch nicht vollständig aktiv)")
+                    item_active.setToolTip(tr(1585))  # Tooltip optionale Abhängigkeit
 
             # Spalte 2: Mod-Name
             item_name = QStandardItem(mod_name)

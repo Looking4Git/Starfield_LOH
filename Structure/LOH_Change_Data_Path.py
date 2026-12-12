@@ -11,6 +11,7 @@ from Structure.Paths import (
     DATA_DIR, resolve_path, to_storable_path, 
     set_setting, update_runtime_data_paths
 )
+from Structure.Language_Manager import tr_status, tr_status_fmt
 
 
 PROCESS_STATE_FILE = os.path.join(APP_ROOT, ".loh_process_state.json")
@@ -45,7 +46,7 @@ def save_process_state(process_type: str, details: dict):
         with open(PROCESS_STATE_FILE, "w", encoding="utf-8") as f:
             json.dump(data, f, indent=2, ensure_ascii=False)
     except Exception as e:
-        logging.error(f"Konnte Prozess-Statusdatei nicht schreiben: {e}")
+        logging.error(tr_status_fmt(1504, err=e))  # Prozess-Statusdatei nicht schreibbar
 
 
 def get_process_state() -> dict | None:
@@ -56,7 +57,7 @@ def get_process_state() -> dict | None:
         with open(PROCESS_STATE_FILE, "r", encoding="utf-8") as f:
             return json.load(f)
     except Exception as e:
-        logging.error(f"Konnte Prozess-Statusdatei nicht lesen: {e}")
+        logging.error(tr_status_fmt(1505, err=e))  # Prozess-Statusdatei nicht lesbar
         return None
 
 
@@ -66,7 +67,7 @@ def clear_process_state():
         try:
             os.remove(PROCESS_STATE_FILE)
         except Exception as e:
-            logging.error(f"Konnte Prozess-Statusdatei nicht löschen: {e}")
+            logging.error(tr_status_fmt(1506, err=e))  # Prozess-Statusdatei nicht löschbar
 
 
 def safe_remove_directory(target_dir: str) -> tuple[bool, str]:
@@ -75,7 +76,7 @@ def safe_remove_directory(target_dir: str) -> tuple[bool, str]:
     Verhindert das versehentliche Löschen von Systempfaden, APP_ROOT oder DATABASE_DIR.
     """
     if not target_dir or not str(target_dir).strip():
-        return False, "Pfad ist leer."
+        return False, tr_status(1507)  # Pfad ist leer
 
     norm_target = os.path.normpath(os.path.abspath(target_dir))
     
@@ -89,24 +90,24 @@ def safe_remove_directory(target_dir: str) -> tuple[bool, str]:
     ]
 
     if norm_target in forbidden_paths:
-        return False, f"Sicherheitsfilter: Geschützter System- oder Anwendungsordner darf nicht gelöscht werden ({norm_target})."
+        return False, tr_status_fmt(1508, path=norm_target)  # Sicherheitsfilter geschützter Ordner
 
     # Laufwerkswurzeln wie C:\ oder D:\ blockieren
     drive, rest = os.path.splitdrive(norm_target)
     if not rest.strip(r"\/"):
-        return False, f"Sicherheitsfilter: Laufwerkswurzel darf nicht gelöscht werden ({norm_target})."
+        return False, tr_status_fmt(1509, path=norm_target)  # Sicherheitsfilter Laufwerkswurzel
 
     if not os.path.exists(norm_target):
-        return True, "Verzeichnis existiert nicht (Bereinigung nicht erforderlich)."
+        return True, tr_status(1510)  # Verzeichnis existiert nicht
 
     if not os.path.isdir(norm_target):
-        return False, f"Pfad '{norm_target}' ist kein Verzeichnis."
+        return False, tr_status_fmt(1511, path=norm_target)  # Pfad ist kein Verzeichnis
 
     try:
         shutil.rmtree(norm_target)
-        return True, f"Verzeichnis '{norm_target}' erfolgreich bereinigt."
+        return True, tr_status_fmt(1512, path=norm_target)  # Verzeichnis erfolgreich bereinigt
     except Exception as e:
-        return False, f"Fehler beim Löschen des Verzeichnisses '{norm_target}': {e}"
+        return False, tr_status_fmt(1513, path=norm_target, err=e)  # Fehler beim Löschen des Verzeichnisses
 
 
 def verify_directory_contents(src_dir: str, dst_dir: str) -> tuple[bool, str]:
@@ -115,9 +116,9 @@ def verify_directory_contents(src_dir: str, dst_dir: str) -> tuple[bool, str]:
     die Dateigrößen exakt übereinstimmen und die erforderlichen LOH-Unterordner existieren.
     """
     if not os.path.exists(src_dir):
-        return False, f"Quellverzeichnis existiert nicht: {src_dir}"
+        return False, tr_status_fmt(1514, path=src_dir)  # Quellverzeichnis existiert nicht
     if not os.path.exists(dst_dir):
-        return False, f"Zielverzeichnis existiert nicht: {dst_dir}"
+        return False, tr_status_fmt(1515, path=dst_dir)  # Zielverzeichnis existiert nicht
 
     file_count = 0
     dir_count = 0
@@ -129,7 +130,7 @@ def verify_directory_contents(src_dir: str, dst_dir: str) -> tuple[bool, str]:
             rel_dir = os.path.relpath(src_sub, src_dir)
             dst_sub = os.path.join(dst_dir, rel_dir)
             if not os.path.exists(dst_sub) or not os.path.isdir(dst_sub):
-                return False, f"Verzeichnis fehlt im Ziel: {rel_dir}"
+                return False, tr_status_fmt(1516, rel_dir=rel_dir)  # Verzeichnis fehlt im Ziel
             dir_count += 1
 
         # 2. Alle Dateien abgleichen
@@ -139,24 +140,24 @@ def verify_directory_contents(src_dir: str, dst_dir: str) -> tuple[bool, str]:
             dst_file = os.path.join(dst_dir, rel_path)
 
             if not os.path.exists(dst_file):
-                return False, f"Datei fehlt im Zielverzeichnis: {rel_path}"
+                return False, tr_status_fmt(1517, rel_path=rel_path)  # Datei fehlt im Zielverzeichnis
 
             try:
                 src_size = os.path.getsize(src_file)
                 dst_size = os.path.getsize(dst_file)
                 if src_size != dst_size:
-                    return False, f"Dateigröße weicht ab bei '{rel_path}' (Quelle: {src_size} Bytes, Ziel: {dst_size} Bytes)"
+                    return False, tr_status_fmt(1518, rel_path=rel_path, src_size=src_size, dst_size=dst_size)  # Dateigröße weicht ab
             except Exception as e:
-                return False, f"Fehler beim Größenabgleich von '{rel_path}': {e}"
+                return False, tr_status_fmt(1519, rel_path=rel_path, err=e)  # Fehler beim Größenabgleich
             file_count += 1
 
     # 3. Sicherstellen, dass die erforderlichen LOH-Basisordner im Ziel existieren
     for req in ["Mod_Images", "Backups"]:
         req_path = os.path.join(dst_dir, req)
         if not os.path.exists(req_path) or not os.path.isdir(req_path):
-            return False, f"Erforderliches LOH-Unterverzeichnis fehlt im Ziel: {req}"
+            return False, tr_status_fmt(1520, req=req)  # Erforderliches LOH-Unterverzeichnis fehlt
 
-    return True, f"Integrität erfolgreich verifiziert ({file_count} Dateien in {dir_count} Ordnern abgeglichen)."
+    return True, tr_status_fmt(1521, files=file_count, dirs=dir_count)  # Integrität erfolgreich verifiziert
 
 
 def _perform_copy(src_dir: str, dst_dir: str) -> tuple[bool, str]:
@@ -190,9 +191,9 @@ def _perform_copy(src_dir: str, dst_dir: str) -> tuple[bool, str]:
         ]:
             os.makedirs(os.path.join(dst_dir, sub), exist_ok=True)
 
-        return True, "Dateien und Verzeichnisse erfolgreich kopiert."
+        return True, tr_status(1522)  # Dateien und Verzeichnisse erfolgreich kopiert
     except Exception as e:
-        return False, f"Fehler beim Kopieren: {e}"
+        return False, tr_status_fmt(1523, err=e)  # Fehler beim Kopieren
 
 
 
@@ -203,7 +204,7 @@ def validate_data_path(target_path: str) -> tuple[bool, str]:
     Gibt (True, resolved_path) oder (False, Fehlermeldung) zurück.
     """
     if not target_path or not str(target_path).strip():
-        return False, "Der Pfad darf nicht leer sein."
+        return False, tr_status(1524)  # Der Pfad darf nicht leer sein
 
     try:
         resolved = resolve_path(target_path, "Data")
@@ -216,11 +217,11 @@ def validate_data_path(target_path: str) -> tuple[bool, str]:
             if os.path.exists(test_file):
                 os.remove(test_file)
         except Exception as write_err:
-            return False, f"Keine Schreibrechte im Verzeichnis '{resolved}': {write_err}"
+            return False, tr_status_fmt(1525, path=resolved, err=write_err)  # Keine Schreibrechte im Verzeichnis
 
         return True, resolved
     except Exception as e:
-        return False, f"Ungültiger Pfad '{target_path}': {e}"
+        return False, tr_status_fmt(1526, path=target_path, err=e)  # Ungültiger Pfad
 
 
 def change_data_path(new_path: str, copy_existing_data: bool = True) -> tuple[bool, str]:
@@ -241,8 +242,8 @@ def change_data_path(new_path: str, copy_existing_data: bool = True) -> tuple[bo
     try:
         from Structure.Workers import is_any_worker_running, get_active_worker_descriptions
         if is_any_worker_running():
-            active_names = ", ".join(get_active_worker_descriptions()) or "Hintergrundprozess"
-            return False, f"Umzug abgewiesen: Es wird derzeit noch ein Prozess ausgeführt ({active_names})."
+            active_names = ", ".join(get_active_worker_descriptions()) or tr_status(1527)  # Hintergrundprozess
+            return False, tr_status_fmt(1528, active_names=active_names)  # Umzug wegen laufendem Prozess abgewiesen
     except Exception:
         pass
 
@@ -251,9 +252,9 @@ def change_data_path(new_path: str, copy_existing_data: bool = True) -> tuple[bo
     from Structure.Paths import DATA_DIR as current_data_dir
 
     if os.path.normpath(resolved_new_dir) == os.path.normpath(current_data_dir):
-        return True, "Das Datenverzeichnis entspricht bereits diesem Pfad."
+        return True, tr_status(1529)  # Datenverzeichnis entspricht bereits diesem Pfad
 
-    logging.info(f"Starte Umzug des Datenverzeichnisses von '{current_data_dir}' nach '{resolved_new_dir}'")
+    logging.info(tr_status_fmt(1530, src=current_data_dir, dst=resolved_new_dir))  # Starte Umzug des Datenverzeichnisses
 
     # 1. Prozess-Status für Crash-Sicherheit protokollieren
     save_process_state("DATA_MIGRATION", {
@@ -269,7 +270,7 @@ def change_data_path(new_path: str, copy_existing_data: bool = True) -> tuple[bo
                 # Rollback bei Kopiervorgangsfehler
                 safe_remove_directory(resolved_new_dir)
                 clear_process_state()
-                return False, f"Kopiervorgang fehlgeschlagen: {copy_err}. Der Umzug wurde abgebrochen und die Zieldaten bereinigt."
+                return False, tr_status_fmt(1531, err=copy_err)  # Kopiervorgang fehlgeschlagen
 
             # 3. Integritätsprüfung vor dem Umschalten und Löschen
             verify_ok, verify_msg = verify_directory_contents(current_data_dir, resolved_new_dir)
@@ -277,7 +278,7 @@ def change_data_path(new_path: str, copy_existing_data: bool = True) -> tuple[bo
                 # Rollback bei Integritätsfehler
                 safe_remove_directory(resolved_new_dir)
                 clear_process_state()
-                return False, f"Integritätsprüfung fehlgeschlagen: {verify_msg}. Die Quelldaten bleiben erhalten."
+                return False, tr_status_fmt(1532, err=verify_msg)  # Integritätsprüfung fehlgeschlagen
 
         # 4. Speichern in Starfield_LOH_Settings.json
         storable_val = to_storable_path(resolved_new_dir)
@@ -291,18 +292,18 @@ def change_data_path(new_path: str, copy_existing_data: bool = True) -> tuple[bo
         if copy_existing_data and os.path.exists(current_data_dir):
             rem_ok, rem_msg = safe_remove_directory(current_data_dir)
             if not rem_ok:
-                logging.warning(f"Altes Quellverzeichnis konnte nicht vollständig gelöscht werden: {rem_msg}")
-                cleanup_note = f"\nHinweis: Das alte Verzeichnis '{current_data_dir}' konnte nicht vollständig entfernt werden (ggf. Dateisperre) und kann manuell bereinigt werden."
+                logging.warning(tr_status_fmt(1533, msg=rem_msg))  # Altes Quellverzeichnis nicht vollständig löschbar
+                cleanup_note = tr_status_fmt(1534, path=current_data_dir)  # Hinweis auf manuelle Bereinigung
 
         # 7. Prozess-Status entfernen
         clear_process_state()
 
-        msg = f"Datenverzeichnis erfolgreich umgezogen nach:\n{resolved_new_dir} ({storable_val}){cleanup_note}"
+        msg = tr_status_fmt(1535, resolved=resolved_new_dir, storable=storable_val, cleanup_note=cleanup_note)  # Datenverzeichnis erfolgreich umgezogen
         logging.info(msg)
         return True, msg
 
     except Exception as e:
-        err_msg = f"Unerwarteter Fehler beim Umzug: {e}"
+        err_msg = tr_status_fmt(1536, err=e)  # Unerwarteter Fehler beim Umzug
         logging.error(err_msg)
         # Rollback im Ausnahmefall
         safe_remove_directory(resolved_new_dir)
@@ -333,37 +334,32 @@ def handle_interrupted_processes(parent_widget=None) -> bool:
         return True
 
     msg_box = QMessageBox(parent_widget)
-    msg_box.setWindowTitle("Unterbrochener Vorgang erkannt")
-    msg_box.setText(
-        "Ein vorheriger Umzug des Datenverzeichnisses wurde unerwartet unterbrochen:\n\n"
-        f"• Quelle: {src}\n"
-        f"• Ziel: {dst}\n\n"
-        "Möchten Sie die Übertragung jetzt abschließen oder abbrechen?"
-    )
+    msg_box.setWindowTitle(tr_status(1537))  # Unterbrochener Vorgang erkannt
+    msg_box.setText(tr_status_fmt(1538, src=src, dst=dst))  # Hinweistext für unterbrochenen Umzug
     msg_box.setIcon(QMessageBox.Icon.Warning)
     msg_box.setStandardButtons(QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No)
     
     btn_complete = msg_box.button(QMessageBox.StandardButton.Yes)
     btn_cancel = msg_box.button(QMessageBox.StandardButton.No)
     if btn_complete:
-        btn_complete.setText("Abschließen")
+        btn_complete.setText(tr_status(1539))  # Schaltfläche Abschließen
     if btn_cancel:
-        btn_cancel.setText("Abbrechen")
+        btn_cancel.setText(tr_status(1540))  # Schaltfläche Abbrechen
 
     _set_dark_title_bar(msg_box)
     ret = msg_box.exec()
 
     if ret == QMessageBox.StandardButton.Yes:
         # Option Abschließen: Ziel bereinigen, komplett neu kopieren, verifizieren, Quelle löschen
-        logging.info("Recovery: Benutzer hat 'Abschließen' gewählt. Bereinige unvollständigen Zielordner...")
+        logging.info(tr_status(1541))  # Recovery-Protokoll Abschließen gewählt
         safe_remove_directory(dst)
 
         copy_ok, copy_err = _perform_copy(src, dst)
         if not copy_ok:
             safe_remove_directory(dst)
             clear_process_state()
-            _show_alert(parent_widget, "Fehler bei Wiederherstellung", 
-                        f"Der Kopiervorgang ist fehlgeschlagen: {copy_err}\nDas System verbleibt auf dem ursprünglichen Verzeichnis: {src}",
+            _show_alert(parent_widget, tr_status(1542),  # Titel Fehler bei Wiederherstellung
+                        tr_status_fmt(1543, err=copy_err, src=src),  # Text Kopierfehler bei Wiederherstellung
                         QMessageBox.Icon.Critical)
             return False
 
@@ -371,8 +367,8 @@ def handle_interrupted_processes(parent_widget=None) -> bool:
         if not verify_ok:
             safe_remove_directory(dst)
             clear_process_state()
-            _show_alert(parent_widget, "Integritätsfehler",
-                        f"Integritätsprüfung fehlgeschlagen: {verify_err}\nDas System verbleibt auf dem ursprünglichen Verzeichnis: {src}",
+            _show_alert(parent_widget, tr_status(1544),  # Titel Integritätsfehler
+                        tr_status_fmt(1545, err=verify_err, src=src),  # Text Integritätsfehler bei Wiederherstellung
                         QMessageBox.Icon.Critical)
             return False
 
@@ -385,19 +381,19 @@ def handle_interrupted_processes(parent_widget=None) -> bool:
         safe_remove_directory(src)
         clear_process_state()
 
-        _show_alert(parent_widget, "Wiederherstellung erfolgreich",
-                    f"Der Umzug wurde erfolgreich abgeschlossen.\nDas neue Datenverzeichnis ist jetzt aktiv:\n{dst}",
+        _show_alert(parent_widget, tr_status(1546),  # Titel Wiederherstellung erfolgreich
+                    tr_status_fmt(1547, dst=dst),  # Text Wiederherstellung erfolgreich
                     QMessageBox.Icon.Information)
         return True
 
     else:
         # Option Abbrechen: Angefangenen Zielordner löschen, Quelle unverändert aktiv lassen
-        logging.info("Recovery: Benutzer hat 'Abbrechen' gewählt. Bereinige Zielordner...")
+        logging.info(tr_status(1548))  # Recovery-Protokoll Abbrechen gewählt
         safe_remove_directory(dst)
         clear_process_state()
 
-        _show_alert(parent_widget, "Umzug abgebrochen",
-                    f"Der Umzug wurde abgebrochen. Unvollständige Zieldateien wurden bereinigt.\nDas bisherige Datenverzeichnis bleibt aktiv:\n{src}",
+        _show_alert(parent_widget, tr_status(1549),  # Titel Umzug abgebrochen
+                    tr_status_fmt(1550, src=src),  # Text Umzug abgebrochen
                     QMessageBox.Icon.Information)
         return True
 

@@ -13,7 +13,7 @@ from Structure.Database import (get_mods_by_state, get_lookup_data,
 from Structure.Controls import LOH_Control_MarkdownView, LOH_Control_EmbeddedScrollTree
 from Structure.Paths import APP_ROOT
 from Structure.GUI.UI_Utils import load_mod_preview_pixmap, format_date_display, format_date_sort
-from Structure.Language_Manager import tr, get_language_manager
+from Structure.Language_Manager import tr, tr_fmt, get_language_manager
 
 class Page_Mods(QWidget):
     data_updated = Signal()
@@ -35,7 +35,7 @@ class Page_Mods(QWidget):
         loader = QUiLoader()
         ui_file = QFile(ui_file_path)
         if not ui_file.open(QFile.OpenModeFlag.ReadOnly):
-            logging.error(f"Konnte UI-Datei nicht öffnen: {ui_file_path}")
+            logging.error(tr_fmt(1654, path=ui_file_path))  # Konnte UI-Datei nicht öffnen
             return
             
         ui = loader.load(ui_file, self)
@@ -473,7 +473,7 @@ class Page_Mods(QWidget):
     def save_detail_data(self, reload_table=True):
         mod_id = self.current_mod_id
         if not mod_id:
-            logging.warning("Speichern abgebrochen: Keine Mod-ID vorhanden.")
+            logging.warning(tr(1655))  # Speichern abgebrochen keine Mod-ID
             return
 
         input_date_inst = self.inp_date_inst.text().strip()
@@ -557,7 +557,7 @@ class Page_Mods(QWidget):
         success = update_mod_details(mod_id, update_data)
         
         if success:
-            logging.info(f"Mod ID {mod_id} erfolgreich aktualisiert.")
+            logging.info(tr_fmt(1656, mod_id=mod_id))  # Mod erfolgreich aktualisiert
             self.data_updated.emit()
             
             # Update the cached mod data in the model item so that it doesn't get overwritten with old data!
@@ -653,7 +653,7 @@ class Page_Mods(QWidget):
                     # Scrollposition wiederherstellen
                     v_scrollbar.setValue(scroll_pos)
         else:
-            logging.error(f"Fehler beim Speichern der Mod ID {mod_id} in der Datenbank.")
+            logging.error(tr_fmt(1657, mod_id=mod_id))  # Fehler beim Speichern der Mod in der DB
 
     def update_category_in_memory(self, mod_id: int, category_id: int, category_name: str):
         """Aktualisiert die Kategorie einer Mod im Speicher (Tabelle und Detail), ohne die Tabelle neu zu laden."""

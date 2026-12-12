@@ -9,6 +9,7 @@ from PySide6.QtWidgets import QWidget, QScrollArea, QSpacerItem, QSizePolicy
 from PySide6.QtCore import Qt, QPointF, Signal
 from PySide6.QtGui import QPainter, QPen, QColor, QMouseEvent
 from Structure.GUI.UI_Theme import get_theme_color
+from Structure.Language_Manager import tr, language_manager
 
 class LOH_Control_SectionResizeGrip(QWidget):
     """
@@ -38,7 +39,20 @@ class LOH_Control_SectionResizeGrip(QWidget):
 
         self.setFixedHeight(12)
         self.setCursor(Qt.CursorShape.SizeVerCursor)
-        self.setToolTip("Höhe per Maus ziehen anpassen · Doppelklick setzt auf Standard zurück")
+        self.retranslate_ui()
+        language_manager.language_changed.connect(self.retranslate_ui)
+        self.destroyed.connect(self._disconnect_language_signal)
+
+    def _disconnect_language_signal(self):
+        """Trennt das language_changed-Signal sauber beim Zerstören des Widgets."""
+        try:
+            language_manager.language_changed.disconnect(self.retranslate_ui)
+        except (RuntimeError, TypeError):
+            pass
+
+    def retranslate_ui(self, *_args):
+        """Aktualisiert den Tooltip des Ziehgriffs bei Start und Sprachwechsel."""
+        self.setToolTip(tr(1652))  # Tooltip Ziehgriff Höhe anpassen
 
     def _find_parent_scroll_area(self):
         curr = self.target_widget.parent()

@@ -12,6 +12,7 @@ import os
 import sqlite3
 from typing import Optional, Callable
 from Structure.Paths import DATABASE_FILE
+from Structure.Database.Database_Core import _tr_status, _tr_status_fmt
 
 
 def reset_database_tables(db_path: Optional[str] = None, log_signal: Optional[Callable[[str], None]] = None) -> bool:
@@ -37,10 +38,10 @@ def reset_database_tables(db_path: Optional[str] = None, log_signal: Optional[Ca
             print(msg)
 
     if not os.path.exists(target_path):
-        log(f"FEHLER: Datenbankdatei '{target_path}' nicht gefunden.")
+        log(_tr_status_fmt(1482, path=target_path))  # Datenbankdatei nicht gefunden
         return False
 
-    log(f"--- Datenbank-Tabellen-Reset gestartet für: {target_path} ---")
+    log(_tr_status_fmt(1483, path=target_path))  # Datenbank-Tabellen-Reset gestartet
     conn = None
     try:
         conn = sqlite3.connect(target_path)
@@ -79,22 +80,24 @@ def reset_database_tables(db_path: Optional[str] = None, log_signal: Optional[Ca
         for table in tables_to_clear:
             try:
                 cursor.execute(f"DELETE FROM {table};")
-                log(f"-> Tabelle '{table}' geleert.")
+                log(_tr_status_fmt(1484, table=table))  # Tabelle geleert
             except sqlite3.OperationalError:
                 # Tabelle existiert evtl. noch nicht im Schema
                 pass
 
-        # sqlite_sequence zurücksetzen (außer für Stammdaten)
-        # Hinweis: Components_System_Names hat kein AUTOINCREMENT und steht nicht in tables_to_clear (bleibt erhalten)
+        # sqlite_sequence zurücksetzen (außer für Stammdaten & Sprachtabellen)
         master_tables = [
             "Assessments", "Categories_LOH", "Platforms",
             "Mods_State", "Categories_Creations", "Classifier_Result_Types",
             "Mods_Updates_States", "LOH_Executions_States",
-            "Conflict_Solution_Types", "Mods_Category_LOOT"
+            "Conflict_Solution_Types", "Mods_Category_LOOT",
+            "LOH_Languages", "LOH_Languages_Nodes",
+            "LOH_Languages_Platform", "LOH_Languages_Markers",
+            "Components_System_Names",
         ]
         placeholders = ", ".join("?" for _ in master_tables)
         cursor.execute(f"DELETE FROM sqlite_sequence WHERE name NOT IN ({placeholders});", master_tables)
-        log("-> Autoincrement-Zähler für Bewegungstabellen zurückgesetzt.")
+        log(_tr_status(1485))  # Autoincrement-Zähler zurückgesetzt
 
         # Temporäre Klassifizierungs- und Ergebnistabellen löschen/leeren
         cursor.execute("DROP VIEW IF EXISTS View_LoadOrder_Sorter_Results;")
@@ -105,22 +108,22 @@ def reset_database_tables(db_path: Optional[str] = None, log_signal: Optional[Ca
         except sqlite3.OperationalError:
             pass
         cursor.execute("DROP TABLE IF EXISTS Components_References_Matrix;")
-        log("-> Temporäre Klassifizierungs- und Ergebnistabellen bereinigt.")
+        log(_tr_status(1486))  # Temporäre Tabellen bereinigt
 
         # PRAGMA foreign_keys wieder aktivieren
         cursor.execute("PRAGMA foreign_keys = ON;")
         conn.commit()
-        log("-> Alle Tabellenänderungen erfolgreich committet.")
+        log(_tr_status(1487))  # Alle Tabellenänderungen committet
 
         # VACUUM ausführen, um Festplattenplatz freizugeben und Datei zu komprimieren
-        log("-> Führe VACUUM zur physischen Reorganisation und Verkleinerung durch...")
+        log(_tr_status(1488))  # Starte VACUUM
         cursor.execute("VACUUM;")
-        log("-> VACUUM erfolgreich abgeschlossen.")
+        log(_tr_status(1489))  # VACUUM abgeschlossen
 
-        log("--- Datenbank-Tabellen-Reset erfolgreich beendet ---")
+        log(_tr_status(1490))  # Datenbank-Tabellen-Reset erfolgreich beendet
         return True
     except sqlite3.Error as e:
-        log(f"FEHLER beim Tabellen-Reset: {str(e)}")
+        log(_tr_status_fmt(1491, err=str(e)))  # Fehler beim Tabellen-Reset
         if conn:
             conn.rollback()
         return False

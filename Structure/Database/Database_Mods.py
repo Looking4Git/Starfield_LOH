@@ -14,6 +14,7 @@ from Structure.Database.Database_Core import (
     get_db_connection,
     db_connection,
     db_cursor,
+    _tr_status_fmt,
 )
 
 __all__ = [
@@ -95,7 +96,7 @@ def get_mods_by_state(state_id: int) -> list[dict]:
         cursor.execute(query, {"State_ID": state_id, "lang_code": lang_code})
         return [dict(row) for row in cursor.fetchall()]
     except sqlite3.Error as e:
-        logging.error(f"Fehler beim Abrufen der Mods für State ID {state_id}: {e}")
+        logging.error(_tr_status_fmt(1459, state_id=state_id, err=e))  # Fehler beim Abrufen der Mods für State ID
         return []
     finally:
         if conn:
@@ -210,7 +211,7 @@ def get_mods_for_update_view(mode: str = "updates") -> list[dict]:
         cursor.execute(query, (lang_code,))
         return [dict(row) for row in cursor.fetchall()]
     except sqlite3.Error as e:
-        logging.error(f"Fehler beim Abrufen der Mods für Modus '{mode_clean}': {e}")
+        logging.error(_tr_status_fmt(1460, mode=mode_clean, err=e))  # Fehler beim Abrufen der Mods für Modus
         return []
     finally:
         if conn:
@@ -244,7 +245,7 @@ def get_mod_image(mod_id: int) -> bytes | None:
                         return f.read()
         return None
     except sqlite3.Error as e:
-        logging.error(f"Fehler bei get_mod_image (ID {mod_id}): {e}")
+        logging.error(_tr_status_fmt(1465, func="get_mod_image", mod_id=mod_id, err=e))  # Fehler bei get_mod_image
         return None
     finally:
         if conn:
@@ -274,7 +275,7 @@ def save_mod_image_file(mod_id: int, image_bytes: bytes) -> str | None:
             f.write(image_bytes)
         return filename
     except Exception as e:
-        logging.error(f"Fehler beim Speichern des Bildes auf Festplatte (ID {mod_id}): {e}")
+        logging.error(_tr_status_fmt(1461, mod_id=mod_id, err=e))  # Fehler beim Speichern des Bildes auf Festplatte
         return None
 
 
@@ -282,7 +283,7 @@ def get_lookup_data(table_name: str, order_by: str = "ID") -> list[dict]:
     """Generische Funktion zum Laden von Lookups (Plattformen, Kategorien, etc.)."""
     allowed_tables = ["Platforms", "Categories_LOH", "Assessments", "Mods_State"]
     if table_name not in allowed_tables:
-        logging.error(f"Tabelle {table_name} für Lookup nicht freigegeben.")
+        logging.error(_tr_status_fmt(1462, table_name=table_name))  # Tabelle für Lookup nicht freigegeben
         return []
         
     # Erlaubte Spalten für order_by absichern (Schutz gegen SQL-Injection)
@@ -294,7 +295,7 @@ def get_lookup_data(table_name: str, order_by: str = "ID") -> list[dict]:
         if col in ("Name", "Category", "Sorting", "Assessment", "State"):
             safe_order_by = "Position ASC" if table_name == "Categories_LOH" else "ID ASC"
         else:
-            logging.warning(f"Ungültiges order_by '{order_by}' für Lookup {table_name}, nutze Standard 'ID'.")
+            logging.warning(_tr_status_fmt(1463, order_by=order_by, table_name=table_name))  # Ungültiges order_by für Lookup
             safe_order_by = "ID ASC"
     else:
         safe_order_by = f"{col} {direction}"
@@ -313,7 +314,7 @@ def get_lookup_data(table_name: str, order_by: str = "ID") -> list[dict]:
                     r["Description"] = trans_text
             return rows
     except sqlite3.Error as e:
-        logging.error(f"Fehler beim Laden von Lookup {table_name}: {e}")
+        logging.error(_tr_status_fmt(1464, table_name=table_name, err=e))  # Fehler beim Laden von Lookup
         return []
 
 
@@ -348,7 +349,7 @@ def update_mod_details(mod_id: int, update_data: dict) -> bool:
             cursor.execute(query, update_data)
             return True
     except sqlite3.Error as e:
-        logging.error(f"Fehler beim Update von Mod ID {mod_id}: {e}")
+        logging.error(_tr_status_fmt(1465, func="update_mod_details", mod_id=mod_id, err=e))  # Fehler bei update_mod_details
         return False
 
 
@@ -371,7 +372,7 @@ def check_component_exists(filename: str) -> dict | None:
                 return dict(row)
             return None
     except sqlite3.Error as e:
-        logging.error(f"Fehler bei check_component_exists für {filename}: {e}")
+        logging.error(_tr_status_fmt(1466, func="check_component_exists", filename=filename, err=e))  # Fehler bei check_component_exists
         return None
 
 
@@ -386,7 +387,7 @@ def get_mod_by_id(mod_id: int) -> dict | None:
                 return dict(row)
             return None
     except sqlite3.Error as e:
-        logging.error(f"Fehler bei get_mod_by_id für {mod_id}: {e}")
+        logging.error(_tr_status_fmt(1465, func="get_mod_by_id", mod_id=mod_id, err=e))  # Fehler bei get_mod_by_id
         return None
 
 
@@ -404,7 +405,7 @@ def get_components_by_mod_id(mod_id: int) -> list[str]:
             rows = cursor.fetchall()
             return [row["File"] for row in rows]
     except sqlite3.Error as e:
-        logging.error(f"Fehler bei get_components_by_mod_id für Mod_ID {mod_id}: {e}")
+        logging.error(_tr_status_fmt(1465, func="get_components_by_mod_id", mod_id=mod_id, err=e))  # Fehler bei get_components_by_mod_id
         return []
 
 
@@ -424,7 +425,7 @@ def get_masterfiles_by_mod_id(mod_id: int) -> list[str]:
             rows = cursor.fetchall()
             return [row["File"] for row in rows]
     except sqlite3.Error as e:
-        logging.error(f"Fehler bei get_masterfiles_by_mod_id für Mod_ID {mod_id}: {e}")
+        logging.error(_tr_status_fmt(1465, func="get_masterfiles_by_mod_id", mod_id=mod_id, err=e))  # Fehler bei get_masterfiles_by_mod_id
         return []
 
 
@@ -443,7 +444,7 @@ def get_component_details_for_ui(mod_id: int) -> list[dict]:
         cursor.execute(query, {"mod_id": mod_id})
         return [dict(row) for row in cursor.fetchall()]
     except sqlite3.Error as e:
-        logging.error(f"Fehler bei get_component_details_for_ui für Mod_ID {mod_id}: {e}")
+        logging.error(_tr_status_fmt(1465, func="get_component_details_for_ui", mod_id=mod_id, err=e))  # Fehler bei get_component_details_for_ui
         return []
     finally:
         if conn:
@@ -471,7 +472,7 @@ def get_creation_categories_for_ui(mod_id: int) -> list[dict]:
         cursor.execute(query, {"mod_id": mod_id, "lang_code": lang_code})
         return [dict(row) for row in cursor.fetchall()]
     except sqlite3.Error as e:
-        logging.error(f"Fehler bei get_creation_categories_for_ui für Mod_ID {mod_id}: {e}")
+        logging.error(_tr_status_fmt(1465, func="get_creation_categories_for_ui", mod_id=mod_id, err=e))  # Fehler bei get_creation_categories_for_ui
         return []
     finally:
         if conn:
@@ -494,7 +495,7 @@ def get_mod_requirements_for_ui(mod_id: int) -> list[dict]:
         cursor.execute(query, {"mod_id": mod_id})
         return [dict(row) for row in cursor.fetchall()]
     except sqlite3.Error as e:
-        logging.error(f"Fehler bei get_mod_requirements_for_ui für Mod_ID {mod_id}: {e}")
+        logging.error(_tr_status_fmt(1465, func="get_mod_requirements_for_ui", mod_id=mod_id, err=e))  # Fehler bei get_mod_requirements_for_ui
         return []
     finally:
         if conn:
@@ -516,7 +517,7 @@ def get_mod_dependencies_for_ui(mod_id: int) -> list[dict]:
         cursor.execute(query, {"mod_id": mod_id})
         return [dict(row) for row in cursor.fetchall()]
     except sqlite3.Error as e:
-        logging.error(f"Fehler bei get_mod_dependencies_for_ui für Mod_ID {mod_id}: {e}")
+        logging.error(_tr_status_fmt(1465, func="get_mod_dependencies_for_ui", mod_id=mod_id, err=e))  # Fehler bei get_mod_dependencies_for_ui
         return []
     finally:
         if conn:
@@ -587,7 +588,7 @@ def get_mod_conflicts_for_ui(mod_id: int) -> dict[int, str]:
 
         return result
     except sqlite3.Error as e:
-        logging.error(f"Fehler bei get_mod_conflicts_for_ui für Mod_ID {mod_id}: {e}")
+        logging.error(_tr_status_fmt(1465, func="get_mod_conflicts_for_ui", mod_id=mod_id, err=e))  # Fehler bei get_mod_conflicts_for_ui
         return {}
     finally:
         if conn:
@@ -625,7 +626,7 @@ def get_mod_conflict_avoidance_for_ui(mod_id: int) -> tuple[set[int], set[int]]:
                 dep_ids.add(int(dep_m))
         return req_ids, dep_ids
     except sqlite3.Error as e:
-        logging.error(f"Fehler bei get_mod_conflict_avoidance_for_ui für Mod_ID {mod_id}: {e}")
+        logging.error(_tr_status_fmt(1465, func="get_mod_conflict_avoidance_for_ui", mod_id=mod_id, err=e))  # Fehler bei get_mod_conflict_avoidance_for_ui
         return set(), set()
     finally:
         if conn:
@@ -650,7 +651,7 @@ def delete_mod_requirement(mod_id: int, required_mod_name: str) -> bool:
         conn.commit()
         return True
     except sqlite3.Error as e:
-        logging.error(f"Fehler bei delete_mod_requirement für Mod_ID {mod_id} und Req {required_mod_name}: {e}")
+        logging.error(_tr_status_fmt(1467, mod_id=mod_id, req_name=required_mod_name, err=e))  # Fehler bei delete_mod_requirement
         return False
     finally:
         if conn:
@@ -677,7 +678,7 @@ def get_installed_mods_with_components() -> list[dict]:
         cursor.execute(query)
         return [dict(row) for row in cursor.fetchall()]
     except sqlite3.Error as e:
-        logging.error(f"Fehler bei get_installed_mods_with_components: {e}")
+        logging.error(_tr_status_fmt(1468, func="get_installed_mods_with_components", err=e))  # Fehler bei get_installed_mods_with_components
         return []
     finally:
         if conn:
@@ -695,7 +696,7 @@ def add_mod_requirement(mod_id: int, requirement_mod_id: int) -> bool:
         conn.commit()
         return True
     except sqlite3.Error as e:
-        logging.error(f"Fehler bei add_mod_requirement: {e}")
+        logging.error(_tr_status_fmt(1468, func="add_mod_requirement", err=e))  # Fehler bei add_mod_requirement
         return False
     finally:
         if conn:
@@ -731,7 +732,7 @@ def ensure_component_registered(filename: str) -> int:
     except sqlite3.Error as e:
         if conn:
             conn.rollback()
-        logging.error(f"Fehler bei ensure_component_registered für {filename}: {e}")
+        logging.error(_tr_status_fmt(1466, func="ensure_component_registered", filename=filename, err=e))  # Fehler bei ensure_component_registered
         return -1
     finally:
         if conn:
@@ -754,7 +755,7 @@ def update_mod_category_and_note(mod_id: int, category_id: int, note: str) -> bo
         conn.commit()
         return True
     except sqlite3.Error as e:
-        logging.error(f"Fehler beim Update von Kategorie/Notiz für Mod ID {mod_id}: {e}")
+        logging.error(_tr_status_fmt(1469, field="Category_LOH / Note", mod_id=mod_id, err=e))  # Fehler beim Aktualisieren von Kategorie/Notiz
         return False
     finally:
         if conn:
@@ -776,7 +777,7 @@ def update_mod_category(mod_id: int, category_id: int | None) -> bool:
         conn.commit()
         return True
     except sqlite3.Error as e:
-        logging.error(f"Fehler beim Update von Category_LOH für Mod ID {mod_id}: {e}")
+        logging.error(_tr_status_fmt(1469, field="Category_LOH", mod_id=mod_id, err=e))  # Fehler beim Aktualisieren von Category_LOH
         return False
     finally:
         if conn:
@@ -798,7 +799,7 @@ def update_mod_note(mod_id: int, note: str) -> bool:
         conn.commit()
         return True
     except sqlite3.Error as e:
-        logging.error(f"Fehler beim Update von Note für Mod ID {mod_id}: {e}")
+        logging.error(_tr_status_fmt(1469, field="Note", mod_id=mod_id, err=e))  # Fehler beim Aktualisieren von Note
         return False
     finally:
         if conn:
@@ -816,7 +817,7 @@ def update_mod_nexus_id(mod_id: int, nexus_id: int | None) -> bool:
         conn.commit()
         return True
     except sqlite3.Error as e:
-        logging.error(f"Fehler beim Update von ID_Nexus für Mod ID {mod_id}: {e}")
+        logging.error(_tr_status_fmt(1469, field="ID_Nexus", mod_id=mod_id, err=e))  # Fehler beim Aktualisieren von ID_Nexus
         return False
     finally:
         if conn:
@@ -868,7 +869,7 @@ def get_mod_category_stats(mod_id: int) -> dict:
             return {}
         return dict(row)
     except sqlite3.Error as e:
-        logging.error(f"Fehler beim Abrufen der Kategorie-Statistiken für Mod ID {mod_id}: {e}")
+        logging.error(_tr_status_fmt(1465, func="get_mod_category_stats", mod_id=mod_id, err=e))  # Fehler bei get_mod_category_stats
         return {}
     finally:
         if conn:
@@ -890,7 +891,7 @@ def update_mod_classifier_category(mod_id: int, category_id: int | None) -> bool
         conn.commit()
         return True
     except sqlite3.Error as e:
-        logging.error(f"Fehler beim Update von Category_LOH_Classifier für Mod ID {mod_id}: {e}")
+        logging.error(_tr_status_fmt(1469, field="Category_LOH_Classifier", mod_id=mod_id, err=e))  # Fehler beim Aktualisieren von Category_LOH_Classifier
         return False
     finally:
         if conn:
@@ -918,7 +919,7 @@ def apply_all_classifier_categories() -> int:
     except sqlite3.Error as e:
         if conn:
             conn.rollback()
-        logging.error(f"Fehler bei apply_all_classifier_categories: {e}")
+        logging.error(_tr_status_fmt(1468, func="apply_all_classifier_categories", err=e))  # Fehler bei apply_all_classifier_categories
         return -1
     finally:
         if conn:
@@ -936,7 +937,7 @@ def has_classifier_categories() -> bool:
         cursor.execute("SELECT 1 FROM Mods WHERE State = 1 AND Category_LOH_Classifier IS NOT NULL LIMIT 1")
         return cursor.fetchone() is not None
     except sqlite3.Error as e:
-        logging.error(f"Fehler bei has_classifier_categories: {e}")
+        logging.error(_tr_status_fmt(1468, func="has_classifier_categories", err=e))  # Fehler bei has_classifier_categories
         return False
     finally:
         if conn:
@@ -1071,7 +1072,7 @@ def get_cascade_for_mod(mod_id: int, profile_id: int) -> dict:
             "dep_map": {k: list(v) for k, v in dep_map.items()}
         }
     except Exception as e:
-        logging.error(f"Fehler bei get_cascade_for_mod für Mod {mod_id}: {e}")
+        logging.error(_tr_status_fmt(1465, func="get_cascade_for_mod", mod_id=mod_id, err=e))  # Fehler bei get_cascade_for_mod
         return {
             "target_mod_id": mod_id,
             "target_mod_name": "",
@@ -1159,7 +1160,7 @@ def get_active_dependents_for_deactivation(mod_id: int, profile_id: int) -> list
 
         return active_dependents
     except Exception as e:
-        logging.error(f"Fehler bei get_active_dependents_for_deactivation für Mod {mod_id}: {e}")
+        logging.error(_tr_status_fmt(1465, func="get_active_dependents_for_deactivation", mod_id=mod_id, err=e))  # Fehler bei get_active_dependents_for_deactivation
         return []
     finally:
         if conn:
@@ -1258,7 +1259,7 @@ def get_cascade_for_deactivation(mod_id: int, profile_id: int) -> dict:
             "profile_mod_active": {k: any(it.get("Is_Active") == 1 for it in items) for k, items in profile_mods.items()}
         }
     except Exception as e:
-        logging.error(f"Fehler bei get_cascade_for_deactivation für Mod {mod_id}: {e}")
+        logging.error(_tr_status_fmt(1465, func="get_cascade_for_deactivation", mod_id=mod_id, err=e))  # Fehler bei get_cascade_for_deactivation
         return {
             "target_mod_id": mod_id,
             "target_mod_name": "",

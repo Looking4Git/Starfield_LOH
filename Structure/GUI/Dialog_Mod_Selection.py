@@ -10,7 +10,7 @@ from PySide6.QtGui import QIcon, QStandardItemModel, QStandardItem
 from Structure.Paths import APP_ROOT, GRAPHICS_DIR, SETTINGS_FILE
 from Structure.Database import get_installed_mods_with_components, get_db_connection
 from Structure.GUI.UI_Theme import setup_starfield_theme, set_dark_title_bar, get_starfield_stylesheet
-from Structure.Language_Manager import tr
+from Structure.Language_Manager import tr, tr_fmt
 
 class ModFilterProxyModel(QSortFilterProxyModel):
     """Proxy-Model für Live-Volltextsuche über Mod-Name und Masterfile sowie optionale Konflikt-Filterung."""
@@ -247,7 +247,7 @@ class ModSelectionDialog(QDialog):
                 if r_id is not None:
                     req_ids.add(int(r_id))
         except Exception as e:
-            logging.error(f"Fehler beim Laden bestehender Voraussetzungen für Mod {mod_id}: {e}")
+            logging.error(tr_fmt(1661, mod_id=mod_id, err=e))  # Fehler beim Laden bestehender Voraussetzungen
         finally:
             if conn:
                 conn.close()
@@ -274,7 +274,7 @@ class ModSelectionDialog(QDialog):
                 if c_id is not None:
                     conflict_ids.add(int(c_id))
         except Exception as e:
-            logging.error(f"Fehler beim Laden der Konflikt-Mod-IDs für Mod {mod_id}: {e}")
+            logging.error(tr_fmt(1662, mod_id=mod_id, err=e))  # Fehler beim Laden der Konflikt-Mod-IDs
         finally:
             if conn:
                 conn.close()

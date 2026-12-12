@@ -13,7 +13,7 @@ from Structure.Database import (
     get_lookup_data,
 )
 from Structure.Controls import LOH_Control_EmbeddedScrollTree
-from Structure.Language_Manager import get_language_manager, tr
+from Structure.Language_Manager import get_language_manager, tr, tr_fmt
 
 
 class Section_Mod_Statistics_Category(QWidget):
@@ -76,7 +76,7 @@ class Section_Mod_Statistics_Category(QWidget):
             for row in get_lookup_data("Categories_LOH", order_by="Position"):
                 self.cmb_category.addItem(str(row["Name"]), row["ID"])
         except Exception as e:
-            logging.error(f"Fehler beim Laden der Kategorien in Section_Mod_Statistics_Category: {e}")
+            logging.error(tr_fmt(1663, err=e))  # Fehler beim Laden der Kategorien
         self.cmb_category.setCurrentIndex(-1)
         self.cmb_category.blockSignals(False)
 
@@ -144,10 +144,10 @@ class Section_Mod_Statistics_Category(QWidget):
         
         success = update_mod_category(self.current_mod_id, new_cat_id)
         if success:
-            logging.info(f"Kategorie für Mod ID {self.current_mod_id} direkt aktualisiert: {new_cat_name} (ID: {new_cat_id})")
+            logging.info(tr_fmt(1664, mod_id=self.current_mod_id, cat_name=new_cat_name, cat_id=new_cat_id))  # Kategorie für Mod direkt aktualisiert
             self.category_changed.emit(self.current_mod_id, new_cat_id, new_cat_name)
         else:
-            logging.error(f"Fehler beim Speichern der neuen Kategorie für Mod ID {self.current_mod_id}")
+            logging.error(tr_fmt(1665, mod_id=self.current_mod_id))  # Fehler beim Speichern der neuen Kategorie
 
     def clear(self):
         """Leert alle Felder."""

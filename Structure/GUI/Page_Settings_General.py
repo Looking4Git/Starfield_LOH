@@ -75,17 +75,17 @@ class NexusKeyValidatorWorker(QThread):
                 return
 
             if res.get("valid"):
-                user_name = res.get("user_name", "Unbekannt")
+                user_name = res.get("user_name", tr(1641))  # Fallback Unbekannt
                 daily_rem = res.get("daily_remaining", 0)
                 daily_lim = res.get("daily_limit", 0)
                 self.status_signal.emit(
-                    tr_fmt(322, user=user_name, remaining=daily_rem, limit=daily_lim),
+                    tr_fmt(322, user=user_name, remaining=daily_rem, limit=daily_lim),  # Erfolgsmeldung API-Key gültig
                     "status_success"
                 )
                 self.finished_result.emit(res)
                 return
 
-            msg = res.get("message", "API-Key ungültig")
+            msg = res.get("message", tr(1642))  # Fallback API-Key ungültig
             last_error_msg = msg
 
             # Sofortiger Abbruch ohne Retries bei Authentifizierungs- oder Kontingentfehlern
@@ -790,9 +790,9 @@ class Page_Settings_General(QWidget):
             env_ready, reason = get_game_environment_status()
             main_log = logging.getLogger("Starfield_LOH")
             if env_ready:
-                main_log.info("System reautorisiert: Primärsystem=Ja, Spielumgebung=Bereit. Alle Funktionen freigegeben.")
+                main_log.info(tr(1643))  # Log System reautorisiert bereit
             else:
-                main_log.warning(f"System reautorisiert: Primärsystem=Ja, Spielumgebung=Nicht bereit ({reason}). Spielfunktionen bleiben gesperrt.")
+                main_log.warning(tr_fmt(1644, reason=reason))  # Log System reautorisiert nicht bereit
 
             info = QMessageBox(self)
             info.setWindowTitle(tr(327))
@@ -820,9 +820,9 @@ class Page_Settings_General(QWidget):
         env_ready, reason = get_game_environment_status()
         main_log = logging.getLogger("Starfield_LOH")
         if env_ready:
-            main_log.info(f"Spieleverzeichnis geändert auf '{new_path}': Spielumgebung=Bereit.")
+            main_log.info(tr_fmt(1645, path=new_path))  # Log Spieleverzeichnis geändert bereit
         else:
-            main_log.warning(f"Spieleverzeichnis geändert auf '{new_path}': Spielumgebung=Nicht bereit ({reason}).")
+            main_log.warning(tr_fmt(1646, path=new_path, reason=reason))  # Log Spieleverzeichnis geändert nicht bereit
         self.data_updated.emit()
 
     def browse_directory(self):
@@ -847,9 +847,9 @@ class Page_Settings_General(QWidget):
             env_ready, reason = get_game_environment_status()
             main_log = logging.getLogger("Starfield_LOH")
             if env_ready:
-                main_log.info(f"Spieleverzeichnis geändert auf '{normalized_dir}': Spielumgebung=Bereit.")
+                main_log.info(tr_fmt(1645, path=normalized_dir))  # Log Spieleverzeichnis per Dialog geändert bereit
             else:
-                main_log.warning(f"Spieleverzeichnis geändert auf '{normalized_dir}': Spielumgebung=Nicht bereit ({reason}).")
+                main_log.warning(tr_fmt(1646, path=normalized_dir, reason=reason))  # Log Spieleverzeichnis per Dialog geändert nicht bereit
             self.data_updated.emit()
 
     def update_data_status_display(self, path: str):
@@ -956,9 +956,9 @@ class Page_Settings_General(QWidget):
                 env_ready, reason = get_game_environment_status()
                 main_log = logging.getLogger("Starfield_LOH")
                 if env_ready:
-                    main_log.info(f"Datenverzeichnis geändert auf '{storable}': Spielumgebung=Bereit.")
+                    main_log.info(tr_fmt(1647, path=storable))  # Log Datenverzeichnis geändert bereit
                 else:
-                    main_log.warning(f"Datenverzeichnis geändert auf '{storable}': Spielumgebung=Nicht bereit ({reason}).")
+                    main_log.warning(tr_fmt(1648, path=storable, reason=reason))  # Log Datenverzeichnis geändert nicht bereit
                 info = QMessageBox(self)
                 info.setWindowTitle(tr(336))
                 info.setText(msg)
@@ -1048,7 +1048,7 @@ class Page_Settings_General(QWidget):
                 with open(SETTINGS_FILE, "w", encoding="utf-8") as f:
                     json.dump(cfg, f, indent=2)
             except Exception as e:
-                print(f"Fehler beim Zurücksetzen der Settings: {e}")
+                print(tr_fmt(1649, err=e))  # Fehler beim Zurücksetzen der Settings
 
             # 3. Pfadanzeige und Checkboxen auf Seite aktualisieren
             def_settings = cfg.get("settings", {})
@@ -1095,5 +1095,8 @@ class Page_Settings_General(QWidget):
             invalidate_environment_cache()
             env_ready, reason = get_game_environment_status()
             main_log = logging.getLogger("Starfield_LOH")
-            main_log.info(f"System zurückgesetzt: Spielumgebung={'Bereit' if env_ready else f'Nicht bereit ({reason})'}.")
+            if env_ready:
+                main_log.info(tr(1650))  # Log System zurückgesetzt bereit
+            else:
+                main_log.info(tr_fmt(1651, reason=reason))  # Log System zurückgesetzt nicht bereit
             self.data_updated.emit()

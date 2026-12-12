@@ -668,6 +668,10 @@ if __name__ == "__main__":
 
     setup_main_logging()
     logging.info(tr_status(545))  # Starfield Load Order Helper gestartet
+    lang_mgr = get_language_manager()
+    logging.info(
+        tr_status_fmt(1669, lang_name=lang_mgr.get_language_display_name(), lang_code=lang_mgr.active_code, fallback_code=lang_mgr.primary_fallback_code, gui_count=lang_mgr.gui.size(), status_count=lang_mgr.status.size())  # Aktive Sprache beim Start initialisiert
+    )
 
     setup_global_ui_scale()
 

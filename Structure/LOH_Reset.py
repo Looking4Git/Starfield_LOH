@@ -7,6 +7,7 @@ anschließend den lokalen Mod-Bilderordner (MOD_IMAGES_DIR).
 import os
 from Structure.Paths import MOD_IMAGES_DIR, BACKUPS_DIR, LOGS_DIR
 from Structure.Database.LOH_Database_Reset import reset_database_tables
+from Structure.Language_Manager import tr_status, tr_status_fmt
 
 
 def reset_project_data(log_signal=None) -> bool:
@@ -25,17 +26,17 @@ def reset_project_data(log_signal=None) -> bool:
         else:
             print(msg)
 
-    log("=== Starfield LOH Gesamt-Reset gestartet ===")
+    log(tr_status(1492))  # Starfield LOH Gesamt-Reset gestartet
 
     # 1. Datenbanktabellen zurücksetzen
     db_ok = reset_database_tables(log_signal=log_signal)
     if not db_ok:
-        log("ABBRUCH: Fehler beim Zurücksetzen der Datenbank.")
+        log(tr_status(1493))  # Abbruch wegen Datenbank-Reset-Fehler
         return False
 
     # 2. Mod-Bilder Verzeichnis leeren
     if os.path.exists(MOD_IMAGES_DIR):
-        log(f"-> Bereinige Mod-Bilder in '{MOD_IMAGES_DIR}'...")
+        log(tr_status_fmt(1494, path=MOD_IMAGES_DIR))  # Bereinigung Mod-Bilder gestartet
         cleaned_count = 0
         for filename in os.listdir(MOD_IMAGES_DIR):
             if filename == ".gitkeep":
@@ -46,12 +47,12 @@ def reset_project_data(log_signal=None) -> bool:
                     os.unlink(file_path)
                     cleaned_count += 1
             except Exception as img_e:
-                log(f"WARNUNG: Datei '{filename}' konnte nicht gelöscht werden: {img_e}")
-        log(f"-> Verzeichnis '{MOD_IMAGES_DIR}' geleert ({cleaned_count} Dateien entfernt).")
+                log(tr_status_fmt(1495, filename=filename, err=img_e))  # Warnung Datei konnte nicht gelöscht werden
+        log(tr_status_fmt(1496, path=MOD_IMAGES_DIR, count=cleaned_count))  # Bereinigung Mod-Bilder abgeschlossen
 
     # 3. Backup-Verzeichnisse leeren (Dateien & temporäre Unterordner entfernen, .gitkeep behalten)
     if os.path.exists(BACKUPS_DIR):
-        log(f"-> Bereinige Backups in '{BACKUPS_DIR}'...")
+        log(tr_status_fmt(1497, path=BACKUPS_DIR))  # Bereinigung Backups gestartet
         cleaned_backup_files = 0
         cleaned_backup_dirs = 0
         for root, dirs, files in os.walk(BACKUPS_DIR, topdown=False):
@@ -63,7 +64,7 @@ def reset_project_data(log_signal=None) -> bool:
                     os.unlink(file_path)
                     cleaned_backup_files += 1
                 except Exception as e:
-                    log(f"WARNUNG: Backup-Datei '{file_path}' konnte nicht gelöscht werden: {e}")
+                    log(tr_status_fmt(1498, path=file_path, err=e))  # Warnung Backup-Datei konnte nicht gelöscht werden
             for d in dirs:
                 dir_path = os.path.join(root, d)
                 try:
@@ -72,11 +73,11 @@ def reset_project_data(log_signal=None) -> bool:
                         cleaned_backup_dirs += 1
                 except Exception as e:
                     pass
-        log(f"-> Backup-Verzeichnisse geleert ({cleaned_backup_files} Dateien und {cleaned_backup_dirs} Zeitstempel-Ordner entfernt).")
+        log(tr_status_fmt(1499, files=cleaned_backup_files, dirs=cleaned_backup_dirs))  # Bereinigung Backups abgeschlossen
 
     # 4. Log-Dateien leeren / bereinigen (Dateien entfernen bzw. bei offenen File-Handles leeren, .gitkeep behalten)
     if os.path.exists(LOGS_DIR):
-        log(f"-> Bereinige Log-Dateien in '{LOGS_DIR}'...")
+        log(tr_status_fmt(1500, path=LOGS_DIR))  # Bereinigung Log-Dateien gestartet
         cleaned_logs = 0
         for fname in os.listdir(LOGS_DIR):
             if fname == ".gitkeep":
@@ -93,10 +94,10 @@ def reset_project_data(log_signal=None) -> bool:
                             pass
                         cleaned_logs += 1
                     except Exception as log_e:
-                        log(f"WARNUNG: Logdatei '{fname}' konnte nicht zurückgesetzt werden: {log_e}")
-        log(f"-> Verzeichnis '{LOGS_DIR}' bereinigt ({cleaned_logs} Logdateien geleert/entfernt).")
+                        log(tr_status_fmt(1501, filename=fname, err=log_e))  # Warnung Logdatei konnte nicht zurückgesetzt werden
+        log(tr_status_fmt(1502, path=LOGS_DIR, count=cleaned_logs))  # Bereinigung Log-Dateien abgeschlossen
 
-    log("=== Starfield LOH Gesamt-Reset erfolgreich abgeschlossen ===")
+    log(tr_status(1503))  # Starfield LOH Gesamt-Reset erfolgreich abgeschlossen
     return True
 
 

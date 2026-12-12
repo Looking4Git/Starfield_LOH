@@ -6,10 +6,13 @@ from PySide6.QtCore import Qt
 from PySide6.QtGui import QIcon
 from Structure.Paths import GRAPHICS_DIR
 from Structure.GUI.UI_Theme import setup_starfield_theme, set_dark_title_bar, get_starfield_stylesheet
+from Structure.Language_Manager import tr
 
 class ProfileDialog(QDialog):
-    def __init__(self, parent=None, title_text="Neues Profil", name_val="", desc_val=""):
+    def __init__(self, parent=None, title_text=None, name_val="", desc_val=""):
         super().__init__(parent)
+        if title_text is None:
+            title_text = tr(1586)  # Standardtitel Neues Profil
         self.setObjectName("Dialog_Profil")
         self.setWindowTitle(title_text)
         self.setWindowFlags(Qt.WindowType.Dialog | Qt.WindowType.WindowTitleHint | Qt.WindowType.WindowSystemMenuHint | Qt.WindowType.WindowCloseButtonHint)
@@ -43,13 +46,13 @@ class ProfileDialog(QDialog):
         self.form_layout.setHorizontalSpacing(5)
         self.form_layout.setVerticalSpacing(5)
         
-        self.lbl_name = QLabel("Name:")
+        self.lbl_name = QLabel(tr(1587))  # Feldlabel Profilname
         self.inp_name = QLineEdit()
         self.inp_name.setText(name_val)
         self.form_layout.setWidget(0, QFormLayout.ItemRole.LabelRole, self.lbl_name)
         self.form_layout.setWidget(0, QFormLayout.ItemRole.FieldRole, self.inp_name)
 
-        self.lbl_desc = QLabel("Beschreibung:")
+        self.lbl_desc = QLabel(tr(1588))  # Feldlabel Profilbeschreibung
         self.lbl_desc.setAlignment(Qt.AlignmentFlag.AlignLeading | Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignTop)
         
         self.inp_desc = QTextEdit()
@@ -71,7 +74,7 @@ class ProfileDialog(QDialog):
         self.btn_layout.addItem(self.spacer)
 
         # Abbrechen Button mit Icon (gemäß Standard links von Speichern)
-        self.btn_cancel = QPushButton("Abbrechen")
+        self.btn_cancel = QPushButton(tr(1589))  # Schaltfläche Abbrechen
         icon_discard_path = os.path.join(GRAPHICS_DIR, "Icon_Discard.svg")
         if os.path.exists(icon_discard_path):
             self.btn_cancel.setIcon(QIcon(icon_discard_path))
@@ -79,7 +82,7 @@ class ProfileDialog(QDialog):
         self.btn_layout.addWidget(self.btn_cancel)
 
         # Speichern Button mit Icon
-        self.btn_save = QPushButton("Speichern")
+        self.btn_save = QPushButton(tr(1590))  # Schaltfläche Speichern
         icon_save_path = os.path.join(GRAPHICS_DIR, "Icon_Save.svg")
         if os.path.exists(icon_save_path):
             self.btn_save.setIcon(QIcon(icon_save_path))

@@ -8,6 +8,7 @@ from PySide6.QtGui import QIcon
 
 from Structure.Database import check_sorter_prerequisites, apply_all_classifier_categories
 from Structure.GUI.UI_Theme import set_dark_title_bar
+from Structure.Language_Manager import tr
 from Structure.Paths import GRAPHICS_DIR
 
 
@@ -16,11 +17,11 @@ def _show_custom_message_box(
     title: str,
     text: str,
     icon: QMessageBox.Icon,
-    buttons: list[tuple[str, QMessageBox.ButtonRole]]
+    buttons: list[tuple[str, str, QMessageBox.ButtonRole]]
 ) -> str | None:
     """
-    Zeigt eine angepasste QMessageBox mit dunkler Titelleiste und deutschen Schaltflächen an.
-    Gibt die Beschriftung der geklickten Schaltfläche zurück.
+    Zeigt eine angepasste QMessageBox mit dunkler Titelleiste und lokalisierten Schaltflächen an.
+    Gibt den sprachneutralen Action-Key der geklickten Schaltfläche zurück.
     """
     msg_box = QMessageBox(parent)
     msg_box.setWindowTitle(title)
@@ -38,9 +39,9 @@ def _show_custom_message_box(
 
     btn_map = {}
     default_btn = None
-    for label, role in buttons:
+    for action_key, label, role in buttons:
         btn = msg_box.addButton(label, role)
-        btn_map[btn] = label
+        btn_map[btn] = action_key
         if role in (QMessageBox.ButtonRole.RejectRole, QMessageBox.ButtonRole.NoRole):
             default_btn = btn
 
@@ -77,10 +78,10 @@ def check_and_confirm_sorter_start(parent: QWidget | None = None) -> bool:
     if installed_count == 0:
         _show_custom_message_box(
             parent,
-            "Keine aktiven Mods",
-            "Es sind keine aktiven Mods installiert. Eine Sortierung kann nicht durchgeführt werden.",
+            tr(1551),  # Titel Keine aktiven Mods
+            tr(1552),  # Hinweis keine aktiven Mods installiert
             QMessageBox.Icon.Information,
-            [("OK", QMessageBox.ButtonRole.AcceptRole)]
+            [("ok", "OK", QMessageBox.ButtonRole.AcceptRole)]
         )
         return False
 
@@ -90,22 +91,18 @@ def check_and_confirm_sorter_start(parent: QWidget | None = None) -> bool:
     if unassigned_loh > 0:
         # Fall 1a: Kategorisierer ist vollständig und aktuell
         if unassigned_classifier == 0 and not has_newer_mods:
-            text = (
-                "Es müssen alle Kategorien zugeordnet sein. Sollen die ermittelten "
-                "Kategorien aus dem Kategorisierer übernommen werden?\n\n"
-                "Bereits manuell zugewiesene Kategorien werden dabei überschrieben."
-            )
+            text = tr(1554)  # Rückfrage Kategorien aus Kategorisierer übernehmen
             choice = _show_custom_message_box(
                 parent,
-                "Kategorien unvollständig",
+                tr(1553),  # Titel Kategorien unvollständig
                 text,
                 QMessageBox.Icon.Question,
                 [
-                    ("Übernehmen", QMessageBox.ButtonRole.YesRole),
-                    ("Abbrechen", QMessageBox.ButtonRole.RejectRole)
+                    ("apply", tr(1555), QMessageBox.ButtonRole.YesRole),  # Schaltfläche Übernehmen
+                    ("cancel", tr(1556), QMessageBox.ButtonRole.RejectRole)  # Schaltfläche Abbrechen
                 ]
             )
-            if choice == "Übernehmen":
+            if choice == "apply":
                 updated = apply_all_classifier_categories()
                 if updated >= 0:
                     # Nach Übernahme ist alles synchronisiert -> Sorter darf starten
@@ -113,10 +110,10 @@ def check_and_confirm_sorter_start(parent: QWidget | None = None) -> bool:
                 else:
                     _show_custom_message_box(
                         parent,
-                        "Datenbankfehler",
-                        "Beim Übernehmen der Kategorisierer-Kategorien ist ein Fehler aufgetreten.",
+                        tr(1557),  # Titel Datenbankfehler
+                        tr(1558),  # Fehler beim Übernehmen der Kategorisierer-Kategorien
                         QMessageBox.Icon.Critical,
-                        [("OK", QMessageBox.ButtonRole.AcceptRole)]
+                        [("ok", "OK", QMessageBox.ButtonRole.AcceptRole)]
                     )
                     return False
             else:
@@ -124,28 +121,25 @@ def check_and_confirm_sorter_start(parent: QWidget | None = None) -> bool:
 
         # Fall 1b: Kategorisierer ist belegt, aber nicht aktuell
         elif unassigned_classifier == 0 and has_newer_mods:
-            text = "Es gibt neu installierte Mods. Sie sollten den Kategorisierer und die Konfliktanalyse ausführen."
+            text = tr(1560)  # Hinweis neu installierte Mods vor Sortierung prüfen
             _show_custom_message_box(
                 parent,
-                "Neu installierte Mods",
+                tr(1559),  # Titel Neu installierte Mods
                 text,
                 QMessageBox.Icon.Warning,
-                [("Abbrechen", QMessageBox.ButtonRole.RejectRole)]
+                [("cancel", tr(1556), QMessageBox.ButtonRole.RejectRole)]  # Schaltfläche Abbrechen
             )
             return False
 
         # Fall 1c: Kategorisierer ist ebenfalls unvollständig
         else:
-            text = (
-                "Es sind nicht allen Mods Kategorien zugewiesen und auch das Ergebnis "
-                "des Kategorisierers ist unvollständig. Bitte führen Sie zuerst den Kategorisierer aus."
-            )
+            text = tr(1561)  # Hinweis beide Kategoriequellen unvollständig
             _show_custom_message_box(
                 parent,
-                "Kategorien unvollständig",
+                tr(1553),  # Titel Kategorien unvollständig
                 text,
                 QMessageBox.Icon.Warning,
-                [("Abbrechen", QMessageBox.ButtonRole.RejectRole)]
+                [("cancel", tr(1556), QMessageBox.ButtonRole.RejectRole)]  # Schaltfläche Abbrechen
             )
             return False
 
@@ -153,58 +147,50 @@ def check_and_confirm_sorter_start(parent: QWidget | None = None) -> bool:
     # Prüfung 2: Alle Kategorien belegt, aber neuere Mods vorhanden
     # ---------------------------------------------------------
     if has_newer_mods:
-        text = (
-            "Sie haben neue Mods installiert, welche noch nicht durch den Kategorisierer "
-            "und / oder der Konflikanalyse überprüft wurden. Es wird empfohlen diese zuvor auszuführen.\n\n"
-            "Möchten Sie die Sortierung dennoch fortsetzen?"
-        )
+        text = tr(1562)  # Warnung neue Mods noch nicht geprüft
         choice = _show_custom_message_box(
             parent,
-            "Neu installierte Mods",
+            tr(1559),  # Titel Neu installierte Mods
             text,
             QMessageBox.Icon.Warning,
             [
-                ("Trotzdem fortfahren", QMessageBox.ButtonRole.AcceptRole),
-                ("Abbrechen", QMessageBox.ButtonRole.RejectRole)
+                ("continue", tr(1563), QMessageBox.ButtonRole.AcceptRole),  # Schaltfläche Trotzdem fortfahren
+                ("cancel", tr(1556), QMessageBox.ButtonRole.RejectRole)  # Schaltfläche Abbrechen
             ]
         )
-        if choice != "Trotzdem fortfahren":
+        if choice != "continue":
             return False
 
     # ---------------------------------------------------------
     # Prüfung 3: Abweichungen zwischen Category_LOH und Kategorisierer
     # ---------------------------------------------------------
     if diff_count > 0:
-        text = (
-            "Es gibt Abweichungen zwischen den zugewiesenen Kategorien und den Ergebnissen "
-            "des Kategorisierers. Möchten Sie die Ergebnisse des Kategorisierers übernehmen?\n\n"
-            "Bereits manuell zugewiesene Kategorien werden dabei überschrieben."
-        )
+        text = tr(1565)  # Rückfrage bei abweichenden Kategorien
         choice = _show_custom_message_box(
             parent,
-            "Abweichende Kategorien",
+            tr(1564),  # Titel Abweichende Kategorien
             text,
             QMessageBox.Icon.Question,
             [
-                ("Kategorisierer übernehmen", QMessageBox.ButtonRole.YesRole),
-                ("Bestehende beibehalten", QMessageBox.ButtonRole.NoRole),
-                ("Abbrechen", QMessageBox.ButtonRole.RejectRole)
+                ("apply_classifier", tr(1566), QMessageBox.ButtonRole.YesRole),  # Schaltfläche Kategorisierer übernehmen
+                ("keep_existing", tr(1567), QMessageBox.ButtonRole.NoRole),  # Schaltfläche Bestehende beibehalten
+                ("cancel", tr(1556), QMessageBox.ButtonRole.RejectRole)  # Schaltfläche Abbrechen
             ]
         )
-        if choice == "Kategorisierer übernehmen":
+        if choice == "apply_classifier":
             updated = apply_all_classifier_categories()
             if updated >= 0:
                 return True
             else:
                 _show_custom_message_box(
                     parent,
-                    "Datenbankfehler",
-                    "Beim Übernehmen der Kategorisierer-Kategorien ist ein Fehler aufgetreten.",
+                    tr(1557),  # Titel Datenbankfehler
+                    tr(1558),  # Fehler beim Übernehmen der Kategorisierer-Kategorien
                     QMessageBox.Icon.Critical,
-                    [("OK", QMessageBox.ButtonRole.AcceptRole)]
+                    [("ok", "OK", QMessageBox.ButtonRole.AcceptRole)]
                 )
                 return False
-        elif choice == "Bestehende beibehalten":
+        elif choice == "keep_existing":
             return True
         else:
             return False

@@ -246,7 +246,7 @@ class Section_Mod_Statistics_Conflicts(QWidget):
             cur.execute("SELECT name FROM sqlite_master WHERE type='table' AND name='Mods_Conflicts'")
             if not cur.fetchone():
                 if self.lbl_stats:
-                    self.lbl_stats.setText("Kollidierende Datensätze (Tabelle Mods_Conflicts fehlt)")
+                    self.lbl_stats.setText(tr(1653))  # Hinweis Tabelle Mods_Conflicts fehlt
                 return
 
             main_name = self._get_mod_name(cur, self.current_main_mod_id)

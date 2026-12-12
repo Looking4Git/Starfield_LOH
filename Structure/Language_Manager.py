@@ -31,6 +31,15 @@ STATUS_MODULES: tuple[str, ...] = (
     "Starfield_Check_Deleted",
     "Starfield_LOH",
     "LOH_Backup_Manager",
+    "Database_Core",
+    "Database_Executions",
+    "Database_Mods",
+    "Database_Profiles",
+    "Database_Views",
+    "LOH_Database_Reset",
+    "LOH_Reset",
+    "LOH_Change_Data_Path",
+    "Language_Manager",
 )
 
 SCOPED_MODULES: tuple[str, ...] = (
@@ -341,6 +350,14 @@ class LanguageManager(QObject):
 
         self._reload_permanent_caches()
 
+    def get_language_display_name(self, lang_code: Optional[str] = None) -> str:
+        """Gibt den Anzeigenamen einer Sprache aus LOH_Languages zurück (z. B. 'Deutsch')."""
+        code = (lang_code or self._active_code or "de").strip().lower()
+        for lang in self.get_available_languages():
+            if lang["code"] == code:
+                return lang["name"]
+        return code
+
     def set_active_language(self, lang_code: str) -> bool:
         """
         Wechselt die aktive Sprache, persistiert sie in den Einstellungen,
@@ -350,20 +367,40 @@ class LanguageManager(QObject):
         if not clean_code:
             return False
 
+        main_log = logging.getLogger("Starfield_LOH")
         valid_codes = {lang["code"] for lang in self.get_available_languages()}
         if clean_code not in valid_codes:
+            main_log.warning(self.tr_status_fmt(1673, code=clean_code))  # Sprachwechsel abgelehnt: unbekannter Sprachcode
             return False
 
         if clean_code == self._active_code and self.gui.size() > 0:
             return True
 
+        old_code = self._active_code
+        old_name = self.get_language_display_name(old_code)
+        new_name = self.get_language_display_name(clean_code)
+
         self._active_code = clean_code
         set_setting("settings", "Language", clean_code)
 
+        # Wechselstart noch in der bisherigen Ausgangssprache im Hauptprotokoll dokumentieren
+        main_log.info(
+            self.tr_status_fmt(1670, old_name=old_name, old_code=old_code, new_name=new_name, new_code=clean_code)  # Sprachwechsel gestartet
+        )
+
         self._reload_permanent_caches()
+
+        # Nach Cache-Reload bereits in der neuen Zielsprache protokollieren
+        main_log.info(
+            self.tr_status_fmt(1671, new_name=new_name, new_code=clean_code, gui_count=self.gui.size(), status_count=self.status.size())  # Permanente Übersetzungs-Caches neu geladen
+        )
 
         # Signal an die GUI senden
         self.language_changed.emit(self._active_code)
+
+        main_log.info(
+            self.tr_status_fmt(1672, new_name=new_name, new_code=clean_code)  # Sprachwechsel nach GUI-Aktualisierung abgeschlossen
+        )
         return True
 
     def _load_languages_list(self):

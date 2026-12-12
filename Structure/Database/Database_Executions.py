@@ -16,7 +16,8 @@ from datetime import datetime
 
 from Structure.Database.Database_Core import (
     get_db_connection, db_connection, db_cursor,
-    init_loh_executions_table, ensure_mods_updates_schema
+    init_loh_executions_table, ensure_mods_updates_schema,
+    _tr_status_fmt
 )
 
 
@@ -85,7 +86,7 @@ def record_script_start(script_name: str, start_dt: datetime = None, state: int 
             """, (script_name, date_str, time_start_str, state))
             return True
     except sqlite3.Error as e:
-        logging.error(f"Fehler bei record_script_start für {script_name}: {e}")
+        logging.error(_tr_status_fmt(1456, func="record_script_start", script_name=script_name, err=e))  # Fehler bei record_script_start
         return False
 
 
@@ -111,7 +112,7 @@ def record_script_end(script_name: str, end_dt: datetime = None, state: int = No
             """, (time_end_str, state, script_name))
             return True
     except sqlite3.Error as e:
-        logging.error(f"Fehler bei record_script_end für {script_name}: {e}")
+        logging.error(_tr_status_fmt(1456, func="record_script_end", script_name=script_name, err=e))  # Fehler bei record_script_end
         return False
 
 
@@ -150,7 +151,7 @@ def set_script_execution_manual(script_name: str, date_str: str, time_start: str
             """, (script_name, date_str, time_start, time_end, state))
             return True
     except sqlite3.Error as e:
-        logging.error(f"Fehler bei set_script_execution_manual für {script_name}: {e}")
+        logging.error(_tr_status_fmt(1456, func="set_script_execution_manual", script_name=script_name, err=e))  # Fehler bei set_script_execution_manual
         return False
 
 
@@ -164,7 +165,7 @@ def update_script_execution_state(script_name: str, state: int | None, reason: s
             cur.execute("UPDATE LOH_Executions SET State = ? WHERE Script_Name = ?", (state, script_name))
             return True
     except sqlite3.Error as e:
-        logging.error(f"Fehler bei update_script_execution_state: {e}")
+        logging.error(_tr_status_fmt(1457, func="update_script_execution_state", err=e))  # Fehler bei update_script_execution_state
         return False
 
 
@@ -195,7 +196,7 @@ def get_script_last_execution(script_name: str) -> dict | None:
                 return d
             return None
     except sqlite3.Error as e:
-        logging.error(f"Fehler bei get_script_last_execution für {script_name}: {e}")
+        logging.error(_tr_status_fmt(1456, func="get_script_last_execution", script_name=script_name, err=e))  # Fehler bei get_script_last_execution
         return None
 
 
@@ -216,7 +217,7 @@ def get_incomplete_mods_updates() -> list[dict]:
             """, (lang_code,))
             return [dict(row) for row in cur.fetchall()]
     except sqlite3.Error as e:
-        logging.error(f"Fehler bei get_incomplete_mods_updates: {e}")
+        logging.error(_tr_status_fmt(1457, func="get_incomplete_mods_updates", err=e))  # Fehler bei get_incomplete_mods_updates
         return []
 
 
@@ -228,7 +229,7 @@ def clear_mods_updates() -> bool:
             cur.execute("DELETE FROM Mods_Updates;")
             return True
     except sqlite3.Error as e:
-        logging.error(f"Fehler bei clear_mods_updates: {e}")
+        logging.error(_tr_status_fmt(1457, func="clear_mods_updates", err=e))  # Fehler bei clear_mods_updates
         return False
 
 
@@ -263,7 +264,7 @@ def init_mods_updates(selected_mods: list[dict], update_date: str) -> bool:
                 ))
             return True
     except sqlite3.Error as e:
-        logging.error(f"Fehler bei init_mods_updates: {e}")
+        logging.error(_tr_status_fmt(1457, func="init_mods_updates", err=e))  # Fehler bei init_mods_updates
         return False
 
 
@@ -275,7 +276,7 @@ def set_mod_update_state(mod_id: int, state_id: int) -> bool:
             cur.execute("UPDATE Mods_Updates SET State_update = ? WHERE Mod_ID = ?", (state_id, mod_id))
             return True
     except sqlite3.Error as e:
-        logging.error(f"Fehler bei set_mod_update_state für Mod {mod_id}: {e}")
+        logging.error(_tr_status_fmt(1458, func="set_mod_update_state", mod_id=mod_id, err=e))  # Fehler bei set_mod_update_state
         return False
 
 
@@ -287,7 +288,7 @@ def update_mod_update_version(mod_id: int, new_version: str) -> bool:
             cur.execute("UPDATE Mods_Updates SET Version_update = ? WHERE Mod_ID = ?", (new_version, mod_id))
             return True
     except sqlite3.Error as e:
-        logging.error(f"Fehler bei update_mod_update_version für Mod {mod_id}: {e}")
+        logging.error(_tr_status_fmt(1458, func="update_mod_update_version", mod_id=mod_id, err=e))  # Fehler bei update_mod_update_version
         return False
 
 
@@ -308,7 +309,7 @@ def apply_completed_mod_updates() -> bool:
             cur.execute("DELETE FROM Mods_Updates;")
             return True
     except sqlite3.Error as e:
-        logging.error(f"Fehler bei apply_completed_mod_updates: {e}")
+        logging.error(_tr_status_fmt(1457, func="apply_completed_mod_updates", err=e))  # Fehler bei apply_completed_mod_updates
         return False
 
 
@@ -320,5 +321,5 @@ def get_all_mods_updates() -> list[dict]:
             cur.execute("SELECT * FROM Mods_Updates;")
             return [dict(r) for r in cur.fetchall()]
     except sqlite3.Error as e:
-        logging.error(f"Fehler bei get_all_mods_updates: {e}")
+        logging.error(_tr_status_fmt(1457, func="get_all_mods_updates", err=e))  # Fehler bei get_all_mods_updates
         return []

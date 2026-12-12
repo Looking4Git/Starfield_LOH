@@ -134,7 +134,7 @@ class Section_Mod_Statistics_Content(QWidget):
                 } for r in rows
             }
         except Exception as e:
-            logging.error(f"Fehler beim Laden von View_Category_Dimension_Max: {e}")
+            logging.error(tr_fmt(1666, err=e))  # Fehler beim Laden von View_Category_Dimension_Max
         finally:
             if conn:
                 conn.close()
@@ -303,7 +303,7 @@ class Section_Mod_Statistics_Content(QWidget):
             return mod_name, winner_cat, items
 
         except Exception as e:
-            logging.error(f"Fehler bei _get_mod_content_data für Mod {mod_id}: {e}")
+            logging.error(tr_fmt(1667, mod_id=mod_id, err=e))  # Fehler bei _get_mod_content_data
             return f"Mod {mod_id}", None, []
         finally:
             if conn:

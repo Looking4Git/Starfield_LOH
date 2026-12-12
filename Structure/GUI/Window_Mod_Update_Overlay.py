@@ -548,7 +548,7 @@ class Window_Mod_Update_Overlay(QWidget):
             abort_mod_update(reason="Update manuell abgebrochen")
         except Exception as e:
             import logging
-            logging.error(f"Fehler bei abort_mod_update: {e}")
+            logging.error(tr_fmt(1668, err=e))  # Fehler bei abort_mod_update
         self.close()
 
     def update_mod_card_status(self, mod_id: int, status_code: int):

@@ -300,7 +300,7 @@ class Page_LoadOrder(QWidget):
         loader.registerCustomWidget(LimitBar)
         ui_file = QFile(ui_file_path)
         if not ui_file.open(QFile.OpenModeFlag.ReadOnly):
-            logging.error(f"Konnte UI-Datei nicht öffnen: {ui_file_path}")
+            logging.error(tr_fmt(1591, path=ui_file_path))  # UI-Datei nicht öffenbar
             return
             
         ui = loader.load(ui_file, self)
@@ -779,7 +779,7 @@ class Page_LoadOrder(QWidget):
                     pkin = row["PKIN"] or 0
                     mod_pointers_sum += (refr + achr + pkin)
             except Exception as e:
-                logging.error(f"Fehler bei update_limit_bars: {e}")
+                logging.error(tr_fmt(1592, func="update_limit_bars", err=e))  # Fehler bei update_limit_bars
 
         mod_pointers_calculated = int(mod_pointers_sum * pointer_mods_factor / 100)
         total_pointers = pointer_core + mod_pointers_calculated
@@ -921,7 +921,7 @@ class Page_LoadOrder(QWidget):
             from Structure.Starfield_LoadOrder_Check import get_active_profile_ids
             active_ids = set(get_active_profile_ids())
         except Exception as e:
-            logging.warning(f"Fehler bei get_active_profile_ids: {e}")
+            logging.warning(tr_fmt(1592, func="get_active_profile_ids", err=e))  # Fehler bei get_active_profile_ids
             active_ids = set()
 
         color_active_bg = get_theme_color("STATUS_SUCCESS", "#1F7343")
@@ -942,7 +942,7 @@ class Page_LoadOrder(QWidget):
                 item_id.setData(color_active_fg, Qt.ItemDataRole.ForegroundRole)
                 item_name.setData(color_active_bg, Qt.ItemDataRole.BackgroundRole)
                 item_name.setData(color_active_fg, Qt.ItemDataRole.ForegroundRole)
-                tooltip = "Aktives Profil (stimmt mit Plugins.txt überein)"
+                tooltip = tr(1593)  # Tooltip Aktives Profil
                 item_active.setToolTip(tooltip)
                 item_id.setToolTip(tooltip)
                 item_name.setToolTip(tooltip)
@@ -1001,7 +1001,7 @@ class Page_LoadOrder(QWidget):
                 from Structure.Starfield_LoadOrder_Check import get_active_profile_ids
                 active_ids = set(get_active_profile_ids())
             except Exception as e:
-                logging.warning(f"Fehler bei get_active_profile_ids in update_activate_button_state: {e}")
+                logging.warning(tr_fmt(1592, func="get_active_profile_ids in update_activate_button_state", err=e))  # Fehler bei get_active_profile_ids in update_activate_button_state
                 active_ids = set()
 
         is_already_active = (profile_id in active_ids)
@@ -1010,7 +1010,11 @@ class Page_LoadOrder(QWidget):
     def on_activate_profile(self):
         indexes = self.tree_profile.selectionModel().selectedRows()
         if not indexes:
-            self.show_message_box("Hinweis", "Bitte wählen Sie zuerst ein Profil zur Aktivierung aus.", QMessageBox.Icon.Information)
+            self.show_message_box(
+                tr(1594),  # Titel Hinweis
+                tr(1597),  # Hinweis Profil zur Aktivierung wählen
+                QMessageBox.Icon.Information
+            )
             return
 
         row = indexes[0].row()
@@ -1020,22 +1024,22 @@ class Page_LoadOrder(QWidget):
 
         profile_id = item.data(Qt.ItemDataRole.UserRole)
         profile_data = item.data(Qt.ItemDataRole.UserRole + 2) or {}
-        profile_name = profile_data.get("Name") or f"Profil {profile_id}"
+        profile_name = profile_data.get("Name") or tr_fmt(1598, profile_id=profile_id)  # Fallback-Profilname
 
         success, msg, backup_dir = activate_profile(profile_id, profile_name)
         if success:
             self.refresh_profile_highlights()
-            self.show_message_box("Profil aktiviert", msg, QMessageBox.Icon.Information)
+            self.show_message_box(tr(1599), msg, QMessageBox.Icon.Information)  # Titel Profil aktiviert
         else:
-            self.show_message_box("Fehler bei der Aktivierung", msg, QMessageBox.Icon.Critical)
+            self.show_message_box(tr(1600), msg, QMessageBox.Icon.Critical)  # Titel Fehler bei Aktivierung
 
     def on_import_profile(self):
         from Structure.Environment_Controller import is_game_environment_ready, get_game_environment_status
         if not is_game_environment_ready():
             _, reason = get_game_environment_status()
             self.show_message_box(
-                "Import gesperrt",
-                f"Der Import ist auf diesem System nicht möglich.\n\nGrund: {reason}",
+                tr(1601),  # Titel Import gesperrt
+                tr_fmt(1602, reason=reason),  # Hinweis Import nicht möglich
                 QMessageBox.Icon.Warning
             )
             return
@@ -1046,23 +1050,29 @@ class Page_LoadOrder(QWidget):
             if result is not None:
                 # Es fehlen Komponenten in der DB!
                 self.show_message_box(
-                    "Import abgebrochen",
-                    "Der Import ist nicht möglich.\n\n"
-                    "Es wurden Abweichungen zwischen der Plugins.txt und den installierten Mods gefunden. "
-                    "Bitte führen Sie zuerst ein Update aus.",
+                    tr(1603),  # Titel Import abgebrochen
+                    tr(1604),  # Hinweis Plugins.txt Abweichungen
                     QMessageBox.Icon.Warning
                 )
             else:
-                self.show_message_box("Fehler", "Fehler beim Einlesen oder Validieren der Plugins.txt.", QMessageBox.Icon.Critical)
+                self.show_message_box(
+                    tr(1595),  # Titel Fehler
+                    tr(1605),  # Fehler beim Einlesen der Plugins.txt
+                    QMessageBox.Icon.Critical
+                )
             return
 
         # 2. Wenn alles valide ist, Dialog zur Namens-/Beschreibungs-Erfassung öffnen
         plugins_to_import = result
-        dialog = ProfileDialog(self, "Profil einlesen")
+        dialog = ProfileDialog(self, tr(1606))  # Dialogtitel Profil einlesen
         if dialog.exec() == ProfileDialog.DialogCode.Accepted:
             name, desc = dialog.get_values()
             if not name:
-                self.show_message_box("Fehler", "Bitte geben Sie einen Profilnamen ein.", QMessageBox.Icon.Warning)
+                self.show_message_box(
+                    tr(1595),  # Titel Fehler
+                    tr(1607),  # Hinweis Profilnamen eingeben
+                    QMessageBox.Icon.Warning
+                )
                 return
                 
             new_id = create_profile(name, desc)
@@ -1078,9 +1088,17 @@ class Page_LoadOrder(QWidget):
                             self.tree_profile.setCurrentIndex(self.profile_model.index(r, 0))
                             break
                 else:
-                    self.show_message_box("Fehler", "Fehler beim Schreiben der LoadOrder in das neue Profil.", QMessageBox.Icon.Critical)
+                    self.show_message_box(
+                        tr(1595),  # Titel Fehler
+                        tr(1608),  # Fehler beim Schreiben der LoadOrder
+                        QMessageBox.Icon.Critical
+                    )
             else:
-                self.show_message_box("Fehler", "Konnte das neue Profil nicht in der Datenbank erstellen.", QMessageBox.Icon.Critical)
+                self.show_message_box(
+                    tr(1595),  # Titel Fehler
+                    tr(1609),  # Fehler beim Erstellen des Profils
+                    QMessageBox.Icon.Critical
+                )
 
     def on_copy_profile(self):
         indexes = self.tree_profile.selectionModel().selectedRows()
@@ -1097,11 +1115,20 @@ class Page_LoadOrder(QWidget):
         source_name = profile_data.get("Name") or ""
         source_desc = profile_data.get("Description") or ""
         
-        dialog = ProfileDialog(self, "Profil kopieren", f"{source_name} - Kopie", source_desc)
+        dialog = ProfileDialog(
+            self,
+            tr(1610),  # Dialogtitel Profil kopieren
+            tr_fmt(1611, name=source_name),  # Standardname für Profilkopie
+            source_desc
+        )
         if dialog.exec() == ProfileDialog.DialogCode.Accepted:
             name, desc = dialog.get_values()
             if not name:
-                self.show_message_box("Fehler", "Bitte geben Sie einen Profilnamen ein.", QMessageBox.Icon.Warning)
+                self.show_message_box(
+                    tr(1595),  # Titel Fehler
+                    tr(1607),  # Hinweis Profilnamen eingeben
+                    QMessageBox.Icon.Warning
+                )
                 return
                 
             new_id = copy_profile(source_id, name, desc)
@@ -1115,7 +1142,11 @@ class Page_LoadOrder(QWidget):
                         self.tree_profile.setCurrentIndex(self.profile_model.index(r, 0))
                         break
             else:
-                self.show_message_box("Fehler", "Konnte das Profil nicht kopieren.", QMessageBox.Icon.Critical)
+                self.show_message_box(
+                    tr(1595),  # Titel Fehler
+                    tr(1612),  # Fehler beim Kopieren des Profils
+                    QMessageBox.Icon.Critical
+                )
 
     def on_delete_profile(self):
         indexes = self.tree_profile.selectionModel().selectedRows()
@@ -1129,22 +1160,30 @@ class Page_LoadOrder(QWidget):
             
         profile_id = item.data(Qt.ItemDataRole.UserRole)
         profile_data = item.data(Qt.ItemDataRole.UserRole + 2)
-        name = profile_data.get("Name") or "Unbekannt"
+        name = profile_data.get("Name") or tr(1613)  # Fallback Unbekannt
         
         reply = self.show_message_box(
-            "Profil löschen",
-            f"Möchten Sie das Profil '{name}' und alle zugehörigen Einträge wirklich unwiderruflich löschen?",
+            tr(1614),  # Titel Profil löschen
+            tr_fmt(1615, name=name),  # Rückfrage Profil unwiderruflich löschen
             QMessageBox.Icon.Question,
             yes_no=True
         )
         
         if reply:
             if delete_profile(profile_id):
-                self.show_message_box("Erfolg", f"Profil '{name}' wurde erfolgreich gelöscht.", QMessageBox.Icon.Information)
+                self.show_message_box(
+                    tr(1596),  # Titel Erfolg
+                    tr_fmt(1616, name=name),  # Meldung Profil gelöscht
+                    QMessageBox.Icon.Information
+                )
                 self.current_profile_id = None
                 self.load_lookups()
             else:
-                self.show_message_box("Fehler", "Konnte das Profil nicht aus der Datenbank löschen.", QMessageBox.Icon.Critical)
+                self.show_message_box(
+                    tr(1595),  # Titel Fehler
+                    tr(1617),  # Fehler beim Löschen des Profils
+                    QMessageBox.Icon.Critical
+                )
 
     def load_data(self):
         indexes = self.tree_profile.selectionModel().selectedRows()
@@ -1591,7 +1630,7 @@ class Page_LoadOrder(QWidget):
                 v_scrollbar.setValue(scroll_pos)
                 
                 # Zeige die Fehlermeldung erst an, wenn die UI bereits zurückgesetzt wurde
-                self.show_message_box("Ungültige Verschiebung", error_msg, QMessageBox.Icon.Warning)
+                self.show_message_box(tr(1618), error_msg, QMessageBox.Icon.Warning)  # Titel Ungültige Verschiebung
                 return
 
         self.model.blockSignals(True)
@@ -1621,10 +1660,10 @@ class Page_LoadOrder(QWidget):
             if positions_to_update:
                 success = update_load_order_positions(profile_id, positions_to_update)
                 if not success:
-                    logging.error(f"Fehler beim Aktualisieren der LoadOrder-Positionen für Profil ID {profile_id}.")
+                    logging.error(tr_fmt(1619, profile_id=profile_id))  # Fehler beim Aktualisieren der LoadOrder-Positionen
                     self.show_message_box(
-                        "Fehler beim Speichern",
-                        "Die neue Ladereihenfolge konnte nicht in der Datenbank gespeichert werden.",
+                        tr(1620),  # Titel Fehler beim Speichern
+                        tr(1621),  # Fehler beim Speichern der LoadOrder
                         QMessageBox.Icon.Critical
                     )
                     return
@@ -1684,7 +1723,7 @@ class Page_LoadOrder(QWidget):
         
         if old_desc != new_desc:
             if update_profile_description(self.current_profile_id, new_desc):
-                logging.info(f"Profil-Beschreibung für Profil ID {self.current_profile_id} erfolgreich aktualisiert.")
+                logging.info(tr_fmt(1622, profile_id=self.current_profile_id))  # Profil-Beschreibung aktualisiert
                 if profile_data:
                     profile_data["Description"] = new_desc
                     target_item.setData(profile_data, Qt.ItemDataRole.UserRole + 2)
@@ -1697,7 +1736,7 @@ class Page_LoadOrder(QWidget):
     def save_detail_data(self, reload_table=True):
         mod_id = self.current_mod_id
         if not mod_id:
-            logging.warning("Speichern abgebrochen: Keine Mod-ID vorhanden.")
+            logging.warning(tr(1623))  # Speichern abgebrochen keine Mod-ID
             return False
 
         category_id = self.cmb_category.currentData()
@@ -1726,7 +1765,7 @@ class Page_LoadOrder(QWidget):
         if has_changes:
             success = update_mod_category_and_note(int(mod_id), category_id, note)
             if success:
-                logging.info(f"Kategorie und Notiz für Mod ID {mod_id} erfolgreich aktualisiert.")
+                logging.info(tr_fmt(1624, mod_id=mod_id))  # Kategorie und Notiz aktualisiert
                 self.data_updated.emit()
                 
                 # Update cached data in the model
@@ -1792,7 +1831,7 @@ class Page_LoadOrder(QWidget):
                 v_scrollbar.setValue(scroll_pos)
             return True
         elif not success:
-            logging.error(f"Fehler beim Speichern der Mod ID {mod_id} in der Datenbank.")
+            logging.error(tr_fmt(1625, mod_id=mod_id))  # Fehler beim Speichern der Mod in der DB
             return False
 
         return True
@@ -1835,13 +1874,9 @@ class Page_LoadOrder(QWidget):
 
     def on_apply_classifier_all_clicked(self):
         """Überträgt nach Bestätigung die Kategorisierer-Kategorien für alle installierten Mods."""
-        text = (
-            "Möchten Sie für alle installierten Mods die automatisch berechnete "
-            "Kategorisierer-Kategorie als Kategorie (LOH) übernehmen?\n\n"
-            "Bereits manuell zugewiesene Kategorien werden dabei überschrieben."
-        )
+        text = tr(1627)  # Rückfrage Kategorisierer-Kategorien übernehmen
         confirmed = self.show_message_box(
-            "Kategorisierer-Kategorien übernehmen",
+            tr(1626),  # Titel Kategorisierer-Kategorien übernehmen
             text,
             icon=QMessageBox.Icon.Question,
             yes_no=True
@@ -1860,14 +1895,14 @@ class Page_LoadOrder(QWidget):
                                 self.table_view.selectRow(r)
                                 break
                 self.show_message_box(
-                    "Erfolg",
-                    f"Die Kategorisierer-Kategorien wurden für {count} Mods erfolgreich übernommen.",
+                    tr(1596),  # Titel Erfolg
+                    tr_fmt(1628, count=count),  # Bestätigung Kategorisierer-Kategorien übernommen
                     icon=QMessageBox.Icon.Information
                 )
             else:
                 self.show_message_box(
-                    "Fehler",
-                    "Beim Übernehmen der Kategorisierer-Kategorien ist ein Datenbankfehler aufgetreten.",
+                    tr(1595),  # Titel Fehler
+                    tr(1629),  # Datenbankfehler beim Übernehmen der Kategorien
                     icon=QMessageBox.Icon.Critical
                 )
 
@@ -1922,7 +1957,7 @@ class Page_LoadOrder(QWidget):
                 v_scrollbar.setValue(scroll_pos)
                 
                 # Zeige die Fehlermeldung erst an, wenn die UI bereits zurückgesetzt wurde
-                self.show_message_box("Ungültige Verschiebung", error_msg, QMessageBox.Icon.Warning)
+                self.show_message_box(tr(1618), error_msg, QMessageBox.Icon.Warning)  # Titel Ungültige Verschiebung
                 return
         
         positions_to_update = []
@@ -2260,11 +2295,11 @@ class Page_LoadOrder(QWidget):
                     mod_min_pos[m_id] = pos
                 mod_max_pos[m_id] = pos
                 if m_id not in mod_names:
-                    mod_names[m_id] = entry.get("Name_Online") or entry.get("Name_ContentCatalog") or "Unbekannt"
+                    mod_names[m_id] = entry.get("Name_Online") or entry.get("Name_ContentCatalog") or tr(1613)  # Fallback Mod-Name Unbekannt
 
         moved_min = mod_min_pos.get(moved_id)
         moved_max = mod_max_pos.get(moved_id)
-        moved_name = mod_names.get(moved_id, "Unbekannt")
+        moved_name = mod_names.get(moved_id, tr(1613))  # Fallback verschobene Mod Unbekannt
 
         if moved_min is None or moved_max is None:
             return True, ""
@@ -2278,8 +2313,8 @@ class Page_LoadOrder(QWidget):
             if req_id in mod_max_pos:
                 req_max = mod_max_pos[req_id]
                 if req_max >= moved_min:
-                    req_name = mod_names.get(req_id, req.get("Name_Online") or "Unbekannt")
-                    return False, f"Der Mod '{moved_name}' darf nicht vor die benötigte Voraussetzung '{req_name}' verschoben werden."
+                    req_name = mod_names.get(req_id, req.get("Name_Online") or tr(1613))  # Fallback Voraussetzung Unbekannt
+                    return False, tr_fmt(1630, moved_name=moved_name, req_name=req_name)  # Fehler Verschiebung vor Voraussetzung
 
         # 2. Prüfen, ob moved_mod_id hinter einen davon abhängigen Mod geschoben wurde
         deps = get_mod_dependencies_for_ui(moved_id)
@@ -2288,8 +2323,8 @@ class Page_LoadOrder(QWidget):
             if dep_id in mod_min_pos:
                 dep_min = mod_min_pos[dep_id]
                 if moved_max >= dep_min:
-                    dep_name = mod_names.get(dep_id, dep.get("Name_Online") or "Unbekannt")
-                    return False, f"Der Mod '{moved_name}' darf nicht unter den davon abhängigen Mod '{dep_name}' verschoben werden."
+                    dep_name = mod_names.get(dep_id, dep.get("Name_Online") or tr(1613))  # Fallback Abhängigkeit Unbekannt
+                    return False, tr_fmt(1631, moved_name=moved_name, dep_name=dep_name)  # Fehler Verschiebung hinter Abhängigkeit
 
         return True, ""
 
@@ -2360,7 +2395,11 @@ class Page_LoadOrder(QWidget):
     def on_apply_sorter_profile_clicked(self):
         """Überträgt die berechneten Sorter-Positionen auf das aktuell ausgewählte Profil."""
         if self.current_profile_id is None:
-            self.show_message_box("Hinweis", "Bitte wählen Sie zuerst ein Profil aus.", QMessageBox.Icon.Information)
+            self.show_message_box(
+                tr(1594),  # Titel Hinweis
+                tr(1632),  # Hinweis Profil auswählen
+                QMessageBox.Icon.Information
+            )
             return
             
         success, count, msg = apply_sorter_to_profile(self.current_profile_id)
@@ -2368,15 +2407,15 @@ class Page_LoadOrder(QWidget):
             self.load_data()
             self.refresh_profile_highlights()
             self.show_message_box(
-                "Erfolg",
-                f"Die berechneten Positionen wurden für {count} Komponenten im aktuellen Profil übernommen.",
+                tr(1596),  # Titel Erfolg
+                tr_fmt(1633, count=count),  # Bestätigung Sorter für aktuelles Profil
                 QMessageBox.Icon.Information
             )
             self.data_updated.emit()
         else:
             self.show_message_box(
-                "Fehler",
-                f"Fehler bei der Übernahme auf das aktuelle Profil:\n{msg}",
+                tr(1595),  # Titel Fehler
+                tr_fmt(1634, msg=msg),  # Fehler Sorter für aktuelles Profil
                 QMessageBox.Icon.Critical
             )
 
@@ -2385,17 +2424,15 @@ class Page_LoadOrder(QWidget):
         prereqs = check_sorter_prerequisites()
         if prereqs.get("inactive_mods_in_load_order", 0) > 0:
             self.show_message_box(
-                "Fehler",
-                "In der Ladereihenfolge befinden sich deinstallierte oder inaktive Mods.\n\n"
-                "Bitte führen Sie zuerst das Modul 'Starfield LoadOrder' aus, um die Profile zu synchronisieren.",
+                tr(1595),  # Titel Fehler
+                tr(1635),  # Hinweis inaktive Mods in Ladereihenfolge
                 QMessageBox.Icon.Critical
             )
             return
 
         reply = self.show_message_box(
-            "Sortierung auf alle Profile anwenden",
-            "Möchten Sie die neu berechneten Positionen wirklich auf alle Profile übertragen?\n\n"
-            "Bestehende manuelle Anordnungen werden dabei durch die berechnete Sortierung ersetzt.",
+            tr(1636),  # Titel Sortierung auf alle Profile anwenden
+            tr(1637),  # Rückfrage Sortierung auf alle Profile anwenden
             QMessageBox.Icon.Question,
             yes_no=True
         )
@@ -2407,15 +2444,15 @@ class Page_LoadOrder(QWidget):
             self.load_data()
             self.refresh_profile_highlights()
             self.show_message_box(
-                "Erfolg",
-                f"Die berechneten Positionen wurden auf {prof_count} Profile ({item_count} Komponenten insgesamt) übertragen.",
+                tr(1596),  # Titel Erfolg
+                tr_fmt(1638, prof_count=prof_count, item_count=item_count),  # Bestätigung Sorter für alle Profile
                 QMessageBox.Icon.Information
             )
             self.data_updated.emit()
         else:
             self.show_message_box(
-                "Fehler",
-                f"Fehler bei der Übernahme auf alle Profile:\n{msg}",
+                tr(1595),  # Titel Fehler
+                tr_fmt(1639, msg=msg),  # Fehler Sorter für alle Profile
                 QMessageBox.Icon.Critical
             )
 
@@ -2446,7 +2483,7 @@ class Page_LoadOrder(QWidget):
                     dependencies = get_mod_dependencies_for_ui(mod_id_int)
                     self.highlight_requirements_and_dependencies(requirements, dependencies)
                 except Exception as e:
-                    logging.warning(f"Konnte Markierungen nach Sortierung nicht aktualisieren: {e}")
+                    logging.warning(tr_fmt(1640, err=e))  # Warnung Markierungen nach Sortierung nicht aktualisierbar
             else:
                 self.table_view.selectRow(found_row)
 

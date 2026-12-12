@@ -14,6 +14,8 @@ from Structure.Database.Database_Core import (
     db_cursor,
     init_sorter_results_table,
     init_loh_executions_table,
+    _tr_status,
+    _tr_status_fmt,
 )
 
 __all__ = [
@@ -42,7 +44,7 @@ def get_profiles() -> list[dict]:
         cursor.execute(query)
         return [dict(row) for row in cursor.fetchall()]
     except sqlite3.Error as e:
-        logging.error(f"Fehler bei get_profiles: {e}")
+        logging.error(_tr_status_fmt(1470, func="get_profiles", err=e))  # Fehler bei get_profiles
         return []
     finally:
         if conn:
@@ -120,7 +122,7 @@ def get_load_order(profile_id: int) -> list[dict]:
         cursor.execute(query, {"profile_id": profile_id, "lang_code": lang_code})
         return [dict(row) for row in cursor.fetchall()]
     except sqlite3.Error as e:
-        logging.error(f"Fehler bei get_load_order für Profil ID {profile_id}: {e}")
+        logging.error(_tr_status_fmt(1471, func="get_load_order", profile_id=profile_id, err=e))  # Fehler bei get_load_order
         return []
     finally:
         if conn:
@@ -142,7 +144,7 @@ def update_load_order_active(profile_id: int, position: int, is_active: int) -> 
         conn.commit()
         return True
     except sqlite3.Error as e:
-        logging.error(f"Fehler beim Aktualisieren der Aktivität für Profil ID {profile_id}, Position {position}: {e}")
+        logging.error(_tr_status_fmt(1472, profile_id=profile_id, position=position, err=e))  # Fehler beim Aktualisieren der Aktivität
         return False
     finally:
         if conn:
@@ -160,7 +162,7 @@ def create_profile(name: str, description: str) -> int:
         conn.commit()
         return cursor.lastrowid
     except sqlite3.Error as e:
-        logging.error(f"Fehler bei create_profile: {e}")
+        logging.error(_tr_status_fmt(1470, func="create_profile", err=e))  # Fehler bei create_profile
         return -1
     finally:
         if conn:
@@ -191,7 +193,7 @@ def copy_profile(source_id: int, target_name: str, target_desc: str) -> int:
     except sqlite3.Error as e:
         if conn:
             conn.rollback()
-        logging.error(f"Fehler bei copy_profile: {e}")
+        logging.error(_tr_status_fmt(1470, func="copy_profile", err=e))  # Fehler bei copy_profile
         return -1
     finally:
         if conn:
@@ -216,7 +218,7 @@ def delete_profile(profile_id: int) -> bool:
     except sqlite3.Error as e:
         if conn:
             conn.rollback()
-        logging.error(f"Fehler bei delete_profile: {e}")
+        logging.error(_tr_status_fmt(1470, func="delete_profile", err=e))  # Fehler bei delete_profile
         return False
     finally:
         if conn:
@@ -234,7 +236,7 @@ def update_profile_description(profile_id: int, description: str) -> bool:
         conn.commit()
         return True
     except sqlite3.Error as e:
-        logging.error(f"Fehler bei update_profile_description für Profil ID {profile_id}: {e}")
+        logging.error(_tr_status_fmt(1471, func="update_profile_description", profile_id=profile_id, err=e))  # Fehler bei update_profile_description
         return False
     finally:
         if conn:
@@ -265,7 +267,7 @@ def update_load_order_positions(profile_id: int, positions: list[tuple[int, int]
     except sqlite3.Error as e:
         if conn:
             conn.rollback()
-        logging.error(f"Fehler bei update_load_order_positions: {e}")
+        logging.error(_tr_status_fmt(1470, func="update_load_order_positions", err=e))  # Fehler bei update_load_order_positions
         return False
     finally:
         if conn:
@@ -283,7 +285,7 @@ def has_sorter_results() -> bool:
         row = cursor.fetchone()
         return (row[0] > 0) if row else False
     except sqlite3.Error as e:
-        logging.error(f"Fehler bei has_sorter_results: {e}")
+        logging.error(_tr_status_fmt(1470, func="has_sorter_results", err=e))  # Fehler bei has_sorter_results
         return False
     finally:
         if conn:
@@ -306,7 +308,7 @@ def apply_sorter_to_profile(profile_id: int) -> tuple[bool, int, str]:
         cursor.execute("SELECT Component_ID, Position FROM LoadOrder_Sorter_Results ORDER BY Position ASC")
         sorter_rows = cursor.fetchall()
         if not sorter_rows:
-            return False, 0, "Keine Sortierergebnisse in 'LoadOrder_Sorter_Results' vorhanden. Bitte führen Sie zuerst den Sorter aus."
+            return False, 0, _tr_status(1473)  # Keine Sortierergebnisse vorhanden
             
         sorter_pos_map = {row["Component_ID"]: row["Position"] for row in sorter_rows}
         
@@ -319,10 +321,7 @@ def apply_sorter_to_profile(profile_id: int) -> tuple[bool, int, str]:
             WHERE lo.ID_Profile = ? AND (m.State != 1 OR m.ID IS NULL)
         """, (profile_id,))
         if cursor.fetchone()[0] > 0:
-            return False, 0, (
-                "In der Ladereihenfolge befinden sich deinstallierte oder inaktive Mods.\n"
-                "Bitte führen Sie zuerst das Modul 'Starfield LoadOrder' aus, um die Profile zu synchronisieren."
-            )
+            return False, 0, _tr_status(1474)  # Deinstallierte oder inaktive Mods in Ladereihenfolge
         
         # 2. Komponenten des Profils abrufen
         cursor.execute("""
@@ -335,7 +334,7 @@ def apply_sorter_to_profile(profile_id: int) -> tuple[bool, int, str]:
         """, (profile_id,))
         profile_components = cursor.fetchall()
         if not profile_components:
-            return False, 0, "Im ausgewählten Profil sind keine aktiven Komponenten vorhanden."
+            return False, 0, _tr_status(1475)  # Keine aktiven Komponenten im Profil
             
         # 3. Sortierung vorbereiten:
         # Komponenten mit Sorter-Ergebnis nach Sorter-Position sortieren,
@@ -366,8 +365,8 @@ def apply_sorter_to_profile(profile_id: int) -> tuple[bool, int, str]:
     except sqlite3.Error as e:
         if conn:
             conn.rollback()
-        logging.error(f"Fehler bei apply_sorter_to_profile für Profil ID {profile_id}: {e}")
-        return False, 0, f"Datenbankfehler: {e}"
+        logging.error(_tr_status_fmt(1471, func="apply_sorter_to_profile", profile_id=profile_id, err=e))  # Fehler bei apply_sorter_to_profile
+        return False, 0, _tr_status_fmt(1477, err=e)  # Datenbankfehler-Rückgabe apply_sorter_to_profile
     finally:
         if conn:
             conn.close()
@@ -389,7 +388,7 @@ def apply_sorter_to_all_profiles() -> tuple[bool, int, int, str]:
         cursor.execute("SELECT Component_ID, Position FROM LoadOrder_Sorter_Results ORDER BY Position ASC")
         sorter_rows = cursor.fetchall()
         if not sorter_rows:
-            return False, 0, 0, "Keine Sortierergebnisse in 'LoadOrder_Sorter_Results' vorhanden. Bitte führen Sie zuerst den Sorter aus."
+            return False, 0, 0, _tr_status(1473)  # Keine Sortierergebnisse vorhanden
             
         sorter_pos_map = {row["Component_ID"]: row["Position"] for row in sorter_rows}
         
@@ -402,16 +401,13 @@ def apply_sorter_to_all_profiles() -> tuple[bool, int, int, str]:
             WHERE m.State != 1 OR m.ID IS NULL
         """)
         if cursor.fetchone()[0] > 0:
-            return False, 0, 0, (
-                "In der Ladereihenfolge befinden sich deinstallierte oder inaktive Mods.\n"
-                "Bitte führen Sie zuerst das Modul 'Starfield LoadOrder' aus, um die Profile zu synchronisieren."
-            )
+            return False, 0, 0, _tr_status(1474)  # Deinstallierte oder inaktive Mods in Ladereihenfolge
         
         # 2. Alle Profile abrufen
         cursor.execute("SELECT ID, Name FROM Profiles ORDER BY ID ASC")
         profiles = cursor.fetchall()
         if not profiles:
-            return False, 0, 0, "Keine Profile in der Datenbank gefunden."
+            return False, 0, 0, _tr_status(1476)  # Keine Profile in Datenbank gefunden
             
         updated_profiles = 0
         total_updated_items = 0
@@ -454,8 +450,8 @@ def apply_sorter_to_all_profiles() -> tuple[bool, int, int, str]:
     except sqlite3.Error as e:
         if conn:
             conn.rollback()
-        logging.error(f"Fehler bei apply_sorter_to_all_profiles: {e}")
-        return False, 0, 0, f"Datenbankfehler: {e}"
+        logging.error(_tr_status_fmt(1470, func="apply_sorter_to_all_profiles", err=e))  # Fehler bei apply_sorter_to_all_profiles
+        return False, 0, 0, _tr_status_fmt(1477, err=e)  # Datenbankfehler-Rückgabe apply_sorter_to_all_profiles
     finally:
         if conn:
             conn.close()
@@ -554,9 +550,9 @@ def check_sorter_prerequisites() -> dict:
         # Falls gar keine Executions vorliegen, aber Mods vorhanden sind
         if installed_mods_count > 0:
             if classifier_date is None:
-                newer_mods_classifier = ["(Kategorisierer wurde noch nie ausgeführt)"]
+                newer_mods_classifier = [_tr_status(1478)]  # Hinweis Kategorisierer noch nie ausgeführt
             if conflicts_date is None:
-                newer_mods_conflicts = ["(Konfliktanalyse wurde noch nie ausgeführt)"]
+                newer_mods_conflicts = [_tr_status(1479)]  # Hinweis Konfliktanalyse noch nie ausgeführt
         
         has_newer_mods = bool(newer_mods_classifier or newer_mods_conflicts)
         
@@ -573,7 +569,7 @@ def check_sorter_prerequisites() -> dict:
             "inactive_mods_in_load_order": inactive_mods_in_load_order
         }
     except sqlite3.Error as e:
-        logging.error(f"Fehler bei check_sorter_prerequisites: {e}")
+        logging.error(_tr_status_fmt(1470, func="check_sorter_prerequisites", err=e))  # Fehler bei check_sorter_prerequisites
         return {
             "installed_mods_count": 0,
             "unassigned_loh_count": 0,

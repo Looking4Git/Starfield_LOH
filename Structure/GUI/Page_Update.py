@@ -216,7 +216,7 @@ class Page_Update(QWidget):
         loader = QUiLoader()
         ui_file = QFile(ui_file_path)
         if not ui_file.open(QFile.OpenModeFlag.ReadOnly):
-            logging.error(f"Konnte UI-Datei nicht öffnen: {ui_file_path}")
+            logging.error(tr_fmt(1658, path=ui_file_path))  # Konnte UI-Datei nicht öffnen
             return
 
         ui = loader.load(ui_file, self)
@@ -489,7 +489,7 @@ class Page_Update(QWidget):
         try:
             success = resolve_update_status(backup_path, log_callback=self.log, parent_widget=self)
         except Exception as e:
-            logging.error(f"Fehler bei resolve_update_status: {e}", exc_info=True)
+            logging.error(tr_fmt(1659, func="resolve_update_status", err=e), exc_info=True)  # Fehler bei resolve_update_status
             QMessageBox.critical(
                 self,
                 tr(189),
@@ -992,7 +992,7 @@ class Page_Update(QWidget):
         except Exception as e:
             self.is_update_running = False
             self.load_data()
-            logging.error(f"Fehler beim Starten des Mod-Updates: {e}")
+            logging.error(tr_fmt(1660, err=e))  # Fehler beim Starten des Mod-Updates
             QMessageBox.critical(
                 self,
                 tr(193),
@@ -1008,7 +1008,7 @@ class Page_Update(QWidget):
                 from Structure.Starfield_Mod_Update import step_complete_or_rollback
                 step_complete_or_rollback(self.current_backup_path, log_callback=self.log, parent_widget=self)
             except Exception as e:
-                logging.error(f"Fehler bei step_complete_or_rollback: {e}")
+                logging.error(tr_fmt(1659, func="step_complete_or_rollback", err=e))  # Fehler bei step_complete_or_rollback
         self.is_update_running = False
         self.load_data()
         self.data_updated.emit()

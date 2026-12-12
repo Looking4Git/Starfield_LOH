@@ -25,6 +25,36 @@ from Structure.Paths import DB_FILE, MOD_IMAGES_DIR
 TEMPLATE_DB_FILE = os.path.join(os.path.dirname(DB_FILE), "Starfield_LOH_Template.db")
 
 
+def _tr_status(node_id: int, fallback: str = "") -> str:
+    """Lazy-Statusübersetzung für Datenbankmodule (vermeidet Zirkularimporte beim Paketstart)."""
+    if fallback and not os.path.exists(DB_FILE):
+        return fallback
+    try:
+        from Structure.Language_Manager import tr_status
+        text = tr_status(node_id)
+        if text == "*NA*" and fallback:
+            return fallback
+        return text
+    except Exception:
+        return fallback if fallback else f"*NA*({node_id})"
+
+
+def _tr_status_fmt(node_id: int, fallback: str = "", **kwargs) -> str:
+    """Lazy-Statusformatierung für Datenbankmodule (vermeidet Zirkularimporte beim Paketstart)."""
+    if fallback and not os.path.exists(DB_FILE):
+        return fallback.format(**kwargs) if kwargs else fallback
+    try:
+        from Structure.Language_Manager import tr_status_fmt
+        text = tr_status_fmt(node_id, **kwargs)
+        if text == "*NA*" and fallback:
+            return fallback.format(**kwargs) if kwargs else fallback
+        return text
+    except Exception:
+        if fallback:
+            return fallback.format(**kwargs) if kwargs else fallback
+        return f"*NA*({node_id})"
+
+
 def parse_version_tuple(v_str):
     """Zerlegt Versionsstrings in vergleichbare Segmente ((0, int) oder (1, str))."""
     if not v_str:
@@ -51,9 +81,9 @@ def get_db_connection() -> sqlite3.Connection:
     if not os.path.exists(DB_FILE) and os.path.exists(TEMPLATE_DB_FILE):
         try:
             shutil.copy2(TEMPLATE_DB_FILE, DB_FILE)
-            logging.info(f"Starfield LOH Bootstrapping: Arbeitsdatenbank aus Template initialisiert ({DB_FILE}).")
+            logging.info(_tr_status_fmt(1448, fallback="Starfield LOH Bootstrapping: Arbeitsdatenbank aus Template initialisiert ({db_file}).", db_file=DB_FILE))  # Bootstrapping der Arbeitsdatenbank erfolgreich
         except Exception as e:
-            logging.error(f"Fehler beim Bootstrapping der Datenbank: {e}")
+            logging.error(_tr_status_fmt(1449, fallback="Fehler beim Bootstrapping der Datenbank: {err}", err=e))  # Fehler beim Bootstrapping der Datenbank
     conn = sqlite3.connect(DB_FILE)
     conn.row_factory = sqlite3.Row
     conn.execute("PRAGMA foreign_keys = ON;")
@@ -77,9 +107,7 @@ def set_foreign_keys(conn: sqlite3.Connection, enabled: bool) -> bool:
     actual = conn.execute("PRAGMA foreign_keys;").fetchone()[0]
     if actual != target_int:
         raise RuntimeError(
-            f"Kritischer Datenbank-Integritätsfehler: "
-            f"PRAGMA foreign_keys konnte nicht auf {target_str} ({target_int}) geschaltet werden. "
-            f"Aktueller Zustand ist {actual}."
+            _tr_status_fmt(1450, target_str=target_str, target_int=target_int, actual=actual)  # Kritischer Fremdschlüssel-Integritätsfehler
         )
     return True
 
@@ -134,13 +162,13 @@ def ensure_default_database_mode() -> None:
         row = cur.fetchone()
         mode = row[0].lower() if row else ""
         if mode == "wal":
-            logging.info("Starfield LOH Selbstheilung: Setze DB-Journalmodus von WAL auf DELETE zurück...")
+            logging.info(_tr_status(1451))  # Selbstheilung WAL auf DELETE
             cur.execute("PRAGMA wal_checkpoint(TRUNCATE);")
             cur.execute("PRAGMA journal_mode = DELETE;")
             cur.execute("PRAGMA synchronous = FULL;")
         conn.close()
     except Exception as e:
-        logging.warning(f"ensure_default_database_mode fehlgeschlagen: {e}")
+        logging.warning(_tr_status_fmt(1452, err=e))  # ensure_default_database_mode fehlgeschlagen
     ensure_conflict_solution_types_schema()
     ensure_mods_category_loot_schema()
     ensure_mods_updates_schema()
@@ -191,7 +219,7 @@ def ensure_mods_updates_schema(conn: sqlite3.Connection = None) -> None:
         """)
         conn.commit()
     except Exception as e:
-        logging.error(f"Fehler in ensure_mods_updates_schema: {e}")
+        logging.error(_tr_status_fmt(1453, func="ensure_mods_updates_schema", err=e))  # Fehler in ensure_mods_updates_schema
     finally:
         if close_after and conn:
             conn.close()
@@ -217,7 +245,7 @@ def ensure_mods_category_loot_schema(conn: sqlite3.Connection = None) -> None:
         """)
         conn.commit()
     except Exception as e:
-        logging.error(f"Fehler in ensure_mods_category_loot_schema: {e}")
+        logging.error(_tr_status_fmt(1453, func="ensure_mods_category_loot_schema", err=e))  # Fehler in ensure_mods_category_loot_schema
     finally:
         if close_after and conn:
             conn.close()
@@ -264,7 +292,7 @@ def ensure_conflict_solution_types_schema(conn: sqlite3.Connection = None) -> No
             """)
             conn.commit()
     except Exception as e:
-        logging.error(f"Fehler in ensure_conflict_solution_types_schema: {e}")
+        logging.error(_tr_status_fmt(1453, func="ensure_conflict_solution_types_schema", err=e))  # Fehler in ensure_conflict_solution_types_schema
     finally:
         if close_after and conn:
             conn.close()
@@ -276,7 +304,7 @@ def enable_db_performance_mode(conn: sqlite3.Connection) -> None:
         conn.execute("PRAGMA journal_mode = WAL;")
         conn.execute("PRAGMA synchronous = NORMAL;")
     except Exception as e:
-        logging.warning(f"Konnte Performance-Pragmas nicht aktivieren: {e}")
+        logging.warning(_tr_status_fmt(1454, err=e))  # Performance-Pragmas nicht aktivierbar
 
 
 def restore_db_default_mode(conn: sqlite3.Connection) -> None:
@@ -286,7 +314,7 @@ def restore_db_default_mode(conn: sqlite3.Connection) -> None:
         conn.execute("PRAGMA journal_mode = DELETE;")
         conn.execute("PRAGMA synchronous = FULL;")
     except Exception as e:
-        logging.warning(f"Konnte Default-Pragmas nicht wiederherstellen: {e}")
+        logging.warning(_tr_status_fmt(1455, err=e))  # Default-Pragmas nicht wiederherstellbar
 
 
 def init_sorter_results_table() -> bool:
@@ -305,7 +333,7 @@ def init_sorter_results_table() -> bool:
             """)
             return True
     except sqlite3.Error as e:
-        logging.error(f"Fehler bei init_sorter_results_table: {e}")
+        logging.error(_tr_status_fmt(1453, func="init_sorter_results_table", err=e))  # Fehler in init_sorter_results_table
         return False
 
 
@@ -397,5 +425,5 @@ def init_loh_executions_table() -> bool:
 
             return True
     except sqlite3.Error as e:
-        logging.error(f"Fehler bei init_loh_executions_table: {e}")
+        logging.error(_tr_status_fmt(1453, func="init_loh_executions_table", err=e))  # Fehler in init_loh_executions_table
         return False

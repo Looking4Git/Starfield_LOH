@@ -14,7 +14,7 @@ import sqlite3
 import logging
 
 from Structure.Database.Database_Core import (
-    get_db_connection, db_connection, db_cursor
+    get_db_connection, db_connection, db_cursor, _tr_status_fmt
 )
 
 
@@ -82,7 +82,7 @@ def create_view_mods_conflicts_matrix() -> bool:
             cursor.executescript(view_sql)
             return True
     except sqlite3.Error as e:
-        logging.error(f"Fehler beim Erstellen von View_Mods_Conflicts_Matrix: {e}")
+        logging.error(_tr_status_fmt(1480, view_name="View_Mods_Conflicts_Matrix", err=e))  # Fehler beim Erstellen von View_Mods_Conflicts_Matrix
         return False
 
 
@@ -101,7 +101,7 @@ def get_mod_conflicts_matrix(mod_id: int) -> list[dict]:
             cursor.execute(query, (mod_id, mod_id))
             return [dict(row) for row in cursor.fetchall()]
     except sqlite3.Error as e:
-        logging.error(f"Fehler bei get_mod_conflicts_matrix für Mod ID {mod_id}: {e}")
+        logging.error(_tr_status_fmt(1481, mod_id=mod_id, err=e))  # Fehler bei get_mod_conflicts_matrix
         return []
 
 
@@ -161,7 +161,7 @@ def create_view_category_dimension_max(conn=None) -> bool:
         conn.commit()
         return True
     except Exception as e:
-        logging.error(f"Fehler beim Erstellen von View_Category_Dimension_Max: {e}")
+        logging.error(_tr_status_fmt(1480, view_name="View_Category_Dimension_Max", err=e))  # Fehler beim Erstellen von View_Category_Dimension_Max
         return False
     finally:
         if close_conn and conn:

@@ -1,3 +1,847 @@
+CREATE TABLE "Assessments" (
+            ID INTEGER NOT NULL PRIMARY KEY AUTOINCREMENT,
+            ID_Node INTEGER NOT NULL,
+            Number_of_Stars INTEGER,
+            FOREIGN KEY (ID_Node) REFERENCES LOH_Languages_Nodes(ID)
+        );
+
+CREATE TABLE "Categories_Creations" (
+	"ID"	INTEGER NOT NULL,
+	"Name"	TEXT NOT NULL,
+	"ID_Category_LOH"	INTEGER,
+	PRIMARY KEY("ID" AUTOINCREMENT),
+	FOREIGN KEY("ID_Category_LOH") REFERENCES "Categories_LOH"("ID")
+);
+
+CREATE TABLE "Categories_LOH" (
+            ID INTEGER NOT NULL PRIMARY KEY AUTOINCREMENT,
+            Position INTEGER NOT NULL UNIQUE,
+            ID_Node INTEGER NOT NULL,
+            FOREIGN KEY (ID_Node) REFERENCES LOH_Languages_Nodes(ID)
+        );
+
+CREATE TABLE Classifier_Result_Types (
+                ID INTEGER PRIMARY KEY,
+                Type TEXT NOT NULL
+            );
+
+CREATE TABLE "Components" (
+	"ID"	INTEGER NOT NULL,
+	"File"	TEXT NOT NULL,
+	"Is_Masterfile"	INTEGER DEFAULT 0,
+	"Is_Blueprint"	INTEGER DEFAULT 0, Filedate_Last_Check TEXT,
+	PRIMARY KEY("ID" AUTOINCREMENT)
+);
+
+CREATE TABLE Components_ESM_CELL_LCTN (
+            ID INTEGER NOT NULL,
+            Component_ID INTEGER NOT NULL,
+            Cell_FormID INTEGER NOT NULL,
+            FormID_LCTN INTEGER NOT NULL, Is_PackIn INTEGER DEFAULT 0,
+            PRIMARY KEY (ID AUTOINCREMENT),
+            FOREIGN KEY (Component_ID) REFERENCES Components(ID) ON DELETE CASCADE
+        );
+
+CREATE TABLE Components_ESM_Dummies (
+                Component_ID INTEGER NOT NULL,
+                FormID_Local INTEGER NOT NULL,
+                Sig TEXT NOT NULL,
+                Dummy_Type TEXT,
+                PRIMARY KEY (Component_ID, FormID_Local)
+            );
+
+CREATE TABLE Components_ESM_FormIDs (
+        Component_ID INTEGER,
+        FormID_Local INTEGER,
+        Sig TEXT,
+        Is_Override INTEGER,
+        Master_Component_ID INTEGER,
+        Master_Is_System INTEGER,
+        Cell_FormID INTEGER,
+        EDID TEXT,
+        Base_FormID INTEGER,
+        PRIMARY KEY (Component_ID, FormID_Local, Is_Override)
+    );
+
+CREATE TABLE "Components_ESM_LCTN" (
+	"ID"	INTEGER NOT NULL,
+	"Component_ID"	INTEGER NOT NULL,
+	"FormID_Local"	INTEGER NOT NULL,
+	"FormID_Keyword"	INTEGER NOT NULL,
+	PRIMARY KEY("ID" AUTOINCREMENT),
+	FOREIGN KEY("Component_ID") REFERENCES "Components"("ID") ON DELETE CASCADE
+);
+
+CREATE TABLE "Components_ESM_References" (
+        "Component_ID" INTEGER NOT NULL, "ACHR" INTEGER DEFAULT 0, "ALCH" INTEGER DEFAULT 0, "ALCH_Override" INTEGER DEFAULT 0, "ALCH_Remove" INTEGER DEFAULT 0, "AMMO" INTEGER DEFAULT 0, "AMMO_Override" INTEGER DEFAULT 0, "ARMO" INTEGER DEFAULT 0, "ARMO_Override" INTEGER DEFAULT 0, "AVIF" INTEGER DEFAULT 0, "AVIF_Override" INTEGER DEFAULT 0, "BIOM" INTEGER DEFAULT 0, "BIOM_Override" INTEGER DEFAULT 0, "BOOK" INTEGER DEFAULT 0, "BOOK_Override" INTEGER DEFAULT 0, "CAMS" INTEGER DEFAULT 0, "CAMS_Override" INTEGER DEFAULT 0, "CELL" INTEGER DEFAULT 0, "CELL_Dummy" INTEGER DEFAULT 0, "CELL_Override" INTEGER DEFAULT 0, "CELL_Override_Dummy" INTEGER DEFAULT 0, "CELL_Override_PackIn" INTEGER DEFAULT 0, "CELL_PackIn" INTEGER DEFAULT 0, "CLFM" INTEGER DEFAULT 0, "CLFM_KYWD_Character" INTEGER DEFAULT 0, "CLFM_KYWD_Character_Override" INTEGER DEFAULT 0, "CLFM_KYWD_Ship" INTEGER DEFAULT 0, "CLFM_KYWD_Ship_Override" INTEGER DEFAULT 0, "CLFM_KYWD_Skin" INTEGER DEFAULT 0, "CLFM_KYWD_Skin_Override" INTEGER DEFAULT 0, "CLFM_Override" INTEGER DEFAULT 0, "CLMT" INTEGER DEFAULT 0, "CLMT_Override" INTEGER DEFAULT 0, "COBJ" INTEGER DEFAULT 0, "COBJ_BNAM_Outpost_Heavy" INTEGER DEFAULT 0, "COBJ_BNAM_Outpost_Heavy_Override" INTEGER DEFAULT 0, "COBJ_BNAM_Outpost_Soft" INTEGER DEFAULT 0, "COBJ_BNAM_Outpost_Soft_Override" INTEGER DEFAULT 0, "COBJ_BNAM_Ship" INTEGER DEFAULT 0, "COBJ_BNAM_Ship_Override" INTEGER DEFAULT 0, "COBJ_Override" INTEGER DEFAULT 0, "CONT" INTEGER DEFAULT 0, "CONT_Override" INTEGER DEFAULT 0, "CPTH" INTEGER DEFAULT 0, "CPTH_Override" INTEGER DEFAULT 0, "DIAL" INTEGER DEFAULT 0, "DIAL_Override" INTEGER DEFAULT 0, "EFSH" INTEGER DEFAULT 0, "EFSH_Override" INTEGER DEFAULT 0, "EFSH_Remove" INTEGER DEFAULT 0, "ENCH" INTEGER DEFAULT 0, "ENCH_Override" INTEGER DEFAULT 0, "ENCH_Remove" INTEGER DEFAULT 0, "FLOR" INTEGER DEFAULT 0, "FLOR_Override" INTEGER DEFAULT 0, "FLOR_Remove" INTEGER DEFAULT 0, "FLST" INTEGER DEFAULT 0, "FLST_Override" INTEGER DEFAULT 0, "FURN" INTEGER DEFAULT 0, "FURN_Override" INTEGER DEFAULT 0, "FURN_VCMT" INTEGER DEFAULT 0, "FURN_VCMT_Override" INTEGER DEFAULT 0, "FURN_VCTT" INTEGER DEFAULT 0, "FURN_VCTT_Override" INTEGER DEFAULT 0, "FURN_VMRT" INTEGER DEFAULT 0, "FURN_VMRT_Override" INTEGER DEFAULT 0, "FURN_VWWD" INTEGER DEFAULT 0, "FURN_VWWD_Override" INTEGER DEFAULT 0, "GBFM" INTEGER DEFAULT 0, "GBFM_EDID_CrowdRegion" INTEGER DEFAULT 0, "GBFM_EDID_CrowdRegion_Override" INTEGER DEFAULT 0, "GBFM_EDID_Vehicle" INTEGER DEFAULT 0, "GBFM_EDID_Vehicle_Override" INTEGER DEFAULT 0, "GBFM_Override" INTEGER DEFAULT 0, "GLOB" INTEGER DEFAULT 0, "GLOB_Override" INTEGER DEFAULT 0, "GMST" INTEGER DEFAULT 0, "GMST_Override" INTEGER DEFAULT 0, "HDPT" INTEGER DEFAULT 0, "HDPT_Override" INTEGER DEFAULT 0, "IMAD" INTEGER DEFAULT 0, "IMAD_Override" INTEGER DEFAULT 0, "INFO" INTEGER DEFAULT 0, "INFO_Override" INTEGER DEFAULT 0, "INNR" INTEGER DEFAULT 0, "INNR_Override" INTEGER DEFAULT 0, "KEYM" INTEGER DEFAULT 0, "KEYM_Override" INTEGER DEFAULT 0, "KYWD" INTEGER DEFAULT 0, "LCTN" INTEGER DEFAULT 0, "LCTN_KYWD_City" INTEGER DEFAULT 0, "LCTN_KYWD_City_Override" INTEGER DEFAULT 0, "LCTN_KYWD_Dungeon" INTEGER DEFAULT 0, "LCTN_KYWD_Dungeon_Override" INTEGER DEFAULT 0, "LCTN_KYWD_Playerhome" INTEGER DEFAULT 0, "LCTN_KYWD_Playerhome_Override" INTEGER DEFAULT 0, "LCTN_KYWD_Settlement" INTEGER DEFAULT 0, "LCTN_KYWD_Settlement_Override" INTEGER DEFAULT 0, "LCTN_Override" INTEGER DEFAULT 0, "LIGH" INTEGER DEFAULT 0, "LIGH_FNAM" INTEGER DEFAULT 0, "LIGH_Override" INTEGER DEFAULT 0, "LMSW" INTEGER DEFAULT 0, "LMSW_Override" INTEGER DEFAULT 0, "LVLI" INTEGER DEFAULT 0, "LVLI_Override" INTEGER DEFAULT 0, "LVLN" INTEGER DEFAULT 0, "LVLN_Override" INTEGER DEFAULT 0, "LVLP" INTEGER DEFAULT 0, "LVLP_Override" INTEGER DEFAULT 0, "MGEF" INTEGER DEFAULT 0, "MGEF_Override" INTEGER DEFAULT 0, "MGEF_Remove" INTEGER DEFAULT 0, "MISC" INTEGER DEFAULT 0, "MISC_Override" INTEGER DEFAULT 0, "MOVT" INTEGER DEFAULT 0, "MOVT_Override" INTEGER DEFAULT 0, "MSTT" INTEGER DEFAULT 0, "MSTT_Override" INTEGER DEFAULT 0, "MUSC" INTEGER DEFAULT 0, "MUSC_Override" INTEGER DEFAULT 0, "NAVM" INTEGER DEFAULT 0, "NPC_" INTEGER DEFAULT 0, "NPC__Dummy" INTEGER DEFAULT 0, "NPC__KYWD_Companion" INTEGER DEFAULT 0, "NPC__KYWD_Companion_Override" INTEGER DEFAULT 0, "NPC__KYWD_Creature" INTEGER DEFAULT 0, "NPC__KYWD_Creature_Override" INTEGER DEFAULT 0, "NPC__KYWD_Ship" INTEGER DEFAULT 0, "NPC__KYWD_Ship_Override" INTEGER DEFAULT 0, "NPC__KYWD_Shop" INTEGER DEFAULT 0, "NPC__KYWD_Shop_Override" INTEGER DEFAULT 0, "NPC__Override" INTEGER DEFAULT 0, "OMOD" INTEGER DEFAULT 0, "OMOD_Override" INTEGER DEFAULT 0, "PCBN" INTEGER DEFAULT 0, "PCCN" INTEGER DEFAULT 0, "PERK" INTEGER DEFAULT 0, "PERK_Override" INTEGER DEFAULT 0, "PERK_Remove" INTEGER DEFAULT 0, "PKIN" INTEGER DEFAULT 0, "QUST" INTEGER DEFAULT 0, "QUST_FULL" INTEGER DEFAULT 0, "QUST_INDX" INTEGER DEFAULT 0, "QUST_Override" INTEGER DEFAULT 0, "QUST_QOBJ" INTEGER DEFAULT 0, "QUST_QTYP_0" INTEGER DEFAULT 0, "QUST_QTYP_1" INTEGER DEFAULT 0, "QUST_QTYP_2" INTEGER DEFAULT 0, "QUST_QTYP_3" INTEGER DEFAULT 0, "QUST_QTYP_4" INTEGER DEFAULT 0, "QUST_QTYP_5" INTEGER DEFAULT 0, "RACE" INTEGER DEFAULT 0, "RACE_Override" INTEGER DEFAULT 0, "REFR" INTEGER DEFAULT 0, "REFR_Buried" INTEGER DEFAULT 0, "REFR_Deleted" INTEGER DEFAULT 0, "REFR_Disabled" INTEGER DEFAULT 0, "REGN" INTEGER DEFAULT 0, "REGN_Override" INTEGER DEFAULT 0, "RSPJ" INTEGER DEFAULT 0, "RSPJ_Override" INTEGER DEFAULT 0, "SFBK" INTEGER DEFAULT 0, "SFBK_Override" INTEGER DEFAULT 0, "SOUN" INTEGER DEFAULT 0, "SOUN_Override" INTEGER DEFAULT 0, "SPEL" INTEGER DEFAULT 0, "SPEL_Override" INTEGER DEFAULT 0, "SPEL_Remove" INTEGER DEFAULT 0, "STAT" INTEGER DEFAULT 0, "STAT_Override" INTEGER DEFAULT 0, "STBH" INTEGER DEFAULT 0, "STBH_Override" INTEGER DEFAULT 0, "STDT" INTEGER DEFAULT 0, "STDT_Override" INTEGER DEFAULT 0, "STMP" INTEGER DEFAULT 0, "STMP_Override" INTEGER DEFAULT 0, "STND" INTEGER DEFAULT 0, "STND_Override" INTEGER DEFAULT 0, "Shifter_Quest_Chest" REAL DEFAULT 0.0, "Shifter_Quest_Ship" REAL DEFAULT 0.0, "Shifter_Quest_Starter" REAL DEFAULT 0.0, "Shifter_Quest_Trader" REAL DEFAULT 0.0, "TERM" INTEGER DEFAULT 0, "TERM_Override" INTEGER DEFAULT 0, "TXST" INTEGER DEFAULT 0, "TXST_Override" INTEGER DEFAULT 0, "WEAP" INTEGER DEFAULT 0, "WEAP_KWDA_Helper" INTEGER DEFAULT 0, "WEAP_KWDA_Helper_Override" INTEGER DEFAULT 0, "WEAP_KWDA_Ship" INTEGER DEFAULT 0, "WEAP_KWDA_Ship_Override" INTEGER DEFAULT 0, "WEAP_KWDA_Vehicle" INTEGER DEFAULT 0, "WEAP_KWDA_Vehicle_Override" INTEGER DEFAULT 0, "WEAP_Override" INTEGER DEFAULT 0, "WRLD" INTEGER DEFAULT 0, "WRLD_Override" INTEGER DEFAULT 0, "WTHS" INTEGER DEFAULT 0, "WTHS_Override" INTEGER DEFAULT 0, ARMO_Dummy INTEGER DEFAULT 0,
+        PRIMARY KEY ("Component_ID"),
+        FOREIGN KEY ("Component_ID") REFERENCES "Components"("ID") ON DELETE CASCADE
+    );
+
+CREATE TABLE "Components_References_Base" (
+    "Component_ID" INTEGER PRIMARY KEY,
+    
+    -- Berechnungsspalten für Dimensionen
+    "dim_calc_inner_Bugfix" REAL,
+    "dim_calc_outer_Bugfix" REAL,
+    "dim_calc_inner_Overhaul" INTEGER,
+    "dim_calc_outer_Overhaul" INTEGER,
+    "dim_calc_inner_Quest" REAL,
+    "dim_calc_outer_Quest" INTEGER,
+    "dim_calc_inner_Umgebung" REAL,
+    "dim_calc_outer_Umgebung" REAL,
+    "dim_calc_inner_Städte" REAL,
+    "dim_calc_outer_Städte" REAL,
+    "dim_calc_inner_Gebäude" REAL,
+    "dim_calc_outer_Gebäude" REAL,
+    "dim_calc_inner_Spielerheime" REAL,
+    "dim_calc_outer_Spielerheime" REAL,
+    "dim_calc_inner_Außenposten" REAL,
+    "dim_calc_outer_Außenposten" REAL,
+    "dim_calc_inner_Einrichtung" REAL,
+    "dim_calc_outer_Einrichtung" REAL,
+    "dim_calc_inner_POIs" REAL,
+    "dim_calc_outer_POIs" REAL,
+    "dim_calc_inner_Pflanzen" REAL,
+    "dim_calc_outer_Pflanzen" REAL,
+    "dim_calc_inner_Gameplay" REAL,
+    "dim_calc_outer_Gameplay" REAL,
+    "dim_calc_inner_NPCs" REAL,
+    "dim_calc_outer_NPCs" REAL,
+    "dim_calc_inner_Begleiter" REAL,
+    "dim_calc_outer_Begleiter" REAL,
+    "dim_calc_inner_Kreaturen" REAL,
+    "dim_calc_outer_Kreaturen" REAL,
+    "dim_calc_inner_Texturen" REAL,
+    "dim_calc_outer_Texturen" REAL,
+    "dim_calc_inner_Licht" REAL,
+    "dim_calc_outer_Licht" REAL,
+    "dim_calc_inner_Effekte" REAL,
+    "dim_calc_outer_Effekte" REAL,
+    "dim_calc_inner_Sound" REAL,
+    "dim_calc_outer_Sound" REAL,
+    "dim_calc_inner_Interface" REAL,
+    "dim_calc_outer_Interface" REAL,
+    "dim_calc_inner_Sortierung" REAL,
+    "dim_calc_outer_Sortierung" REAL,
+    "dim_calc_inner_Tweaks" REAL,
+    "dim_calc_outer_Tweaks" REAL,
+    "dim_calc_inner_Charakter" REAL,
+    "dim_calc_outer_Charakter" REAL,
+    "dim_calc_inner_Kleidung" REAL,
+    "dim_calc_outer_Kleidung" REAL,
+    "dim_calc_inner_Waffen" REAL,
+    "dim_calc_outer_Waffen" REAL,
+    "dim_calc_inner_Crafting" REAL,
+    "dim_calc_outer_Crafting" REAL,
+    "dim_calc_inner_Schiffe" REAL,
+    "dim_calc_outer_Schiffe" REAL,
+    "dim_calc_inner_Fahrzeuge" REAL,
+    "dim_calc_outer_Fahrzeuge" REAL,
+    "dim_calc_inner_Items" REAL,
+    "dim_calc_outer_Items" REAL,
+    "dim_calc_inner_Skins" REAL,
+    "dim_calc_outer_Skins" REAL,
+    "dim_calc_inner_Remove" REAL,
+    "dim_calc_outer_Remove" REAL,
+    
+    -- Dynamisch ermittelte Zellen
+    "qry_CELL_City" INTEGER,
+    "qry_CELL_Override_City" INTEGER,
+    "qry_CELL_City_PackIn" INTEGER,
+    "qry_CELL_Override_City_PackIn" INTEGER,
+    "qry_CELL_Settlement" INTEGER,
+    "qry_CELL_Override_Settlement" INTEGER,
+    "qry_CELL_Settlement_PackIn" INTEGER,
+    "qry_CELL_Override_Settlement_PackIn" INTEGER,
+    "qry_CELL_Playerhome" INTEGER,
+    "qry_CELL_Override_Playerhome" INTEGER,
+    "qry_CELL_Playerhome_PackIn" INTEGER,
+    "qry_CELL_Override_Playerhome_PackIn" INTEGER,
+    "qry_CELL_Dungeon" INTEGER,
+    "qry_CELL_Override_Dungeon" INTEGER,
+    "qry_CELL_Dungeon_PackIn" INTEGER,
+    "qry_CELL_Override_Dungeon_PackIn" INTEGER,
+    "qry_CELL_Ship" INTEGER,
+    "qry_CELL_Override_Ship" INTEGER,
+    "qry_CELL_Ship_PackIn" INTEGER,
+    "qry_CELL_Override_Ship_PackIn" INTEGER,
+    
+    -- Berechnete Werte
+    "calc_Total_Base_Val" INTEGER,
+    "calc_Total_Override_Val" INTEGER,
+    "calc_Num_Override_Categories" INTEGER,
+    "calc_Overhaul_Active_Areas" INTEGER,
+    "calc_CELL_real" INTEGER,
+    "calc_CELL_Override_real" INTEGER,
+    "calc_CELL_Environment" INTEGER,
+    "calc_CELL_Override_Environment" INTEGER,
+    "calc_Helper_Objects" INTEGER,
+    "calc_Helper_Objects_Ratio" REAL,
+    "calc_Override_Ratio" REAL, calc_CELL_City_Refs INTEGER DEFAULT 0, calc_CELL_City_Structural_Refs INTEGER DEFAULT 0, calc_CELL_Environment_Refs INTEGER DEFAULT 0, calc_CELL_Environment_Structural_Refs INTEGER DEFAULT 0,
+    
+    FOREIGN KEY("Component_ID") REFERENCES "Components"("ID") ON DELETE CASCADE
+);
+
+CREATE TABLE "Components_System" (
+            "ID" INTEGER NOT NULL,
+            "File" TEXT NOT NULL UNIQUE,
+            "Filedate_Last_Check" TEXT, "Is_Masterfile" INTEGER DEFAULT 0, "Is_Blueprint" INTEGER DEFAULT 0,
+            PRIMARY KEY("ID" AUTOINCREMENT)
+        );
+
+CREATE TABLE Components_System_CELL_LCTN (
+            ID INTEGER NOT NULL,
+            Component_ID INTEGER NOT NULL,
+            Cell_FormID INTEGER NOT NULL,
+            FormID_LCTN INTEGER NOT NULL, Is_PackIn INTEGER DEFAULT 0,
+            PRIMARY KEY (ID AUTOINCREMENT),
+            FOREIGN KEY (Component_ID) REFERENCES Components_System(ID) ON DELETE CASCADE
+        );
+
+CREATE TABLE Components_System_FormIDs (
+        Component_ID INTEGER,
+        FormID_Local INTEGER,
+        Sig TEXT,
+        Is_Override INTEGER,
+        Master_Component_ID INTEGER,
+        Master_Is_System INTEGER,
+        Cell_FormID INTEGER,
+        EDID TEXT,
+        Base_FormID INTEGER,
+        PRIMARY KEY (Component_ID, FormID_Local, Is_Override)
+    );
+
+CREATE TABLE "Components_System_LCTN" (
+	"ID"	INTEGER NOT NULL,
+	"Component_ID"	INTEGER NOT NULL,
+	"FormID_Local"	INTEGER NOT NULL,
+	"FormID_Keyword"	INTEGER NOT NULL,
+	PRIMARY KEY("ID" AUTOINCREMENT),
+	FOREIGN KEY("Component_ID") REFERENCES "Components_System"("ID") ON DELETE CASCADE
+);
+
+CREATE TABLE "Components_System_Names" (
+            "File" TEXT NOT NULL PRIMARY KEY COLLATE NOCASE,
+            "ID_Node" INTEGER NOT NULL,
+            FOREIGN KEY ("ID_Node") REFERENCES "LOH_Languages_Nodes"("ID")
+        );
+
+CREATE TABLE Conflict_Solution_Types (
+                ID INTEGER PRIMARY KEY,
+                Name TEXT NOT NULL
+            );
+
+CREATE TABLE "LOH_Executions" (
+        Script_Name TEXT PRIMARY KEY,
+        Date        TEXT NOT NULL,
+        Time_Start  TEXT NOT NULL,
+        Time_End    TEXT,
+        State       INTEGER REFERENCES LOH_Executions_States(ID)
+    );
+
+CREATE TABLE LOH_Executions_States (
+            ID INTEGER PRIMARY KEY,
+            ID_Node INTEGER NOT NULL REFERENCES LOH_Languages_Nodes(ID)
+        );
+
+CREATE TABLE "LOH_Languages" (
+    "ID"                    INTEGER PRIMARY KEY,
+    "Language_Code"         TEXT NOT NULL UNIQUE,
+    "Language"              TEXT NOT NULL UNIQUE);
+
+CREATE TABLE "LOH_Languages_Markers" (
+            "Language_Code" TEXT NOT NULL COLLATE NOCASE,
+            "Marker"        TEXT NOT NULL COLLATE NOCASE,
+            PRIMARY KEY ("Language_Code", "Marker"),
+            FOREIGN KEY ("Language_Code") REFERENCES "LOH_Languages_Platform"("Language_Code") ON DELETE CASCADE
+        );
+
+CREATE TABLE "LOH_Languages_Nodes" (
+    "ID"      INTEGER PRIMARY KEY AUTOINCREMENT,
+    "Node"    TEXT NOT NULL,
+    "Module"  TEXT NOT NULL,
+    "Length"  INTEGER DEFAULT NULL,
+    UNIQUE("Module", "Node")
+);
+
+CREATE TABLE "LOH_Languages_Platform" (
+            "Language_Code"         TEXT PRIMARY KEY COLLATE NOCASE,
+            "IS_Supports_Creations" INTEGER NOT NULL DEFAULT 0,
+            "IS_Supports_Nexus"     INTEGER NOT NULL DEFAULT 0
+        );
+
+CREATE TABLE "LOH_Languages_Translations" (
+    "ID_Node"     INTEGER NOT NULL REFERENCES "LOH_Languages_Nodes"("ID") ON DELETE CASCADE,
+    "ID_Language" INTEGER NOT NULL REFERENCES "LOH_Languages"("ID") ON DELETE CASCADE,
+    "Content"     TEXT NOT NULL,
+    PRIMARY KEY("ID_Node", "ID_Language")
+);
+
+CREATE TABLE "LoadOrder" (
+	"ID_Profile"	INTEGER NOT NULL,
+	"ID_Component"	INTEGER NOT NULL,
+	"Position"	INTEGER NOT NULL,
+	"Is_Active"	INTEGER NOT NULL DEFAULT 1,
+	PRIMARY KEY("ID_Component","ID_Profile"),
+	UNIQUE("ID_Profile","Position"),
+	FOREIGN KEY("ID_Component") REFERENCES "Components"("ID") ON DELETE CASCADE
+);
+
+CREATE TABLE LoadOrder_Classifier_Matrix (
+                    Mod_ID INTEGER,
+                    Component_ID INTEGER,
+                    "1" INTEGER DEFAULT 1, "2" INTEGER DEFAULT 1, "3" INTEGER DEFAULT 1, "4" INTEGER DEFAULT 1, "5" INTEGER DEFAULT 1, "6" INTEGER DEFAULT 1, "7" INTEGER DEFAULT 1, "8" INTEGER DEFAULT 1, "30" INTEGER DEFAULT 1, "31" INTEGER DEFAULT 1, "9" INTEGER DEFAULT 1, "10" INTEGER DEFAULT 1, "11" INTEGER DEFAULT 1, "12" INTEGER DEFAULT 1, "32" INTEGER DEFAULT 1, "33" INTEGER DEFAULT 1, "13" INTEGER DEFAULT 1, "14" INTEGER DEFAULT 1, "15" INTEGER DEFAULT 1, "16" INTEGER DEFAULT 1, "17" INTEGER DEFAULT 1, "18" INTEGER DEFAULT 1, "19" INTEGER DEFAULT 1, "20" INTEGER DEFAULT 1, "21" INTEGER DEFAULT 1, "22" INTEGER DEFAULT 1, "23" INTEGER DEFAULT 1, "24" INTEGER DEFAULT 1, "25" INTEGER DEFAULT 1, "26" INTEGER DEFAULT 1, "27" INTEGER DEFAULT 1, "28" INTEGER DEFAULT 1,
+                    PRIMARY KEY (Mod_ID, Component_ID),
+                    FOREIGN KEY(Mod_ID) REFERENCES Mods(ID) ON DELETE CASCADE,
+                    FOREIGN KEY(Component_ID) REFERENCES Components(ID) ON DELETE CASCADE
+                );
+
+CREATE TABLE "LoadOrder_Classifier_Results" (
+        "Step_ID" INTEGER NOT NULL,
+        "Step_Description" TEXT,
+        "Mod_ID" INTEGER NOT NULL,
+        "Component_ID" INTEGER NOT NULL,
+        "CategoryLOH_ID_Looser" INTEGER NOT NULL,
+        "CategoryLOH_ID_Winner" INTEGER,
+        "Type_ID" INTEGER NOT NULL,
+        "Reason" TEXT NOT NULL,
+        PRIMARY KEY("Step_ID","Mod_ID","Component_ID","CategoryLOH_ID_Looser"),
+        FOREIGN KEY("CategoryLOH_ID_Looser") REFERENCES "Categories_LOH"("ID"),
+        FOREIGN KEY("CategoryLOH_ID_Winner") REFERENCES "Categories_LOH"("ID"),
+        FOREIGN KEY("Component_ID") REFERENCES "Components"("ID") ON DELETE CASCADE,
+        FOREIGN KEY("Mod_ID") REFERENCES "Mods"("ID") ON DELETE CASCADE,
+        FOREIGN KEY("Type_ID") REFERENCES "Classifier_Result_Types"("ID")
+    );
+
+CREATE TABLE LoadOrder_Sorter_Results (
+            Position INTEGER PRIMARY KEY,
+            Component_ID INTEGER NOT NULL,
+            Mod_ID INTEGER NOT NULL,
+            Step_ID TEXT,
+            Step_Description TEXT,
+            Reason TEXT
+        );
+
+CREATE TABLE "Mods" (
+        "ID"    INTEGER NOT NULL,
+        "Platform"    INTEGER NOT NULL,
+        "URL"    TEXT,
+        "ID_ContentCatalog"    TEXT,
+        "Name_ContentCatalog"    TEXT,
+        "Name_Online"    TEXT,
+        "ID_Nexus"    INTEGER,
+        "User_Nexus"    TEXT,
+        "Author"    TEXT,
+        "Description"    TEXT,
+        "Image"    BLOB,
+        "Category_LOH"    INTEGER,
+        "Category_LOH_Classifier"    INTEGER,
+        "Category_LOH_Classifier_Sub"    INTEGER,
+        "Assessment"    INTEGER DEFAULT 4,
+        "Note"    TEXT,
+        "Date_installed"    TEXT,
+        "Version_installed"    TEXT,
+        "Date_available"    TEXT,
+        "Version_available"    TEXT,
+        "Version_Descriptiopn"    TEXT,
+        "State"    INTEGER NOT NULL,
+        PRIMARY KEY("ID" AUTOINCREMENT),
+        FOREIGN KEY("Assessment") REFERENCES "Assessments"("ID"),
+        FOREIGN KEY("Category_LOH") REFERENCES "Categories_LOH"("ID"),
+        FOREIGN KEY("Category_LOH_Classifier") REFERENCES "Categories_LOH"("ID"),
+        FOREIGN KEY("Category_LOH_Classifier_Sub") REFERENCES "Categories_LOH"("ID"),
+        FOREIGN KEY("Platform") REFERENCES "Platforms"("ID"),
+        FOREIGN KEY("State") REFERENCES "Mods_State"("ID")
+    );
+
+CREATE TABLE "Mods_Category_Creations" (
+                    "ID_Mod" INTEGER NOT NULL,
+                    "ID_Category_Creations" INTEGER NOT NULL,
+                    PRIMARY KEY("ID_Mod", "ID_Category_Creations"),
+                    FOREIGN KEY("ID_Category_Creations") REFERENCES "Categories_Creations"("ID") ON DELETE CASCADE,
+                    FOREIGN KEY("ID_Mod") REFERENCES "Mods"("ID") ON DELETE CASCADE
+                );
+
+CREATE TABLE Mods_Category_LOOT (
+                ID_Mod INTEGER NOT NULL PRIMARY KEY,
+                Category_LOH_ID INTEGER,
+                FOREIGN KEY (ID_Mod) REFERENCES Mods(ID) ON DELETE CASCADE,
+                FOREIGN KEY (Category_LOH_ID) REFERENCES Categories_LOH(ID)
+            );
+
+CREATE TABLE "Mods_Components" (
+                    "Mod_ID" INTEGER NOT NULL,
+                    "Component_ID" INTEGER NOT NULL,
+                    PRIMARY KEY("Mod_ID", "Component_ID"),
+                    FOREIGN KEY("Mod_ID") REFERENCES "Mods"("ID") ON DELETE CASCADE,
+                    FOREIGN KEY("Component_ID") REFERENCES "Components"("ID") ON DELETE CASCADE
+                );
+
+CREATE TABLE Mods_Conflicts (
+                    Mod_ID_A             INTEGER NOT NULL,
+                    Mod_Name_A           TEXT,
+                    Component_ID_A       INTEGER NOT NULL,
+                    Component_File_A     TEXT,
+                    Mod_ID_B             INTEGER NOT NULL,
+                    Mod_Name_B           TEXT,
+                    Component_ID_B       INTEGER NOT NULL,
+                    Component_File_B     TEXT,
+                    Sig                  TEXT NOT NULL,
+                    FormID               INTEGER NOT NULL,
+                    EDID                 TEXT,
+                    Cell_FormID          INTEGER,
+                    Cell_EDID            TEXT,
+                    Base_FormID          INTEGER,
+                    Base_EDID            TEXT,
+                    Step_ID              TEXT NOT NULL DEFAULT '0',
+                    Step_Description     TEXT,
+                    Conflict_Type        INTEGER NOT NULL DEFAULT 2,
+                    Reason               TEXT,
+                    ID_Mod_Requirement   INTEGER,
+                    ID_Mod_Dependent     INTEGER,
+                    Conflict_Solution_Type_ID INTEGER REFERENCES Conflict_Solution_Types(ID),
+                    PRIMARY KEY (Component_ID_A, Component_ID_B, FormID, Sig)
+                );
+
+CREATE TABLE "Mods_Requirements" (
+                    "ID_Mod"	INTEGER NOT NULL,
+                    "ID_Mod_Requirement"	INTEGER NOT NULL, "Header_Detection" INTEGER NOT NULL DEFAULT 0,
+                    PRIMARY KEY("ID_Mod","ID_Mod_Requirement"),
+                    FOREIGN KEY("ID_Mod") REFERENCES "Mods"("ID") ON DELETE CASCADE,
+                    FOREIGN KEY("ID_Mod_Requirement") REFERENCES "Mods"("ID") ON DELETE CASCADE
+                );
+
+CREATE TABLE "Mods_Requirements_Masterfile_List" (
+            "ID_Mod"     INTEGER NOT NULL,
+            "Masterfile" TEXT NOT NULL,
+            PRIMARY KEY("ID_Mod", "Masterfile"),
+            FOREIGN KEY("ID_Mod") REFERENCES "Mods"("ID") ON DELETE CASCADE
+        );
+
+CREATE TABLE "Mods_State" (
+            ID INTEGER NOT NULL PRIMARY KEY AUTOINCREMENT,
+            ID_Node INTEGER NOT NULL,
+            FOREIGN KEY (ID_Node) REFERENCES LOH_Languages_Nodes(ID)
+        );
+
+CREATE TABLE "Mods_Updates" (
+        Mod_ID INTEGER PRIMARY KEY,
+        Date_installed TEXT,
+        Version_installed TEXT,
+        Date_available TEXT,
+        Version_available TEXT,
+        Date_update TEXT,
+        Version_update TEXT,
+        State_update INTEGER,
+        FOREIGN KEY (Mod_ID) REFERENCES Mods(ID),
+        FOREIGN KEY (State_update) REFERENCES Mods_Updates_States(ID)
+    );
+
+CREATE TABLE Mods_Updates_States (
+            ID INTEGER PRIMARY KEY,
+            ID_Node INTEGER NOT NULL REFERENCES LOH_Languages_Nodes(ID)
+        );
+
+CREATE TABLE "Platforms" (
+            ID INTEGER NOT NULL PRIMARY KEY AUTOINCREMENT,
+            ID_Node INTEGER NOT NULL,
+            FOREIGN KEY (ID_Node) REFERENCES LOH_Languages_Nodes(ID)
+        );
+
+CREATE TABLE "Profiles" (
+	"ID"	INTEGER NOT NULL,
+	"Name"	TEXT,
+	"Description"	TEXT,
+	PRIMARY KEY("ID" AUTOINCREMENT)
+);
+
+CREATE TABLE sqlite_sequence(name,seq);
+
+CREATE TABLE sqlite_stat1(tbl,idx,stat);
+
+CREATE INDEX "idx_classifier_res_mod" ON "LoadOrder_Classifier_Results" ("Mod_ID", "Component_ID");
+
+CREATE INDEX "idx_classifier_res_step" ON "LoadOrder_Classifier_Results" ("Step_ID");
+
+CREATE UNIQUE INDEX idx_comp_ref_base_id ON Components_References_Base (Component_ID);
+
+CREATE INDEX idx_dummies_lookup 
+            ON Components_ESM_Dummies(FormID_Local, Component_ID);
+
+CREATE INDEX idx_esm_cell_lctn_lookup 
+        ON Components_ESM_CELL_LCTN (Cell_FormID, FormID_LCTN);
+
+CREATE UNIQUE INDEX idx_esm_cell_lctn_unique 
+        ON Components_ESM_CELL_LCTN (Component_ID, Cell_FormID);
+
+CREATE INDEX idx_esm_formids ON Components_ESM_FormIDs (FormID_Local, Is_Override);
+
+CREATE INDEX idx_esm_formids_base ON Components_ESM_FormIDs(Base_FormID);
+
+CREATE INDEX idx_esm_formids_comp_cell ON Components_ESM_FormIDs(Component_ID, Cell_FormID) WHERE Cell_FormID IS NOT NULL;
+
+CREATE INDEX idx_esm_formids_comp_sig ON Components_ESM_FormIDs(Component_ID, Sig);
+
+CREATE INDEX "idx_loh_languages_markers_marker"
+            ON "LOH_Languages_Markers" ("Marker");
+
+CREATE INDEX "idx_loh_languages_nodes_lookup" ON "LOH_Languages_Nodes" ("Module", "Node");
+
+CREATE INDEX "idx_loh_languages_platform_creations"
+            ON "LOH_Languages_Platform" ("IS_Supports_Creations", "Language_Code");
+
+CREATE INDEX "idx_loh_languages_platform_nexus"
+            ON "LOH_Languages_Platform" ("IS_Supports_Nexus", "Language_Code");
+
+CREATE INDEX "idx_loh_languages_translations_lang" ON "LOH_Languages_Translations" ("ID_Language");
+
+CREATE INDEX "idx_mods_category_creations_id_mod" ON "Mods_Category_Creations" ("ID_Mod");
+
+CREATE INDEX "idx_mods_components_mod_id" ON "Mods_Components" ("Mod_ID");
+
+CREATE INDEX idx_mods_conflicts_comp ON Mods_Conflicts (Component_ID_A, Component_ID_B);
+
+CREATE INDEX idx_mods_conflicts_formid ON Mods_Conflicts (FormID);
+
+CREATE INDEX idx_mods_conflicts_pair ON Mods_Conflicts (Mod_ID_A, Mod_ID_B);
+
+CREATE INDEX idx_mods_conflicts_sig ON Mods_Conflicts (Sig);
+
+CREATE INDEX idx_mods_conflicts_sort_deps ON Mods_Conflicts (ID_Mod_Requirement, ID_Mod_Dependent);
+
+CREATE INDEX idx_mods_conflicts_step ON Mods_Conflicts (Step_ID);
+
+CREATE INDEX idx_mods_conflicts_type ON Mods_Conflicts (Conflict_Type);
+
+CREATE INDEX "idx_mods_req_masterfile" ON "Mods_Requirements_Masterfile_List" ("Masterfile");
+
+CREATE INDEX "idx_mods_requirements_id_mod" ON "Mods_Requirements" ("ID_Mod");
+
+CREATE INDEX "idx_mods_requirements_id_mod_requirement" ON "Mods_Requirements" ("ID_Mod_Requirement");
+
+CREATE INDEX idx_sys_cell_lctn_lookup 
+        ON Components_System_CELL_LCTN (Cell_FormID, FormID_LCTN);
+
+CREATE UNIQUE INDEX idx_sys_cell_lctn_unique 
+        ON Components_System_CELL_LCTN (Component_ID, Cell_FormID);
+
+CREATE INDEX idx_sys_formids ON Components_System_FormIDs (FormID_Local, Is_Override);
+
+CREATE VIEW View_Category_Dimension_Max AS
+        SELECT 1 AS Category_ID, 1 AS Position, 'BGS' AS Category_Name, 424 AS ID_Node, 
+                                  1.0 AS Max_Outer, 1.0 AS Max_Inner UNION ALL SELECT 2 AS Category_ID, 2 AS Position, 'Bugfix' AS Category_Name, 425 AS ID_Node, 
+                                  COALESCE(MAX(mod_outer), 1.0) AS Max_Outer, 
+                                  COALESCE(MAX(mod_inner), 1.0) AS Max_Inner 
+                           FROM (
+                               SELECT mc.Mod_ID,
+                                      SUM(COALESCE(crb."dim_calc_outer_Bugfix", 0.0)) AS mod_outer,
+                                      SUM(COALESCE(crb."dim_calc_inner_Bugfix", 0.0)) AS mod_inner
+                               FROM Components_References_Base crb
+                               JOIN Mods_Components mc ON crb.Component_ID = mc.Component_ID
+                               GROUP BY mc.Mod_ID
+                           ) UNION ALL SELECT 3 AS Category_ID, 3 AS Position, 'Overhaul' AS Category_Name, 426 AS ID_Node, 
+                                  COALESCE(MAX(mod_outer), 1.0) AS Max_Outer, 
+                                  COALESCE(MAX(mod_inner), 1.0) AS Max_Inner 
+                           FROM (
+                               SELECT mc.Mod_ID,
+                                      SUM(COALESCE(crb."dim_calc_outer_Overhaul", 0.0)) AS mod_outer,
+                                      SUM(COALESCE(crb."dim_calc_inner_Overhaul", 0.0)) AS mod_inner
+                               FROM Components_References_Base crb
+                               JOIN Mods_Components mc ON crb.Component_ID = mc.Component_ID
+                               GROUP BY mc.Mod_ID
+                           ) UNION ALL SELECT 4 AS Category_ID, 4 AS Position, 'Quest' AS Category_Name, 427 AS ID_Node, 
+                                  COALESCE(MAX(mod_outer), 1.0) AS Max_Outer, 
+                                  COALESCE(MAX(mod_inner), 1.0) AS Max_Inner 
+                           FROM (
+                               SELECT mc.Mod_ID,
+                                      SUM(COALESCE(crb."dim_calc_outer_Quest", 0.0)) AS mod_outer,
+                                      SUM(COALESCE(crb."dim_calc_inner_Quest", 0.0)) AS mod_inner
+                               FROM Components_References_Base crb
+                               JOIN Mods_Components mc ON crb.Component_ID = mc.Component_ID
+                               GROUP BY mc.Mod_ID
+                           ) UNION ALL SELECT 5 AS Category_ID, 5 AS Position, 'Umgebung' AS Category_Name, 428 AS ID_Node, 
+                                  COALESCE(MAX(mod_outer), 1.0) AS Max_Outer, 
+                                  COALESCE(MAX(mod_inner), 1.0) AS Max_Inner 
+                           FROM (
+                               SELECT mc.Mod_ID,
+                                      SUM(COALESCE(crb."dim_calc_outer_Umgebung", 0.0)) AS mod_outer,
+                                      SUM(COALESCE(crb."dim_calc_inner_Umgebung", 0.0)) AS mod_inner
+                               FROM Components_References_Base crb
+                               JOIN Mods_Components mc ON crb.Component_ID = mc.Component_ID
+                               GROUP BY mc.Mod_ID
+                           ) UNION ALL SELECT 6 AS Category_ID, 6 AS Position, 'Städte' AS Category_Name, 429 AS ID_Node, 
+                                  COALESCE(MAX(mod_outer), 1.0) AS Max_Outer, 
+                                  COALESCE(MAX(mod_inner), 1.0) AS Max_Inner 
+                           FROM (
+                               SELECT mc.Mod_ID,
+                                      SUM(COALESCE(crb."dim_calc_outer_Städte", 0.0)) AS mod_outer,
+                                      SUM(COALESCE(crb."dim_calc_inner_Städte", 0.0)) AS mod_inner
+                               FROM Components_References_Base crb
+                               JOIN Mods_Components mc ON crb.Component_ID = mc.Component_ID
+                               GROUP BY mc.Mod_ID
+                           ) UNION ALL SELECT 7 AS Category_ID, 7 AS Position, 'Gebäude' AS Category_Name, 430 AS ID_Node, 
+                                  COALESCE(MAX(mod_outer), 1.0) AS Max_Outer, 
+                                  COALESCE(MAX(mod_inner), 1.0) AS Max_Inner 
+                           FROM (
+                               SELECT mc.Mod_ID,
+                                      SUM(COALESCE(crb."dim_calc_outer_Gebäude", 0.0)) AS mod_outer,
+                                      SUM(COALESCE(crb."dim_calc_inner_Gebäude", 0.0)) AS mod_inner
+                               FROM Components_References_Base crb
+                               JOIN Mods_Components mc ON crb.Component_ID = mc.Component_ID
+                               GROUP BY mc.Mod_ID
+                           ) UNION ALL SELECT 8 AS Category_ID, 8 AS Position, 'Spielerheime' AS Category_Name, 431 AS ID_Node, 
+                                  COALESCE(MAX(mod_outer), 1.0) AS Max_Outer, 
+                                  COALESCE(MAX(mod_inner), 1.0) AS Max_Inner 
+                           FROM (
+                               SELECT mc.Mod_ID,
+                                      SUM(COALESCE(crb."dim_calc_outer_Spielerheime", 0.0)) AS mod_outer,
+                                      SUM(COALESCE(crb."dim_calc_inner_Spielerheime", 0.0)) AS mod_inner
+                               FROM Components_References_Base crb
+                               JOIN Mods_Components mc ON crb.Component_ID = mc.Component_ID
+                               GROUP BY mc.Mod_ID
+                           ) UNION ALL SELECT 30 AS Category_ID, 9 AS Position, 'Außenposten' AS Category_Name, 432 AS ID_Node, 
+                                  COALESCE(MAX(mod_outer), 1.0) AS Max_Outer, 
+                                  COALESCE(MAX(mod_inner), 1.0) AS Max_Inner 
+                           FROM (
+                               SELECT mc.Mod_ID,
+                                      SUM(COALESCE(crb."dim_calc_outer_Außenposten", 0.0)) AS mod_outer,
+                                      SUM(COALESCE(crb."dim_calc_inner_Außenposten", 0.0)) AS mod_inner
+                               FROM Components_References_Base crb
+                               JOIN Mods_Components mc ON crb.Component_ID = mc.Component_ID
+                               GROUP BY mc.Mod_ID
+                           ) UNION ALL SELECT 31 AS Category_ID, 10 AS Position, 'Einrichtung' AS Category_Name, 433 AS ID_Node, 
+                                  COALESCE(MAX(mod_outer), 1.0) AS Max_Outer, 
+                                  COALESCE(MAX(mod_inner), 1.0) AS Max_Inner 
+                           FROM (
+                               SELECT mc.Mod_ID,
+                                      SUM(COALESCE(crb."dim_calc_outer_Einrichtung", 0.0)) AS mod_outer,
+                                      SUM(COALESCE(crb."dim_calc_inner_Einrichtung", 0.0)) AS mod_inner
+                               FROM Components_References_Base crb
+                               JOIN Mods_Components mc ON crb.Component_ID = mc.Component_ID
+                               GROUP BY mc.Mod_ID
+                           ) UNION ALL SELECT 9 AS Category_ID, 11 AS Position, 'POIs' AS Category_Name, 434 AS ID_Node, 
+                                  COALESCE(MAX(mod_outer), 1.0) AS Max_Outer, 
+                                  COALESCE(MAX(mod_inner), 1.0) AS Max_Inner 
+                           FROM (
+                               SELECT mc.Mod_ID,
+                                      SUM(COALESCE(crb."dim_calc_outer_POIs", 0.0)) AS mod_outer,
+                                      SUM(COALESCE(crb."dim_calc_inner_POIs", 0.0)) AS mod_inner
+                               FROM Components_References_Base crb
+                               JOIN Mods_Components mc ON crb.Component_ID = mc.Component_ID
+                               GROUP BY mc.Mod_ID
+                           ) UNION ALL SELECT 10 AS Category_ID, 12 AS Position, 'Pflanzen' AS Category_Name, 435 AS ID_Node, 
+                                  COALESCE(MAX(mod_outer), 1.0) AS Max_Outer, 
+                                  COALESCE(MAX(mod_inner), 1.0) AS Max_Inner 
+                           FROM (
+                               SELECT mc.Mod_ID,
+                                      SUM(COALESCE(crb."dim_calc_outer_Pflanzen", 0.0)) AS mod_outer,
+                                      SUM(COALESCE(crb."dim_calc_inner_Pflanzen", 0.0)) AS mod_inner
+                               FROM Components_References_Base crb
+                               JOIN Mods_Components mc ON crb.Component_ID = mc.Component_ID
+                               GROUP BY mc.Mod_ID
+                           ) UNION ALL SELECT 11 AS Category_ID, 13 AS Position, 'Gameplay' AS Category_Name, 436 AS ID_Node, 
+                                  COALESCE(MAX(mod_outer), 1.0) AS Max_Outer, 
+                                  COALESCE(MAX(mod_inner), 1.0) AS Max_Inner 
+                           FROM (
+                               SELECT mc.Mod_ID,
+                                      SUM(COALESCE(crb."dim_calc_outer_Gameplay", 0.0)) AS mod_outer,
+                                      SUM(COALESCE(crb."dim_calc_inner_Gameplay", 0.0)) AS mod_inner
+                               FROM Components_References_Base crb
+                               JOIN Mods_Components mc ON crb.Component_ID = mc.Component_ID
+                               GROUP BY mc.Mod_ID
+                           ) UNION ALL SELECT 12 AS Category_ID, 14 AS Position, 'NPCs' AS Category_Name, 437 AS ID_Node, 
+                                  COALESCE(MAX(mod_outer), 1.0) AS Max_Outer, 
+                                  COALESCE(MAX(mod_inner), 1.0) AS Max_Inner 
+                           FROM (
+                               SELECT mc.Mod_ID,
+                                      SUM(COALESCE(crb."dim_calc_outer_NPCs", 0.0)) AS mod_outer,
+                                      SUM(COALESCE(crb."dim_calc_inner_NPCs", 0.0)) AS mod_inner
+                               FROM Components_References_Base crb
+                               JOIN Mods_Components mc ON crb.Component_ID = mc.Component_ID
+                               GROUP BY mc.Mod_ID
+                           ) UNION ALL SELECT 32 AS Category_ID, 15 AS Position, 'Begleiter' AS Category_Name, 438 AS ID_Node, 
+                                  COALESCE(MAX(mod_outer), 1.0) AS Max_Outer, 
+                                  COALESCE(MAX(mod_inner), 1.0) AS Max_Inner 
+                           FROM (
+                               SELECT mc.Mod_ID,
+                                      SUM(COALESCE(crb."dim_calc_outer_Begleiter", 0.0)) AS mod_outer,
+                                      SUM(COALESCE(crb."dim_calc_inner_Begleiter", 0.0)) AS mod_inner
+                               FROM Components_References_Base crb
+                               JOIN Mods_Components mc ON crb.Component_ID = mc.Component_ID
+                               GROUP BY mc.Mod_ID
+                           ) UNION ALL SELECT 33 AS Category_ID, 16 AS Position, 'Kreaturen' AS Category_Name, 439 AS ID_Node, 
+                                  COALESCE(MAX(mod_outer), 1.0) AS Max_Outer, 
+                                  COALESCE(MAX(mod_inner), 1.0) AS Max_Inner 
+                           FROM (
+                               SELECT mc.Mod_ID,
+                                      SUM(COALESCE(crb."dim_calc_outer_Kreaturen", 0.0)) AS mod_outer,
+                                      SUM(COALESCE(crb."dim_calc_inner_Kreaturen", 0.0)) AS mod_inner
+                               FROM Components_References_Base crb
+                               JOIN Mods_Components mc ON crb.Component_ID = mc.Component_ID
+                               GROUP BY mc.Mod_ID
+                           ) UNION ALL SELECT 13 AS Category_ID, 17 AS Position, 'Texturen' AS Category_Name, 440 AS ID_Node, 
+                                  COALESCE(MAX(mod_outer), 1.0) AS Max_Outer, 
+                                  COALESCE(MAX(mod_inner), 1.0) AS Max_Inner 
+                           FROM (
+                               SELECT mc.Mod_ID,
+                                      SUM(COALESCE(crb."dim_calc_outer_Texturen", 0.0)) AS mod_outer,
+                                      SUM(COALESCE(crb."dim_calc_inner_Texturen", 0.0)) AS mod_inner
+                               FROM Components_References_Base crb
+                               JOIN Mods_Components mc ON crb.Component_ID = mc.Component_ID
+                               GROUP BY mc.Mod_ID
+                           ) UNION ALL SELECT 14 AS Category_ID, 18 AS Position, 'Licht' AS Category_Name, 441 AS ID_Node, 
+                                  COALESCE(MAX(mod_outer), 1.0) AS Max_Outer, 
+                                  COALESCE(MAX(mod_inner), 1.0) AS Max_Inner 
+                           FROM (
+                               SELECT mc.Mod_ID,
+                                      SUM(COALESCE(crb."dim_calc_outer_Licht", 0.0)) AS mod_outer,
+                                      SUM(COALESCE(crb."dim_calc_inner_Licht", 0.0)) AS mod_inner
+                               FROM Components_References_Base crb
+                               JOIN Mods_Components mc ON crb.Component_ID = mc.Component_ID
+                               GROUP BY mc.Mod_ID
+                           ) UNION ALL SELECT 15 AS Category_ID, 19 AS Position, 'Effekte' AS Category_Name, 442 AS ID_Node, 
+                                  COALESCE(MAX(mod_outer), 1.0) AS Max_Outer, 
+                                  COALESCE(MAX(mod_inner), 1.0) AS Max_Inner 
+                           FROM (
+                               SELECT mc.Mod_ID,
+                                      SUM(COALESCE(crb."dim_calc_outer_Effekte", 0.0)) AS mod_outer,
+                                      SUM(COALESCE(crb."dim_calc_inner_Effekte", 0.0)) AS mod_inner
+                               FROM Components_References_Base crb
+                               JOIN Mods_Components mc ON crb.Component_ID = mc.Component_ID
+                               GROUP BY mc.Mod_ID
+                           ) UNION ALL SELECT 16 AS Category_ID, 20 AS Position, 'Sound' AS Category_Name, 443 AS ID_Node, 
+                                  COALESCE(MAX(mod_outer), 1.0) AS Max_Outer, 
+                                  COALESCE(MAX(mod_inner), 1.0) AS Max_Inner 
+                           FROM (
+                               SELECT mc.Mod_ID,
+                                      SUM(COALESCE(crb."dim_calc_outer_Sound", 0.0)) AS mod_outer,
+                                      SUM(COALESCE(crb."dim_calc_inner_Sound", 0.0)) AS mod_inner
+                               FROM Components_References_Base crb
+                               JOIN Mods_Components mc ON crb.Component_ID = mc.Component_ID
+                               GROUP BY mc.Mod_ID
+                           ) UNION ALL SELECT 17 AS Category_ID, 21 AS Position, 'Interface' AS Category_Name, 444 AS ID_Node, 
+                                  COALESCE(MAX(mod_outer), 1.0) AS Max_Outer, 
+                                  COALESCE(MAX(mod_inner), 1.0) AS Max_Inner 
+                           FROM (
+                               SELECT mc.Mod_ID,
+                                      SUM(COALESCE(crb."dim_calc_outer_Interface", 0.0)) AS mod_outer,
+                                      SUM(COALESCE(crb."dim_calc_inner_Interface", 0.0)) AS mod_inner
+                               FROM Components_References_Base crb
+                               JOIN Mods_Components mc ON crb.Component_ID = mc.Component_ID
+                               GROUP BY mc.Mod_ID
+                           ) UNION ALL SELECT 18 AS Category_ID, 22 AS Position, 'Sortierung' AS Category_Name, 445 AS ID_Node, 
+                                  COALESCE(MAX(mod_outer), 1.0) AS Max_Outer, 
+                                  COALESCE(MAX(mod_inner), 1.0) AS Max_Inner 
+                           FROM (
+                               SELECT mc.Mod_ID,
+                                      SUM(COALESCE(crb."dim_calc_outer_Sortierung", 0.0)) AS mod_outer,
+                                      SUM(COALESCE(crb."dim_calc_inner_Sortierung", 0.0)) AS mod_inner
+                               FROM Components_References_Base crb
+                               JOIN Mods_Components mc ON crb.Component_ID = mc.Component_ID
+                               GROUP BY mc.Mod_ID
+                           ) UNION ALL SELECT 19 AS Category_ID, 23 AS Position, 'Tweaks' AS Category_Name, 446 AS ID_Node, 
+                                  COALESCE(MAX(mod_outer), 1.0) AS Max_Outer, 
+                                  COALESCE(MAX(mod_inner), 1.0) AS Max_Inner 
+                           FROM (
+                               SELECT mc.Mod_ID,
+                                      SUM(COALESCE(crb."dim_calc_outer_Tweaks", 0.0)) AS mod_outer,
+                                      SUM(COALESCE(crb."dim_calc_inner_Tweaks", 0.0)) AS mod_inner
+                               FROM Components_References_Base crb
+                               JOIN Mods_Components mc ON crb.Component_ID = mc.Component_ID
+                               GROUP BY mc.Mod_ID
+                           ) UNION ALL SELECT 20 AS Category_ID, 24 AS Position, 'Charakter' AS Category_Name, 447 AS ID_Node, 
+                                  COALESCE(MAX(mod_outer), 1.0) AS Max_Outer, 
+                                  COALESCE(MAX(mod_inner), 1.0) AS Max_Inner 
+                           FROM (
+                               SELECT mc.Mod_ID,
+                                      SUM(COALESCE(crb."dim_calc_outer_Charakter", 0.0)) AS mod_outer,
+                                      SUM(COALESCE(crb."dim_calc_inner_Charakter", 0.0)) AS mod_inner
+                               FROM Components_References_Base crb
+                               JOIN Mods_Components mc ON crb.Component_ID = mc.Component_ID
+                               GROUP BY mc.Mod_ID
+                           ) UNION ALL SELECT 21 AS Category_ID, 25 AS Position, 'Kleidung' AS Category_Name, 448 AS ID_Node, 
+                                  COALESCE(MAX(mod_outer), 1.0) AS Max_Outer, 
+                                  COALESCE(MAX(mod_inner), 1.0) AS Max_Inner 
+                           FROM (
+                               SELECT mc.Mod_ID,
+                                      SUM(COALESCE(crb."dim_calc_outer_Kleidung", 0.0)) AS mod_outer,
+                                      SUM(COALESCE(crb."dim_calc_inner_Kleidung", 0.0)) AS mod_inner
+                               FROM Components_References_Base crb
+                               JOIN Mods_Components mc ON crb.Component_ID = mc.Component_ID
+                               GROUP BY mc.Mod_ID
+                           ) UNION ALL SELECT 22 AS Category_ID, 26 AS Position, 'Waffen' AS Category_Name, 449 AS ID_Node, 
+                                  COALESCE(MAX(mod_outer), 1.0) AS Max_Outer, 
+                                  COALESCE(MAX(mod_inner), 1.0) AS Max_Inner 
+                           FROM (
+                               SELECT mc.Mod_ID,
+                                      SUM(COALESCE(crb."dim_calc_outer_Waffen", 0.0)) AS mod_outer,
+                                      SUM(COALESCE(crb."dim_calc_inner_Waffen", 0.0)) AS mod_inner
+                               FROM Components_References_Base crb
+                               JOIN Mods_Components mc ON crb.Component_ID = mc.Component_ID
+                               GROUP BY mc.Mod_ID
+                           ) UNION ALL SELECT 23 AS Category_ID, 27 AS Position, 'Crafting' AS Category_Name, 450 AS ID_Node, 
+                                  COALESCE(MAX(mod_outer), 1.0) AS Max_Outer, 
+                                  COALESCE(MAX(mod_inner), 1.0) AS Max_Inner 
+                           FROM (
+                               SELECT mc.Mod_ID,
+                                      SUM(COALESCE(crb."dim_calc_outer_Crafting", 0.0)) AS mod_outer,
+                                      SUM(COALESCE(crb."dim_calc_inner_Crafting", 0.0)) AS mod_inner
+                               FROM Components_References_Base crb
+                               JOIN Mods_Components mc ON crb.Component_ID = mc.Component_ID
+                               GROUP BY mc.Mod_ID
+                           ) UNION ALL SELECT 24 AS Category_ID, 28 AS Position, 'Schiffe' AS Category_Name, 451 AS ID_Node, 
+                                  COALESCE(MAX(mod_outer), 1.0) AS Max_Outer, 
+                                  COALESCE(MAX(mod_inner), 1.0) AS Max_Inner 
+                           FROM (
+                               SELECT mc.Mod_ID,
+                                      SUM(COALESCE(crb."dim_calc_outer_Schiffe", 0.0)) AS mod_outer,
+                                      SUM(COALESCE(crb."dim_calc_inner_Schiffe", 0.0)) AS mod_inner
+                               FROM Components_References_Base crb
+                               JOIN Mods_Components mc ON crb.Component_ID = mc.Component_ID
+                               GROUP BY mc.Mod_ID
+                           ) UNION ALL SELECT 25 AS Category_ID, 29 AS Position, 'Fahrzeuge' AS Category_Name, 452 AS ID_Node, 
+                                  COALESCE(MAX(mod_outer), 1.0) AS Max_Outer, 
+                                  COALESCE(MAX(mod_inner), 1.0) AS Max_Inner 
+                           FROM (
+                               SELECT mc.Mod_ID,
+                                      SUM(COALESCE(crb."dim_calc_outer_Fahrzeuge", 0.0)) AS mod_outer,
+                                      SUM(COALESCE(crb."dim_calc_inner_Fahrzeuge", 0.0)) AS mod_inner
+                               FROM Components_References_Base crb
+                               JOIN Mods_Components mc ON crb.Component_ID = mc.Component_ID
+                               GROUP BY mc.Mod_ID
+                           ) UNION ALL SELECT 26 AS Category_ID, 30 AS Position, 'Items' AS Category_Name, 453 AS ID_Node, 
+                                  COALESCE(MAX(mod_outer), 1.0) AS Max_Outer, 
+                                  COALESCE(MAX(mod_inner), 1.0) AS Max_Inner 
+                           FROM (
+                               SELECT mc.Mod_ID,
+                                      SUM(COALESCE(crb."dim_calc_outer_Items", 0.0)) AS mod_outer,
+                                      SUM(COALESCE(crb."dim_calc_inner_Items", 0.0)) AS mod_inner
+                               FROM Components_References_Base crb
+                               JOIN Mods_Components mc ON crb.Component_ID = mc.Component_ID
+                               GROUP BY mc.Mod_ID
+                           ) UNION ALL SELECT 27 AS Category_ID, 31 AS Position, 'Skins' AS Category_Name, 454 AS ID_Node, 
+                                  COALESCE(MAX(mod_outer), 1.0) AS Max_Outer, 
+                                  COALESCE(MAX(mod_inner), 1.0) AS Max_Inner 
+                           FROM (
+                               SELECT mc.Mod_ID,
+                                      SUM(COALESCE(crb."dim_calc_outer_Skins", 0.0)) AS mod_outer,
+                                      SUM(COALESCE(crb."dim_calc_inner_Skins", 0.0)) AS mod_inner
+                               FROM Components_References_Base crb
+                               JOIN Mods_Components mc ON crb.Component_ID = mc.Component_ID
+                               GROUP BY mc.Mod_ID
+                           ) UNION ALL SELECT 28 AS Category_ID, 32 AS Position, 'Remove' AS Category_Name, 455 AS ID_Node, 
+                                  COALESCE(MAX(mod_outer), 1.0) AS Max_Outer, 
+                                  COALESCE(MAX(mod_inner), 1.0) AS Max_Inner 
+                           FROM (
+                               SELECT mc.Mod_ID,
+                                      SUM(COALESCE(crb."dim_calc_outer_Remove", 0.0)) AS mod_outer,
+                                      SUM(COALESCE(crb."dim_calc_inner_Remove", 0.0)) AS mod_inner
+                               FROM Components_References_Base crb
+                               JOIN Mods_Components mc ON crb.Component_ID = mc.Component_ID
+                               GROUP BY mc.Mod_ID
+                           );
+
 CREATE VIEW "View_Components_CELL_Helper_Objects" AS
 WITH Computed_Refs AS (
     SELECT 
@@ -571,113 +1415,7 @@ SELECT
 
 FROM Components_ESM_References;
 
-CREATE VIEW "View_Components_WRLD_Typ" AS
-SELECT
-    Components_ESM_References.Component_ID,
-
-    -- =========================================================================
-    -- STÄDTE (LCTN Keyword 140817 + EDID enthält 'city')
-    -- =========================================================================
-    (
-        SELECT COUNT(DISTINCT cw.WRLD_FormID) 
-        FROM Components_ESM_WRLD_LCTN AS cw
-        LEFT JOIN View_Components_System_LCTN 
-            ON cw.FormID_LCTN = View_Components_System_LCTN.FormID_Local 
-           AND View_Components_System_LCTN.FormID_Keyword = 140817
-        LEFT JOIN View_Components_ESM_LCTN 
-            ON cw.FormID_LCTN = View_Components_ESM_LCTN.FormID_Local 
-           AND View_Components_ESM_LCTN.FormID_Keyword = 140817
-        WHERE cw.Component_ID = Components_ESM_References.Component_ID
-          AND (
-              (View_Components_System_LCTN.FormID_Local IS NOT NULL AND LOWER(View_Components_System_LCTN.EDID) LIKE '%city%')
-              OR (View_Components_ESM_LCTN.FormID_Local IS NOT NULL AND LOWER(View_Components_ESM_LCTN.EDID) LIKE '%city%')
-          )
-    ) AS qry_WRLD_City,
-
-    (
-        SELECT COUNT(DISTINCT cw.WRLD_FormID) 
-        FROM Components_ESM_WRLD_LCTN AS cw
-        LEFT JOIN View_Components_System_LCTN 
-            ON cw.FormID_LCTN = View_Components_System_LCTN.FormID_Local 
-           AND View_Components_System_LCTN.FormID_Keyword = 140817
-        LEFT JOIN View_Components_ESM_LCTN 
-            ON cw.FormID_LCTN = View_Components_ESM_LCTN.FormID_Local 
-           AND View_Components_ESM_LCTN.FormID_Keyword = 140817
-        WHERE cw.Component_ID = Components_ESM_References.Component_ID
-          AND (
-              (View_Components_System_LCTN.FormID_Local IS NOT NULL AND LOWER(View_Components_System_LCTN.EDID) LIKE '%city%')
-              OR (View_Components_ESM_LCTN.FormID_Local IS NOT NULL AND LOWER(View_Components_ESM_LCTN.EDID) LIKE '%city%')
-          )
-          AND (
-              cw.WRLD_FormID IN (SELECT WRLD_FormID FROM Components_System_WRLD_LCTN)
-              OR EXISTS (
-                  SELECT 1 
-                  FROM Components_ESM_WRLD_LCTN AS Master_WRLD
-                  JOIN Components AS Master_Components 
-                      ON Master_WRLD.Component_ID = Master_Components.ID
-                  JOIN Mods_Components AS Current_Mod_Comp 
-                      ON Current_Mod_Comp.Component_ID = cw.Component_ID
-                  JOIN Mods_Requirements_Masterfile_List AS Requirements 
-                      ON Current_Mod_Comp.Mod_ID = Requirements.ID_Mod 
-                     AND Requirements.Masterfile = Master_Components.File
-                  WHERE Master_WRLD.WRLD_FormID = cw.WRLD_FormID
-              )
-          )
-    ) AS qry_WRLD_Override_City,
-
-    -- =========================================================================
-    -- SIEDLUNGEN (LCTN Keyword 140817 + EDID enthält NICHT 'city')
-    -- =========================================================================
-    (
-        SELECT COUNT(DISTINCT cw.WRLD_FormID) 
-        FROM Components_ESM_WRLD_LCTN AS cw
-        LEFT JOIN View_Components_System_LCTN 
-            ON cw.FormID_LCTN = View_Components_System_LCTN.FormID_Local 
-           AND View_Components_System_LCTN.FormID_Keyword = 140817
-        LEFT JOIN View_Components_ESM_LCTN 
-            ON cw.FormID_LCTN = View_Components_ESM_LCTN.FormID_Local 
-           AND View_Components_ESM_LCTN.FormID_Keyword = 140817
-        WHERE cw.Component_ID = Components_ESM_References.Component_ID
-          AND (
-              (View_Components_System_LCTN.FormID_Local IS NOT NULL AND LOWER(View_Components_System_LCTN.EDID) NOT LIKE '%city%')
-              OR (View_Components_ESM_LCTN.FormID_Local IS NOT NULL AND LOWER(View_Components_ESM_LCTN.EDID) NOT LIKE '%city%')
-          )
-    ) AS qry_WRLD_Settlement,
-
-    (
-        SELECT COUNT(DISTINCT cw.WRLD_FormID) 
-        FROM Components_ESM_WRLD_LCTN AS cw
-        LEFT JOIN View_Components_System_LCTN 
-            ON cw.FormID_LCTN = View_Components_System_LCTN.FormID_Local 
-           AND View_Components_System_LCTN.FormID_Keyword = 140817
-        LEFT JOIN View_Components_ESM_LCTN 
-            ON cw.FormID_LCTN = View_Components_ESM_LCTN.FormID_Local 
-           AND View_Components_ESM_LCTN.FormID_Keyword = 140817
-        WHERE cw.Component_ID = Components_ESM_References.Component_ID
-          AND (
-              (View_Components_System_LCTN.FormID_Local IS NOT NULL AND LOWER(View_Components_System_LCTN.EDID) NOT LIKE '%city%')
-              OR (View_Components_ESM_LCTN.FormID_Local IS NOT NULL AND LOWER(View_Components_ESM_LCTN.EDID) NOT LIKE '%city%')
-          )
-          AND (
-              cw.WRLD_FormID IN (SELECT WRLD_FormID FROM Components_System_WRLD_LCTN)
-              OR EXISTS (
-                  SELECT 1 
-                  FROM Components_ESM_WRLD_LCTN AS Master_WRLD
-                  JOIN Components AS Master_Components 
-                      ON Master_WRLD.Component_ID = Master_Components.ID
-                  JOIN Mods_Components AS Current_Mod_Comp 
-                      ON Current_Mod_Comp.Component_ID = cw.Component_ID
-                  JOIN Mods_Requirements_Masterfile_List AS Requirements 
-                      ON Current_Mod_Comp.Mod_ID = Requirements.ID_Mod 
-                     AND Requirements.Masterfile = Master_Components.File
-                  WHERE Master_WRLD.WRLD_FormID = cw.WRLD_FormID
-              )
-          )
-    ) AS qry_WRLD_Override_Settlement
-
-FROM Components_ESM_References;
-
-CREATE VIEW "View_Components_ESM_CELL_Ship" AS
+CREATE VIEW View_Components_ESM_CELL_Ship AS
 SELECT 
     Component_ID,
     FormID_Local AS Cell_FormID,
@@ -1106,7 +1844,7 @@ CREATE VIEW "View_Components_References_Calc" AS
 SELECT
     ref.Component_ID,
     
-    -- Hilfssummen für Overrides (inklusive logische Forms: AVIF, CONT, FLST, KYWD, MISC, SOUN, TERM, TXST, WTHS)
+    -- Hilfssummen für Overrides
     (COALESCE(ref.ALCH, 0) + COALESCE(ref.AMMO, 0) + COALESCE(ref.ARMO, 0) + 
      COALESCE(ref.AVIF, 0) + COALESCE(ref.BIOM, 0) + COALESCE(ref.BOOK, 0) + 
      COALESCE(ref.CAMS, 0) + COALESCE(ref.CELL, 0) + 
@@ -1242,7 +1980,7 @@ SELECT
          COALESCE(ref.WTHS, 0)), 0
     ) AS calc_Override_Ratio,
 
-    -- Zähler der aktiven funktionalen Bereiche für Overhauls (World, Actors, Effects, Items, Systems)
+    -- Zähler der aktiven funktionalen Bereiche für Overhauls
     (CASE WHEN (COALESCE(ref.CELL_Override, 0) + COALESCE(ref.STAT_Override, 0) + COALESCE(ref.FURN_Override, 0) + 
                 COALESCE(ref.WTHS_Override, 0) + COALESCE(ref.WRLD_Override, 0) + COALESCE(ref.RSPJ_Override, 0) + 
                 COALESCE(ref.STDT_Override, 0)) > 0 THEN 1 ELSE 0 END) +
@@ -1305,125 +2043,124 @@ LEFT JOIN (
     GROUP BY h.Component_ID
 ) helper ON ref.Component_ID = helper.Component_ID
 LEFT JOIN View_Components_References_Qry qry ON ref.Component_ID = qry.Component_ID
--- Join für die BGS-Klassifizierung:
 LEFT JOIN Components c ON ref.Component_ID = c.ID
 LEFT JOIN Mods_Components mc ON c.ID = mc.Component_ID
 LEFT JOIN Mods m ON mc.Mod_ID = m.ID
 LEFT JOIN Categories_LOH cat_class ON m.Category_LOH_Classifier = cat_class.ID;
 
 CREATE VIEW "View_Components_References_Matrix" AS
-SELECT 
-    m.Name_Online AS Mod_Name,
-    c.File AS Component_File,
-    lo0.Position AS Position_Profile_0,
-    t_cat.Content AS Category_LOH,
-    t_class.Content AS Category_LOH_Classifier,
-    t_sub.Content AS Category_LOH_Classifier_Sub,
-    
-    -- Matrix der LOH-Klassen
-    mat."1" AS "BGS", mat."2" AS "Bugfix", mat."3" AS "Overhaul", mat."4" AS "Quest", 
-    mat."5" AS "Umgebung", mat."6" AS "Städte", mat."7" AS "Gebäude", mat."8" AS "Spielerheime", 
-    mat."30" AS "Außenposten", mat."31" AS "Einrichtung", mat."9" AS "POIs", mat."10" AS "Pflanzen", 
-    mat."11" AS "Gameplay", mat."12" AS "NPCs", mat."32" AS "Begleiter", mat."33" AS "Kreaturen", 
-    mat."13" AS "Texturen", mat."14" AS "Licht", mat."15" AS "Effekte", mat."16" AS "Sound", 
-    mat."17" AS "Interface", mat."18" AS "Sortierung", mat."19" AS "Tweaks", mat."20" AS "Charakter", 
-    mat."21" AS "Kleidung", mat."22" AS "Waffen", mat."23" AS "Crafting", mat."24" AS "Schiffe", 
-    mat."25" AS "Fahrzeuge", mat."26" AS "Items", mat."27" AS "Skins", mat."28" AS "Remove",
-    
-    -- BGS Dimensionen (hängt von Classifier-Zuweisung ab: ID 1 = BGS)
-    CASE WHEN m.Category_LOH_Classifier = 1 THEN 1 ELSE 0 END AS dim_calc_inner_BGS,
-    CASE WHEN m.Category_LOH_Classifier = 1 THEN 1 ELSE 0 END AS dim_calc_outer_BGS,
-    
-    -- Alle anderen berechneten Dimensionen und Werte aus der statischen Tabelle
-    base.dim_calc_inner_Bugfix,
-    base.dim_calc_outer_Bugfix,
-    base.dim_calc_inner_Overhaul,
-    base.dim_calc_outer_Overhaul,
-    base.dim_calc_inner_Quest,
-    base.dim_calc_outer_Quest,
-    
-    base.dim_calc_inner_Umgebung, base.dim_calc_outer_Umgebung,
-    base.dim_calc_inner_Städte, base.dim_calc_outer_Städte,
-    base.dim_calc_inner_Gebäude, base.dim_calc_outer_Gebäude,
-    base.dim_calc_inner_Spielerheime, base.dim_calc_outer_Spielerheime,
-    base.dim_calc_inner_Außenposten, base.dim_calc_outer_Außenposten,
-    base.dim_calc_inner_Einrichtung, base.dim_calc_outer_Einrichtung,
-    base.dim_calc_inner_POIs, base.dim_calc_outer_POIs,
-    base.dim_calc_inner_Pflanzen, base.dim_calc_outer_Pflanzen,
-    base.dim_calc_inner_Gameplay, base.dim_calc_outer_Gameplay,
-    base.dim_calc_inner_NPCs, base.dim_calc_outer_NPCs,
-    base.dim_calc_inner_Begleiter, base.dim_calc_outer_Begleiter,
-    base.dim_calc_inner_Kreaturen, base.dim_calc_outer_Kreaturen,
-    base.dim_calc_inner_Texturen, base.dim_calc_outer_Texturen,
-    base.dim_calc_inner_Licht, base.dim_calc_outer_Licht,
-    base.dim_calc_inner_Effekte, base.dim_calc_outer_Effekte,
-    base.dim_calc_inner_Sound, base.dim_calc_outer_Sound,
-    base.dim_calc_inner_Interface, base.dim_calc_outer_Interface,
-    base.dim_calc_inner_Sortierung, base.dim_calc_outer_Sortierung,
-    base.dim_calc_inner_Tweaks, base.dim_calc_outer_Tweaks,
-    base.dim_calc_inner_Charakter, base.dim_calc_outer_Charakter,
-    base.dim_calc_inner_Kleidung, base.dim_calc_outer_Kleidung,
-    base.dim_calc_inner_Waffen, base.dim_calc_outer_Waffen,
-    base.dim_calc_inner_Crafting, base.dim_calc_outer_Crafting,
-    base.dim_calc_inner_Schiffe, base.dim_calc_outer_Schiffe,
-    base.dim_calc_inner_Fahrzeuge, base.dim_calc_outer_Fahrzeuge,
-    base.dim_calc_inner_Items, base.dim_calc_outer_Items,
-    base.dim_calc_inner_Skins, base.dim_calc_outer_Skins,
-    base.dim_calc_inner_Remove, base.dim_calc_outer_Remove,
-    
-    base.qry_CELL_City,
-    base.qry_CELL_Override_City,
-    base.qry_CELL_City_PackIn,
-    base.qry_CELL_Override_City_PackIn,
-    base.qry_CELL_Settlement,
-    base.qry_CELL_Override_Settlement,
-    base.qry_CELL_Settlement_PackIn,
-    base.qry_CELL_Override_Settlement_PackIn,
-    base.qry_CELL_Playerhome,
-    base.qry_CELL_Override_Playerhome,
-    base.qry_CELL_Playerhome_PackIn,
-    base.qry_CELL_Override_Playerhome_PackIn,
-    base.qry_CELL_Dungeon,
-    base.qry_CELL_Override_Dungeon,
-    base.qry_CELL_Dungeon_PackIn,
-    base.qry_CELL_Override_Dungeon_PackIn,
-    base.qry_CELL_Ship,
-    base.qry_CELL_Override_Ship,
-    base.qry_CELL_Ship_PackIn,
-    base.qry_CELL_Override_Ship_PackIn,
-    
-    base.calc_Total_Base_Val,
-    base.calc_Total_Override_Val,
-    base.calc_Num_Override_Categories,
-    base.calc_Overhaul_Active_Areas,
-    base.calc_CELL_real,
-    base.calc_CELL_Override_real,
-    base.calc_CELL_Environment,
-    base.calc_CELL_Override_Environment,
-    base.calc_Helper_Objects,
-    base.calc_Helper_Objects_Ratio,
-    base.calc_Override_Ratio,
-    base.calc_CELL_City_Refs,
-    base.calc_CELL_City_Structural_Refs,
-    base.calc_CELL_Environment_Refs,
-    base.calc_CELL_Environment_Structural_Refs,
-    
-    -- Alle originalen Zähler-Referenzen
-    ref.*
-FROM Components_ESM_References ref
-JOIN Components c ON ref.Component_ID = c.ID
-LEFT JOIN Mods_Components mc ON c.ID = mc.Component_ID
-LEFT JOIN Mods m ON mc.Mod_ID = m.ID
-LEFT JOIN LoadOrder lo0 ON lo0.ID_Profile = 0 AND lo0.ID_Component = c.ID
-LEFT JOIN Categories_LOH cat ON m.Category_LOH = cat.ID
-LEFT JOIN LOH_Languages_Translations t_cat ON cat.ID_Node = t_cat.ID_Node AND t_cat.ID_Language = 1
-LEFT JOIN Categories_LOH cat_class ON m.Category_LOH_Classifier = cat_class.ID
-LEFT JOIN LOH_Languages_Translations t_class ON cat_class.ID_Node = t_class.ID_Node AND t_class.ID_Language = 1
-LEFT JOIN Categories_LOH cat_sub ON m.Category_LOH_Classifier_Sub = cat_sub.ID
-LEFT JOIN LOH_Languages_Translations t_sub ON cat_sub.ID_Node = t_sub.ID_Node AND t_sub.ID_Language = 1
-LEFT JOIN LoadOrder_Classifier_Matrix mat ON m.ID = mat.Mod_ID AND c.ID = mat.Component_ID
-LEFT JOIN Components_References_Base base ON ref.Component_ID = base.Component_ID
-WHERE c.Is_Blueprint = 0 AND c.Is_Masterfile > 0;
+        SELECT 
+            m.Name_Online AS Mod_Name,
+            c.File AS Component_File,
+            lo0.Position AS Position_Profile_0,
+            t_cat.Content AS Category_LOH,
+            t_class.Content AS Category_LOH_Classifier,
+            t_sub.Content AS Category_LOH_Classifier_Sub,
+            
+            -- Matrix der LOH-Klassen
+            mat."1" AS "BGS", mat."2" AS "Bugfix", mat."3" AS "Overhaul", mat."4" AS "Quest", 
+            mat."5" AS "Umgebung", mat."6" AS "Städte", mat."7" AS "Gebäude", mat."8" AS "Spielerheime", 
+            mat."30" AS "Außenposten", mat."31" AS "Einrichtung", mat."9" AS "POIs", mat."10" AS "Pflanzen", 
+            mat."11" AS "Gameplay", mat."12" AS "NPCs", mat."32" AS "Begleiter", mat."33" AS "Kreaturen", 
+            mat."13" AS "Texturen", mat."14" AS "Licht", mat."15" AS "Effekte", mat."16" AS "Sound", 
+            mat."17" AS "Interface", mat."18" AS "Sortierung", mat."19" AS "Tweaks", mat."20" AS "Charakter", 
+            mat."21" AS "Kleidung", mat."22" AS "Waffen", mat."23" AS "Crafting", mat."24" AS "Schiffe", 
+            mat."25" AS "Fahrzeuge", mat."26" AS "Items", mat."27" AS "Skins", mat."28" AS "Remove",
+            
+            -- BGS Dimensionen (hängt von Classifier-Zuweisung ab: ID 1 = BGS)
+            CASE WHEN m.Category_LOH_Classifier = 1 THEN 1 ELSE 0 END AS dim_calc_inner_BGS,
+            CASE WHEN m.Category_LOH_Classifier = 1 THEN 1 ELSE 0 END AS dim_calc_outer_BGS,
+            
+            -- Alle anderen berechneten Dimensionen und Werte aus der statischen Tabelle
+            base.dim_calc_inner_Bugfix,
+            base.dim_calc_outer_Bugfix,
+            base.dim_calc_inner_Overhaul,
+            base.dim_calc_outer_Overhaul,
+            base.dim_calc_inner_Quest,
+            base.dim_calc_outer_Quest,
+            
+            base.dim_calc_inner_Umgebung, base.dim_calc_outer_Umgebung,
+            base.dim_calc_inner_Städte, base.dim_calc_outer_Städte,
+            base.dim_calc_inner_Gebäude, base.dim_calc_outer_Gebäude,
+            base.dim_calc_inner_Spielerheime, base.dim_calc_outer_Spielerheime,
+            base.dim_calc_inner_Außenposten, base.dim_calc_outer_Außenposten,
+            base.dim_calc_inner_Einrichtung, base.dim_calc_outer_Einrichtung,
+            base.dim_calc_inner_POIs, base.dim_calc_outer_POIs,
+            base.dim_calc_inner_Pflanzen, base.dim_calc_outer_Pflanzen,
+            base.dim_calc_inner_Gameplay, base.dim_calc_outer_Gameplay,
+            base.dim_calc_inner_NPCs, base.dim_calc_outer_NPCs,
+            base.dim_calc_inner_Begleiter, base.dim_calc_outer_Begleiter,
+            base.dim_calc_inner_Kreaturen, base.dim_calc_outer_Kreaturen,
+            base.dim_calc_inner_Texturen, base.dim_calc_outer_Texturen,
+            base.dim_calc_inner_Licht, base.dim_calc_outer_Licht,
+            base.dim_calc_inner_Effekte, base.dim_calc_outer_Effekte,
+            base.dim_calc_inner_Sound, base.dim_calc_outer_Sound,
+            base.dim_calc_inner_Interface, base.dim_calc_outer_Interface,
+            base.dim_calc_inner_Sortierung, base.dim_calc_outer_Sortierung,
+            base.dim_calc_inner_Tweaks, base.dim_calc_outer_Tweaks,
+            base.dim_calc_inner_Charakter, base.dim_calc_outer_Charakter,
+            base.dim_calc_inner_Kleidung, base.dim_calc_outer_Kleidung,
+            base.dim_calc_inner_Waffen, base.dim_calc_outer_Waffen,
+            base.dim_calc_inner_Crafting, base.dim_calc_outer_Crafting,
+            base.dim_calc_inner_Schiffe, base.dim_calc_outer_Schiffe,
+            base.dim_calc_inner_Fahrzeuge, base.dim_calc_outer_Fahrzeuge,
+            base.dim_calc_inner_Items, base.dim_calc_outer_Items,
+            base.dim_calc_inner_Skins, base.dim_calc_outer_Skins,
+            base.dim_calc_inner_Remove, base.dim_calc_outer_Remove,
+            
+            base.qry_CELL_City,
+            base.qry_CELL_Override_City,
+            base.qry_CELL_City_PackIn,
+            base.qry_CELL_Override_City_PackIn,
+            base.qry_CELL_Settlement,
+            base.qry_CELL_Override_Settlement,
+            base.qry_CELL_Settlement_PackIn,
+            base.qry_CELL_Override_Settlement_PackIn,
+            base.qry_CELL_Playerhome,
+            base.qry_CELL_Override_Playerhome,
+            base.qry_CELL_Playerhome_PackIn,
+            base.qry_CELL_Override_Playerhome_PackIn,
+            base.qry_CELL_Dungeon,
+            base.qry_CELL_Override_Dungeon,
+            base.qry_CELL_Dungeon_PackIn,
+            base.qry_CELL_Override_Dungeon_PackIn,
+            base.qry_CELL_Ship,
+            base.qry_CELL_Override_Ship,
+            base.qry_CELL_Ship_PackIn,
+            base.qry_CELL_Override_Ship_PackIn,
+            
+            base.calc_Total_Base_Val,
+            base.calc_Total_Override_Val,
+            base.calc_Num_Override_Categories,
+            base.calc_Overhaul_Active_Areas,
+            base.calc_CELL_real,
+            base.calc_CELL_Override_real,
+            base.calc_CELL_Environment,
+            base.calc_CELL_Override_Environment,
+            base.calc_Helper_Objects,
+            base.calc_Helper_Objects_Ratio,
+            base.calc_Override_Ratio,
+            base.calc_CELL_City_Refs,
+            base.calc_CELL_City_Structural_Refs,
+            base.calc_CELL_Environment_Refs,
+            base.calc_CELL_Environment_Structural_Refs,
+            
+            -- Alle originalen Zähler-Referenzen
+            ref.*
+        FROM Components_ESM_References ref
+        JOIN Components c ON ref.Component_ID = c.ID
+        LEFT JOIN Mods_Components mc ON c.ID = mc.Component_ID
+        LEFT JOIN Mods m ON mc.Mod_ID = m.ID
+        LEFT JOIN LoadOrder lo0 ON lo0.ID_Profile = 0 AND lo0.ID_Component = c.ID
+        LEFT JOIN Categories_LOH cat ON m.Category_LOH = cat.ID
+        LEFT JOIN LOH_Languages_Translations t_cat ON cat.ID_Node = t_cat.ID_Node AND t_cat.ID_Language = 1
+        LEFT JOIN Categories_LOH cat_class ON m.Category_LOH_Classifier = cat_class.ID
+        LEFT JOIN LOH_Languages_Translations t_class ON cat_class.ID_Node = t_class.ID_Node AND t_class.ID_Language = 1
+        LEFT JOIN Categories_LOH cat_sub ON m.Category_LOH_Classifier_Sub = cat_sub.ID
+        LEFT JOIN LOH_Languages_Translations t_sub ON cat_sub.ID_Node = t_sub.ID_Node AND t_sub.ID_Language = 1
+        LEFT JOIN LoadOrder_Classifier_Matrix mat ON m.ID = mat.Mod_ID AND c.ID = mat.Component_ID
+        LEFT JOIN Components_References_Base base ON ref.Component_ID = base.Component_ID
+        WHERE c.Is_Blueprint = 0 AND c.Is_Masterfile > 0;
 
 CREATE VIEW "View_Components_References_Qry" AS
 SELECT 
@@ -1450,7 +2187,7 @@ SELECT
     qry_CELL_Override_Ship_PackIn
 FROM View_Components_CELL_Typ;
 
-CREATE VIEW "View_Components_System_CELL_Ship" AS
+CREATE VIEW View_Components_System_CELL_Ship AS
 SELECT 
     Component_ID,
     FormID_Local AS Cell_FormID,
@@ -1475,581 +2212,6 @@ FROM "Components_System_LCTN" l
 LEFT JOIN "Components_System_FormIDs" f 
     ON l.FormID_Local = f.FormID_Local 
    AND f.Sig = 'LCTN';
-
-CREATE TABLE "Assessments" (
-	"ID"	INTEGER NOT NULL,
-	"ID_Node"	INTEGER NOT NULL,
-	"Number_of_Stars"	INTEGER,
-	PRIMARY KEY("ID" AUTOINCREMENT),
-	FOREIGN KEY("ID_Node") REFERENCES "LOH_Languages_Nodes"("ID")
-);
-
-CREATE TABLE "Categories_Creations" (
-	"ID"	INTEGER NOT NULL,
-	"Name"	TEXT NOT NULL,
-	"ID_Category_LOH"	INTEGER,
-	PRIMARY KEY("ID" AUTOINCREMENT),
-	FOREIGN KEY("ID_Category_LOH") REFERENCES "Categories_LOH"("ID")
-);
-
-CREATE TABLE "Categories_LOH" (
-	"ID"	INTEGER NOT NULL,
-	"Position"	INTEGER NOT NULL UNIQUE,
-	"ID_Node"	INTEGER NOT NULL,
-	PRIMARY KEY("ID" AUTOINCREMENT),
-	FOREIGN KEY("ID_Node") REFERENCES "LOH_Languages_Nodes"("ID")
-);
-
-CREATE TABLE "Components" (
-	"ID"	INTEGER NOT NULL,
-	"File"	TEXT NOT NULL,
-	"Is_Masterfile"	INTEGER DEFAULT 0,
-	"Is_Blueprint"	INTEGER DEFAULT 0, Filedate_Last_Check TEXT,
-	PRIMARY KEY("ID" AUTOINCREMENT)
-);
-
-CREATE TABLE Components_ESM_CELL_LCTN (
-            ID INTEGER NOT NULL,
-            Component_ID INTEGER NOT NULL,
-            Cell_FormID INTEGER NOT NULL,
-            FormID_LCTN INTEGER NOT NULL, Is_PackIn INTEGER DEFAULT 0,
-            PRIMARY KEY (ID AUTOINCREMENT),
-            FOREIGN KEY (Component_ID) REFERENCES Components(ID) ON DELETE CASCADE
-        );
-
-CREATE TABLE Components_ESM_WRLD_LCTN (
-            ID INTEGER NOT NULL,
-            Component_ID INTEGER NOT NULL,
-            WRLD_FormID INTEGER NOT NULL,
-            FormID_LCTN INTEGER NOT NULL,
-            PRIMARY KEY (ID AUTOINCREMENT),
-            FOREIGN KEY (Component_ID) REFERENCES Components(ID) ON DELETE CASCADE
-        );
-
-CREATE TABLE Components_ESM_FormIDs (
-        Component_ID INTEGER,
-        FormID_Local INTEGER,
-        Sig TEXT,
-        Is_Override INTEGER,
-        Master_Component_ID INTEGER,
-        Master_Is_System INTEGER,
-        Cell_FormID INTEGER,
-        EDID TEXT,
-        Base_FormID INTEGER,
-        PRIMARY KEY (Component_ID, FormID_Local, Is_Override)
-    );
-
-CREATE TABLE "Components_ESM_LCTN" (
-	"ID"	INTEGER NOT NULL,
-	"Component_ID"	INTEGER NOT NULL,
-	"FormID_Local"	INTEGER NOT NULL,
-	"FormID_Keyword"	INTEGER NOT NULL,
-	PRIMARY KEY("ID" AUTOINCREMENT),
-	FOREIGN KEY("Component_ID") REFERENCES "Components"("ID") ON DELETE CASCADE
-);
-
-CREATE TABLE "Components_ESM_References" (
-    "Component_ID" INTEGER NOT NULL,
-    "ACHR" INTEGER DEFAULT 0,
-    "ALCH" INTEGER DEFAULT 0,
-    "ALCH_Override" INTEGER DEFAULT 0,
-    "ALCH_Remove" INTEGER DEFAULT 0,
-    "AMMO" INTEGER DEFAULT 0,
-    "AMMO_Override" INTEGER DEFAULT 0,
-    "ARMO" INTEGER DEFAULT 0,
-    "ARMO_Dummy" INTEGER DEFAULT 0,
-    "ARMO_Override" INTEGER DEFAULT 0,
-    "AVIF" INTEGER DEFAULT 0,
-    "AVIF_Override" INTEGER DEFAULT 0,
-    "BIOM" INTEGER DEFAULT 0,
-    "BIOM_Override" INTEGER DEFAULT 0,
-    "BOOK" INTEGER DEFAULT 0,
-    "BOOK_Override" INTEGER DEFAULT 0,
-    "CAMS" INTEGER DEFAULT 0,
-    "CAMS_Override" INTEGER DEFAULT 0,
-    "CELL" INTEGER DEFAULT 0,
-    "CELL_Dummy" INTEGER DEFAULT 0,
-    "CELL_Override" INTEGER DEFAULT 0,
-    "CELL_Override_Dummy" INTEGER DEFAULT 0,
-    "CELL_Override_PackIn" INTEGER DEFAULT 0,
-    "CELL_PackIn" INTEGER DEFAULT 0,
-    "CLFM" INTEGER DEFAULT 0,
-    "CLFM_KYWD_Character" INTEGER DEFAULT 0,
-    "CLFM_KYWD_Character_Override" INTEGER DEFAULT 0,
-    "CLFM_KYWD_Ship" INTEGER DEFAULT 0,
-    "CLFM_KYWD_Ship_Override" INTEGER DEFAULT 0,
-    "CLFM_KYWD_Skin" INTEGER DEFAULT 0,
-    "CLFM_KYWD_Skin_Override" INTEGER DEFAULT 0,
-    "CLFM_Override" INTEGER DEFAULT 0,
-    "CLMT" INTEGER DEFAULT 0,
-    "CLMT_Override" INTEGER DEFAULT 0,
-    "COBJ" INTEGER DEFAULT 0,
-    "COBJ_BNAM_Outpost_Heavy" INTEGER DEFAULT 0,
-    "COBJ_BNAM_Outpost_Heavy_Override" INTEGER DEFAULT 0,
-    "COBJ_BNAM_Outpost_Soft" INTEGER DEFAULT 0,
-    "COBJ_BNAM_Outpost_Soft_Override" INTEGER DEFAULT 0,
-    "COBJ_BNAM_Ship" INTEGER DEFAULT 0,
-    "COBJ_BNAM_Ship_Override" INTEGER DEFAULT 0,
-    "COBJ_Override" INTEGER DEFAULT 0,
-    "CONT" INTEGER DEFAULT 0,
-    "CONT_Override" INTEGER DEFAULT 0,
-    "CPTH" INTEGER DEFAULT 0,
-    "CPTH_Override" INTEGER DEFAULT 0,
-    "DIAL" INTEGER DEFAULT 0,
-    "DIAL_Override" INTEGER DEFAULT 0,
-    "EFSH" INTEGER DEFAULT 0,
-    "EFSH_Override" INTEGER DEFAULT 0,
-    "EFSH_Remove" INTEGER DEFAULT 0,
-    "ENCH" INTEGER DEFAULT 0,
-    "ENCH_Override" INTEGER DEFAULT 0,
-    "ENCH_Remove" INTEGER DEFAULT 0,
-    "FLOR" INTEGER DEFAULT 0,
-    "FLOR_Override" INTEGER DEFAULT 0,
-    "FLOR_Remove" INTEGER DEFAULT 0,
-    "FLST" INTEGER DEFAULT 0,
-    "FLST_Override" INTEGER DEFAULT 0,
-    "FURN" INTEGER DEFAULT 0,
-    "FURN_Override" INTEGER DEFAULT 0,
-    "FURN_VCMT" INTEGER DEFAULT 0,
-    "FURN_VCMT_Override" INTEGER DEFAULT 0,
-    "FURN_VCTT" INTEGER DEFAULT 0,
-    "FURN_VCTT_Override" INTEGER DEFAULT 0,
-    "FURN_VMRT" INTEGER DEFAULT 0,
-    "FURN_VMRT_Override" INTEGER DEFAULT 0,
-    "FURN_VWWD" INTEGER DEFAULT 0,
-    "FURN_VWWD_Override" INTEGER DEFAULT 0,
-    "GBFM" INTEGER DEFAULT 0,
-    "GBFM_EDID_CrowdRegion" INTEGER DEFAULT 0,
-    "GBFM_EDID_CrowdRegion_Override" INTEGER DEFAULT 0,
-    "GBFM_EDID_Vehicle" INTEGER DEFAULT 0,
-    "GBFM_EDID_Vehicle_Override" INTEGER DEFAULT 0,
-    "GBFM_Override" INTEGER DEFAULT 0,
-    "GLOB" INTEGER DEFAULT 0,
-    "GLOB_Override" INTEGER DEFAULT 0,
-    "GMST" INTEGER DEFAULT 0,
-    "GMST_Override" INTEGER DEFAULT 0,
-    "HDPT" INTEGER DEFAULT 0,
-    "HDPT_Override" INTEGER DEFAULT 0,
-    "IMAD" INTEGER DEFAULT 0,
-    "IMAD_Override" INTEGER DEFAULT 0,
-    "INFO" INTEGER DEFAULT 0,
-    "INFO_Override" INTEGER DEFAULT 0,
-    "INNR" INTEGER DEFAULT 0,
-    "INNR_Override" INTEGER DEFAULT 0,
-    "KEYM" INTEGER DEFAULT 0,
-    "KEYM_Override" INTEGER DEFAULT 0,
-    "KYWD" INTEGER DEFAULT 0,
-    "LCTN" INTEGER DEFAULT 0,
-    "LCTN_KYWD_City" INTEGER DEFAULT 0,
-    "LCTN_KYWD_City_Override" INTEGER DEFAULT 0,
-    "LCTN_KYWD_Dungeon" INTEGER DEFAULT 0,
-    "LCTN_KYWD_Dungeon_Override" INTEGER DEFAULT 0,
-    "LCTN_KYWD_Playerhome" INTEGER DEFAULT 0,
-    "LCTN_KYWD_Playerhome_Override" INTEGER DEFAULT 0,
-    "LCTN_KYWD_Settlement" INTEGER DEFAULT 0,
-    "LCTN_KYWD_Settlement_Override" INTEGER DEFAULT 0,
-    "LCTN_Override" INTEGER DEFAULT 0,
-    "LIGH" INTEGER DEFAULT 0,
-    "LIGH_FNAM" INTEGER DEFAULT 0,
-    "LIGH_Override" INTEGER DEFAULT 0,
-    "LMSW" INTEGER DEFAULT 0,
-    "LMSW_Override" INTEGER DEFAULT 0,
-    "LVLI" INTEGER DEFAULT 0,
-    "LVLI_Override" INTEGER DEFAULT 0,
-    "LVLN" INTEGER DEFAULT 0,
-    "LVLN_Override" INTEGER DEFAULT 0,
-    "LVLP" INTEGER DEFAULT 0,
-    "LVLP_Override" INTEGER DEFAULT 0,
-    "MGEF" INTEGER DEFAULT 0,
-    "MGEF_Override" INTEGER DEFAULT 0,
-    "MGEF_Remove" INTEGER DEFAULT 0,
-    "MISC" INTEGER DEFAULT 0,
-    "MISC_Override" INTEGER DEFAULT 0,
-    "MOVT" INTEGER DEFAULT 0,
-    "MOVT_Override" INTEGER DEFAULT 0,
-    "MSTT" INTEGER DEFAULT 0,
-    "MSTT_Override" INTEGER DEFAULT 0,
-    "MUSC" INTEGER DEFAULT 0,
-    "MUSC_Override" INTEGER DEFAULT 0,
-    "NAVM" INTEGER DEFAULT 0,
-    "NPC_" INTEGER DEFAULT 0,
-    "NPC__Dummy" INTEGER DEFAULT 0,
-    "NPC__KYWD_Companion" INTEGER DEFAULT 0,
-    "NPC__KYWD_Companion_Override" INTEGER DEFAULT 0,
-    "NPC__KYWD_Creature" INTEGER DEFAULT 0,
-    "NPC__KYWD_Creature_Override" INTEGER DEFAULT 0,
-    "NPC__KYWD_Ship" INTEGER DEFAULT 0,
-    "NPC__KYWD_Ship_Override" INTEGER DEFAULT 0,
-    "NPC__KYWD_Shop" INTEGER DEFAULT 0,
-    "NPC__KYWD_Shop_Override" INTEGER DEFAULT 0,
-    "NPC__Override" INTEGER DEFAULT 0,
-    "OMOD" INTEGER DEFAULT 0,
-    "OMOD_Override" INTEGER DEFAULT 0,
-    "PCBN" INTEGER DEFAULT 0,
-    "PCCN" INTEGER DEFAULT 0,
-    "PERK" INTEGER DEFAULT 0,
-    "PERK_Override" INTEGER DEFAULT 0,
-    "PERK_Remove" INTEGER DEFAULT 0,
-    "PKIN" INTEGER DEFAULT 0,
-    "QUST" INTEGER DEFAULT 0,
-    "QUST_FULL" INTEGER DEFAULT 0,
-    "QUST_INDX" INTEGER DEFAULT 0,
-    "QUST_Override" INTEGER DEFAULT 0,
-    "QUST_QOBJ" INTEGER DEFAULT 0,
-    "QUST_QTYP_0" INTEGER DEFAULT 0,
-    "QUST_QTYP_1" INTEGER DEFAULT 0,
-    "QUST_QTYP_2" INTEGER DEFAULT 0,
-    "QUST_QTYP_3" INTEGER DEFAULT 0,
-    "QUST_QTYP_4" INTEGER DEFAULT 0,
-    "QUST_QTYP_5" INTEGER DEFAULT 0,
-    "RACE" INTEGER DEFAULT 0,
-    "RACE_Override" INTEGER DEFAULT 0,
-    "REFR" INTEGER DEFAULT 0,
-    "REFR_Buried" INTEGER DEFAULT 0,
-    "REFR_Deleted" INTEGER DEFAULT 0,
-    "REFR_Disabled" INTEGER DEFAULT 0,
-    "REGN" INTEGER DEFAULT 0,
-    "REGN_Override" INTEGER DEFAULT 0,
-    "RSPJ" INTEGER DEFAULT 0,
-    "RSPJ_Override" INTEGER DEFAULT 0,
-    "SFBK" INTEGER DEFAULT 0,
-    "SFBK_Override" INTEGER DEFAULT 0,
-    "SOUN" INTEGER DEFAULT 0,
-    "SOUN_Override" INTEGER DEFAULT 0,
-    "SPEL" INTEGER DEFAULT 0,
-    "SPEL_Override" INTEGER DEFAULT 0,
-    "SPEL_Remove" INTEGER DEFAULT 0,
-    "STAT" INTEGER DEFAULT 0,
-    "STAT_Override" INTEGER DEFAULT 0,
-    "STBH" INTEGER DEFAULT 0,
-    "STBH_Override" INTEGER DEFAULT 0,
-    "STDT" INTEGER DEFAULT 0,
-    "STDT_Override" INTEGER DEFAULT 0,
-    "STMP" INTEGER DEFAULT 0,
-    "STMP_Override" INTEGER DEFAULT 0,
-    "STND" INTEGER DEFAULT 0,
-    "STND_Override" INTEGER DEFAULT 0,
-    "Shifter_Quest_Chest" REAL DEFAULT 0.0,
-    "Shifter_Quest_Ship" REAL DEFAULT 0.0,
-    "Shifter_Quest_Starter" REAL DEFAULT 0.0,
-    "Shifter_Quest_Trader" REAL DEFAULT 0.0,
-    "TERM" INTEGER DEFAULT 0,
-    "TERM_Override" INTEGER DEFAULT 0,
-    "TXST" INTEGER DEFAULT 0,
-    "TXST_Override" INTEGER DEFAULT 0,
-    "WEAP" INTEGER DEFAULT 0,
-    "WEAP_KWDA_Helper" INTEGER DEFAULT 0,
-    "WEAP_KWDA_Helper_Override" INTEGER DEFAULT 0,
-    "WEAP_KWDA_Ship" INTEGER DEFAULT 0,
-    "WEAP_KWDA_Ship_Override" INTEGER DEFAULT 0,
-    "WEAP_KWDA_Vehicle" INTEGER DEFAULT 0,
-    "WEAP_KWDA_Vehicle_Override" INTEGER DEFAULT 0,
-    "WEAP_Override" INTEGER DEFAULT 0,
-    "WRLD" INTEGER DEFAULT 0,
-    "WRLD_Override" INTEGER DEFAULT 0,
-    "WTHS" INTEGER DEFAULT 0,
-    "WTHS_Override" INTEGER DEFAULT 0,
-    PRIMARY KEY("Component_ID"),
-    FOREIGN KEY("Component_ID") REFERENCES "Components"("ID") ON DELETE CASCADE
-);
-
-CREATE TABLE "Components_References_Base" (
-    "Component_ID" INTEGER PRIMARY KEY,
-    
-    -- Berechnungsspalten für Dimensionen
-    "dim_calc_inner_Bugfix" REAL,
-    "dim_calc_outer_Bugfix" REAL,
-    "dim_calc_inner_Overhaul" INTEGER,
-    "dim_calc_outer_Overhaul" INTEGER,
-    "dim_calc_inner_Quest" REAL,
-    "dim_calc_outer_Quest" INTEGER,
-    "dim_calc_inner_Umgebung" REAL,
-    "dim_calc_outer_Umgebung" REAL,
-    "dim_calc_inner_Städte" REAL,
-    "dim_calc_outer_Städte" REAL,
-    "dim_calc_inner_Gebäude" REAL,
-    "dim_calc_outer_Gebäude" REAL,
-    "dim_calc_inner_Spielerheime" REAL,
-    "dim_calc_outer_Spielerheime" REAL,
-    "dim_calc_inner_Außenposten" REAL,
-    "dim_calc_outer_Außenposten" REAL,
-    "dim_calc_inner_Einrichtung" REAL,
-    "dim_calc_outer_Einrichtung" REAL,
-    "dim_calc_inner_POIs" REAL,
-    "dim_calc_outer_POIs" REAL,
-    "dim_calc_inner_Pflanzen" REAL,
-    "dim_calc_outer_Pflanzen" REAL,
-    "dim_calc_inner_Gameplay" REAL,
-    "dim_calc_outer_Gameplay" REAL,
-    "dim_calc_inner_NPCs" REAL,
-    "dim_calc_outer_NPCs" REAL,
-    "dim_calc_inner_Begleiter" REAL,
-    "dim_calc_outer_Begleiter" REAL,
-    "dim_calc_inner_Kreaturen" REAL,
-    "dim_calc_outer_Kreaturen" REAL,
-    "dim_calc_inner_Texturen" REAL,
-    "dim_calc_outer_Texturen" REAL,
-    "dim_calc_inner_Licht" REAL,
-    "dim_calc_outer_Licht" REAL,
-    "dim_calc_inner_Effekte" REAL,
-    "dim_calc_outer_Effekte" REAL,
-    "dim_calc_inner_Sound" REAL,
-    "dim_calc_outer_Sound" REAL,
-    "dim_calc_inner_Interface" REAL,
-    "dim_calc_outer_Interface" REAL,
-    "dim_calc_inner_Sortierung" REAL,
-    "dim_calc_outer_Sortierung" REAL,
-    "dim_calc_inner_Tweaks" REAL,
-    "dim_calc_outer_Tweaks" REAL,
-    "dim_calc_inner_Charakter" REAL,
-    "dim_calc_outer_Charakter" REAL,
-    "dim_calc_inner_Kleidung" REAL,
-    "dim_calc_outer_Kleidung" REAL,
-    "dim_calc_inner_Waffen" REAL,
-    "dim_calc_outer_Waffen" REAL,
-    "dim_calc_inner_Crafting" REAL,
-    "dim_calc_outer_Crafting" REAL,
-    "dim_calc_inner_Schiffe" REAL,
-    "dim_calc_outer_Schiffe" REAL,
-    "dim_calc_inner_Fahrzeuge" REAL,
-    "dim_calc_outer_Fahrzeuge" REAL,
-    "dim_calc_inner_Items" REAL,
-    "dim_calc_outer_Items" REAL,
-    "dim_calc_inner_Skins" REAL,
-    "dim_calc_outer_Skins" REAL,
-    "dim_calc_inner_Remove" REAL,
-    "dim_calc_outer_Remove" REAL,
-    
-    -- Dynamisch ermittelte Zellen
-    "qry_CELL_City" INTEGER,
-    "qry_CELL_Override_City" INTEGER,
-    "qry_CELL_City_PackIn" INTEGER,
-    "qry_CELL_Override_City_PackIn" INTEGER,
-    "qry_CELL_Settlement" INTEGER,
-    "qry_CELL_Override_Settlement" INTEGER,
-    "qry_CELL_Settlement_PackIn" INTEGER,
-    "qry_CELL_Override_Settlement_PackIn" INTEGER,
-    "qry_CELL_Playerhome" INTEGER,
-    "qry_CELL_Override_Playerhome" INTEGER,
-    "qry_CELL_Playerhome_PackIn" INTEGER,
-    "qry_CELL_Override_Playerhome_PackIn" INTEGER,
-    "qry_CELL_Dungeon" INTEGER,
-    "qry_CELL_Override_Dungeon" INTEGER,
-    "qry_CELL_Dungeon_PackIn" INTEGER,
-    "qry_CELL_Override_Dungeon_PackIn" INTEGER,
-    "qry_CELL_Ship" INTEGER,
-    "qry_CELL_Override_Ship" INTEGER,
-    "qry_CELL_Ship_PackIn" INTEGER,
-    "qry_CELL_Override_Ship_PackIn" INTEGER,
-    
-    -- Berechnete Werte
-    "calc_Total_Base_Val" INTEGER,
-    "calc_Total_Override_Val" INTEGER,
-    "calc_Num_Override_Categories" INTEGER,
-    "calc_Overhaul_Active_Areas" INTEGER,
-    "calc_CELL_real" INTEGER,
-    "calc_CELL_Override_real" INTEGER,
-    "calc_CELL_Environment" INTEGER,
-    "calc_CELL_Override_Environment" INTEGER,
-    "calc_Helper_Objects" INTEGER,
-    "calc_Helper_Objects_Ratio" REAL,
-    "calc_Override_Ratio" REAL,
-    "calc_CELL_City_Refs" INTEGER,
-    "calc_CELL_City_Structural_Refs" INTEGER,
-    "calc_CELL_Environment_Refs" INTEGER,
-    "calc_CELL_Environment_Structural_Refs" INTEGER,
-    
-    FOREIGN KEY("Component_ID") REFERENCES "Components"("ID") ON DELETE CASCADE
-);
-
-CREATE TABLE "Components_System" (
-            "ID" INTEGER NOT NULL,
-            "File" TEXT NOT NULL UNIQUE,
-            "Is_Masterfile" INTEGER DEFAULT 0,
-            "Is_Blueprint" INTEGER DEFAULT 0,
-            "Filedate_Last_Check" TEXT,
-            PRIMARY KEY("ID" AUTOINCREMENT)
-        );
-
-CREATE TABLE "Components_System_Names" (
-            "File" TEXT NOT NULL PRIMARY KEY COLLATE NOCASE,
-            "ID_Node" INTEGER NOT NULL,
-            FOREIGN KEY ("ID_Node") REFERENCES "LOH_Languages_Nodes"("ID")
-        );
-
-CREATE TABLE Components_System_CELL_LCTN (
-            ID INTEGER NOT NULL,
-            Component_ID INTEGER NOT NULL,
-            Cell_FormID INTEGER NOT NULL,
-            FormID_LCTN INTEGER NOT NULL, Is_PackIn INTEGER DEFAULT 0,
-            PRIMARY KEY (ID AUTOINCREMENT),
-            FOREIGN KEY (Component_ID) REFERENCES Components_System(ID) ON DELETE CASCADE
-        );
-
-CREATE TABLE Components_System_WRLD_LCTN (
-            ID INTEGER NOT NULL,
-            Component_ID INTEGER NOT NULL,
-            WRLD_FormID INTEGER NOT NULL,
-            FormID_LCTN INTEGER NOT NULL,
-            PRIMARY KEY (ID AUTOINCREMENT),
-            FOREIGN KEY (Component_ID) REFERENCES Components_System(ID) ON DELETE CASCADE
-        );
-
-CREATE TABLE Components_System_FormIDs (
-        Component_ID INTEGER,
-        FormID_Local INTEGER,
-        Sig TEXT,
-        Is_Override INTEGER,
-        Master_Component_ID INTEGER,
-        Master_Is_System INTEGER,
-        Cell_FormID INTEGER,
-        EDID TEXT,
-        Base_FormID INTEGER,
-        PRIMARY KEY (Component_ID, FormID_Local, Is_Override)
-    );
-
-CREATE TABLE "Components_System_LCTN" (
-	"ID"	INTEGER NOT NULL,
-	"Component_ID"	INTEGER NOT NULL,
-	"FormID_Local"	INTEGER NOT NULL,
-	"FormID_Keyword"	INTEGER NOT NULL,
-	PRIMARY KEY("ID" AUTOINCREMENT),
-	FOREIGN KEY("Component_ID") REFERENCES "Components_System"("ID") ON DELETE CASCADE
-);
-
-CREATE TABLE "LoadOrder" (
-	"ID_Profile"	INTEGER NOT NULL,
-	"ID_Component"	INTEGER NOT NULL,
-	"Position"	INTEGER NOT NULL,
-	"Is_Active"	INTEGER NOT NULL DEFAULT 1,
-	PRIMARY KEY("ID_Component","ID_Profile"),
-	UNIQUE("ID_Profile","Position"),
-	FOREIGN KEY("ID_Component") REFERENCES "Components"("ID") ON DELETE CASCADE
-);
-
-CREATE TABLE LoadOrder_Classifier_Matrix (
-                Mod_ID INTEGER,
-                Component_ID INTEGER,
-                "1" INTEGER DEFAULT 1, "2" INTEGER DEFAULT 1, "3" INTEGER DEFAULT 1, "4" INTEGER DEFAULT 1, "5" INTEGER DEFAULT 1, "6" INTEGER DEFAULT 1, "7" INTEGER DEFAULT 1, "8" INTEGER DEFAULT 1, "30" INTEGER DEFAULT 1, "31" INTEGER DEFAULT 1, "9" INTEGER DEFAULT 1, "10" INTEGER DEFAULT 1, "11" INTEGER DEFAULT 1, "12" INTEGER DEFAULT 1, "32" INTEGER DEFAULT 1, "33" INTEGER DEFAULT 1, "13" INTEGER DEFAULT 1, "14" INTEGER DEFAULT 1, "15" INTEGER DEFAULT 1, "16" INTEGER DEFAULT 1, "17" INTEGER DEFAULT 1, "18" INTEGER DEFAULT 1, "19" INTEGER DEFAULT 1, "20" INTEGER DEFAULT 1, "21" INTEGER DEFAULT 1, "22" INTEGER DEFAULT 1, "23" INTEGER DEFAULT 1, "24" INTEGER DEFAULT 1, "25" INTEGER DEFAULT 1, "26" INTEGER DEFAULT 1, "27" INTEGER DEFAULT 1, "28" INTEGER DEFAULT 1,
-                PRIMARY KEY (Mod_ID, Component_ID),
-                FOREIGN KEY(Mod_ID) REFERENCES Mods(ID) ON DELETE CASCADE,
-                FOREIGN KEY(Component_ID) REFERENCES Components(ID) ON DELETE CASCADE
-            );
-
-CREATE TABLE "Mods" (
-                "ID"    INTEGER NOT NULL,
-                "Platform"    INTEGER NOT NULL,
-                "URL"    TEXT,
-                "ID_ContentCatalog"    TEXT,
-                "Name_ContentCatalog"    TEXT,
-                "Name_Online"    TEXT,
-                "ID_Nexus"    INTEGER,
-                "User_Nexus"    TEXT,
-                "Author"    TEXT,
-                "Description"    TEXT,
-                "Image"    BLOB,
-                "Category_LOH"    INTEGER,
-                "Category_LOH_Classifier"    INTEGER,
-                "Category_LOH_Classifier_Sub"    INTEGER,
-                "Assessment"    INTEGER DEFAULT 4,
-                "Note"    TEXT,
-                "Date_installed"    TEXT,
-                "Version_installed"    TEXT,
-                "Date_available"    TEXT,
-                "Version_available"    TEXT,
-                "Version_Descriptiopn"    TEXT,
-                "State"    INTEGER NOT NULL,
-                PRIMARY KEY("ID" AUTOINCREMENT),
-                FOREIGN KEY("Assessment") REFERENCES "Assessments"("ID"),
-                FOREIGN KEY("Category_LOH") REFERENCES "Categories_LOH"("ID"),
-                FOREIGN KEY("Category_LOH_Classifier") REFERENCES "Categories_LOH"("ID"),
-                FOREIGN KEY("Category_LOH_Classifier_Sub") REFERENCES "Categories_LOH"("ID"),
-                FOREIGN KEY("Platform") REFERENCES "Platforms"("ID"),
-                FOREIGN KEY("State") REFERENCES "Mods_State"("ID")
-            );
-
-CREATE TABLE "Mods_Category_Creations" (
-                    "ID_Mod" INTEGER NOT NULL,
-                    "ID_Category_Creations" INTEGER NOT NULL,
-                    PRIMARY KEY("ID_Mod", "ID_Category_Creations"),
-                    FOREIGN KEY("ID_Category_Creations") REFERENCES "Categories_Creations"("ID") ON DELETE CASCADE,
-                    FOREIGN KEY("ID_Mod") REFERENCES "Mods"("ID") ON DELETE CASCADE
-                );
-
-CREATE TABLE "Mods_Category_LOOT" (
-                    "ID_Mod" INTEGER NOT NULL,
-                    "Category_LOH_ID" INTEGER,
-                    PRIMARY KEY("ID_Mod"),
-                    FOREIGN KEY("ID_Mod") REFERENCES "Mods"("ID") ON DELETE CASCADE,
-                    FOREIGN KEY("Category_LOH_ID") REFERENCES "Categories_LOH"("ID")
-                );
-
-CREATE TABLE "Mods_Components" (
-                    "Mod_ID" INTEGER NOT NULL,
-                    "Component_ID" INTEGER NOT NULL,
-                    PRIMARY KEY("Mod_ID", "Component_ID"),
-                    FOREIGN KEY("Mod_ID") REFERENCES "Mods"("ID") ON DELETE CASCADE,
-                    FOREIGN KEY("Component_ID") REFERENCES "Components"("ID") ON DELETE CASCADE
-                );
-
-CREATE TABLE "Mods_Requirements" (
-                    "ID_Mod"	INTEGER NOT NULL,
-                    "ID_Mod_Requirement"	INTEGER NOT NULL, "Header_Detection" INTEGER NOT NULL DEFAULT 0,
-                    PRIMARY KEY("ID_Mod","ID_Mod_Requirement"),
-                    FOREIGN KEY("ID_Mod") REFERENCES "Mods"("ID") ON DELETE CASCADE,
-                    FOREIGN KEY("ID_Mod_Requirement") REFERENCES "Mods"("ID") ON DELETE CASCADE
-                );
-
-CREATE TABLE "Mods_Requirements_Masterfile_List" (
-            "ID_Mod"     INTEGER NOT NULL,
-            "Masterfile" TEXT NOT NULL,
-            PRIMARY KEY("ID_Mod", "Masterfile"),
-            FOREIGN KEY("ID_Mod") REFERENCES "Mods"("ID") ON DELETE CASCADE
-        );
-
-CREATE TABLE "Mods_State" (
-	"ID"	INTEGER NOT NULL,
-	"ID_Node"	INTEGER NOT NULL,
-	PRIMARY KEY("ID" AUTOINCREMENT),
-	FOREIGN KEY("ID_Node") REFERENCES "LOH_Languages_Nodes"("ID")
-);
-
-CREATE TABLE "Platforms" (
-	"ID"	INTEGER NOT NULL,
-	"ID_Node"	INTEGER NOT NULL,
-	PRIMARY KEY("ID" AUTOINCREMENT),
-	FOREIGN KEY("ID_Node") REFERENCES "LOH_Languages_Nodes"("ID")
-);
-
-CREATE TABLE "Profiles" (
-	"ID"	INTEGER NOT NULL,
-	"Name"	TEXT,
-	"Description"	TEXT,
-	PRIMARY KEY("ID" AUTOINCREMENT)
-);
-
-CREATE TABLE "Classifier_Result_Types" (
-	"ID"	INTEGER NOT NULL,
-	"Type"	TEXT NOT NULL,
-	PRIMARY KEY("ID")
-);
-
-CREATE TABLE "LoadOrder_Classifier_Results" (
-	"Step_ID"	INTEGER NOT NULL,
-	"Step_Description"	TEXT,
-	"Mod_ID"	INTEGER NOT NULL,
-	"Component_ID"	INTEGER NOT NULL,
-	"CategoryLOH_ID_Looser"	INTEGER NOT NULL,
-	"CategoryLOH_ID_Winner"	INTEGER,
-	"Type_ID"	INTEGER NOT NULL,
-	"Reason"	TEXT NOT NULL,
-	PRIMARY KEY("Step_ID","Mod_ID","Component_ID","CategoryLOH_ID_Looser"),
-	FOREIGN KEY("CategoryLOH_ID_Looser") REFERENCES "Categories_LOH"("ID"),
-	FOREIGN KEY("CategoryLOH_ID_Winner") REFERENCES "Categories_LOH"("ID"),
-	FOREIGN KEY("Component_ID") REFERENCES "Components"("ID") ON DELETE CASCADE,
-	FOREIGN KEY("Mod_ID") REFERENCES "Mods"("ID") ON DELETE CASCADE,
-	FOREIGN KEY("Type_ID") REFERENCES "Classifier_Result_Types"("ID")
-);
 
 CREATE VIEW View_LoadOrder_Classifier_Results AS
 SELECT 
@@ -2078,235 +2240,159 @@ LEFT JOIN LOH_Languages_Translations t_cw ON cw.ID_Node = t_cw.ID_Node AND t_cw.
 JOIN Classifier_Result_Types crt ON r.Type_ID = crt.ID
 ORDER BY r.Mod_ID, r.Component_ID, r.Step_ID, cl.Position;
 
-CREATE TABLE sqlite_sequence(name,seq);
-
-CREATE INDEX "idx_classifier_res_mod" ON "LoadOrder_Classifier_Results" ("Mod_ID", "Component_ID");
-
-CREATE INDEX "idx_classifier_res_step" ON "LoadOrder_Classifier_Results" ("Step_ID");
-
-CREATE UNIQUE INDEX idx_comp_ref_base_id ON Components_References_Base (Component_ID);
-
-CREATE INDEX idx_esm_cell_lctn_lookup 
-        ON Components_ESM_CELL_LCTN (Cell_FormID, FormID_LCTN);
-
-CREATE UNIQUE INDEX idx_esm_cell_lctn_unique 
-        ON Components_ESM_CELL_LCTN (Component_ID, Cell_FormID);
-
-CREATE INDEX idx_esm_formids ON Components_ESM_FormIDs (FormID_Local, Is_Override);
-
-CREATE INDEX idx_esm_formids_base ON Components_ESM_FormIDs(Base_FormID);
-
-CREATE INDEX idx_esm_formids_comp_sig ON Components_ESM_FormIDs(Component_ID, Sig);
-
-CREATE INDEX idx_esm_formids_comp_cell ON Components_ESM_FormIDs(Component_ID, Cell_FormID) WHERE Cell_FormID IS NOT NULL;
-
-CREATE INDEX "idx_mods_category_creations_id_mod" ON "Mods_Category_Creations" ("ID_Mod");
-
-CREATE INDEX "idx_mods_components_mod_id" ON "Mods_Components" ("Mod_ID");
-
-CREATE INDEX "idx_mods_req_masterfile" ON "Mods_Requirements_Masterfile_List" ("Masterfile");
-
-CREATE INDEX "idx_mods_requirements_id_mod" ON "Mods_Requirements" ("ID_Mod");
-
-CREATE INDEX "idx_mods_requirements_id_mod_requirement" ON "Mods_Requirements" ("ID_Mod_Requirement");
-
-CREATE INDEX idx_sys_cell_lctn_lookup 
-        ON Components_System_CELL_LCTN (Cell_FormID, FormID_LCTN);
-
-CREATE UNIQUE INDEX idx_sys_cell_lctn_unique 
-        ON Components_System_CELL_LCTN (Component_ID, Cell_FormID);
-
-CREATE INDEX idx_sys_formids ON Components_System_FormIDs (FormID_Local, Is_Override);
-
-CREATE INDEX idx_esm_wrld_lctn_lookup 
-        ON Components_ESM_WRLD_LCTN (WRLD_FormID, FormID_LCTN);
-
-CREATE UNIQUE INDEX idx_esm_wrld_lctn_unique 
-        ON Components_ESM_WRLD_LCTN (Component_ID, WRLD_FormID);
-
-CREATE INDEX idx_sys_wrld_lctn_lookup 
-        ON Components_System_WRLD_LCTN (WRLD_FormID, FormID_LCTN);
-
-CREATE UNIQUE INDEX idx_sys_wrld_lctn_unique 
-        ON Components_System_WRLD_LCTN (Component_ID, WRLD_FormID);
+CREATE VIEW View_LoadOrder_Sorter_Results AS
+        SELECT 
+            sr.Position,
+            m.ID AS Mod_ID,
+            m.Name_ContentCatalog AS Mod_Name,
+            c.ID AS Component_ID,
+            c.File AS Component_File,
+            cat.Position AS Category_Position,
+            t_cat.Content AS Category_Name,
+            sub.Position AS Sub_Category_Position,
+            t_sub.Content AS Sub_Category_Name,
+            sr.Step_ID,
+            sr.Step_Description,
+            sr.Reason
+        FROM LoadOrder_Sorter_Results sr
+        JOIN Components c ON sr.Component_ID = c.ID
+        JOIN Mods_Components mc ON c.ID = mc.Component_ID
+        JOIN Mods m ON mc.Mod_ID = m.ID
+        LEFT JOIN Categories_LOH cat ON coalesce(m.Category_LOH, m.Category_LOH_Classifier) = cat.ID
+        LEFT JOIN LOH_Languages_Translations t_cat ON cat.ID_Node = t_cat.ID_Node AND t_cat.ID_Language = 1
+        LEFT JOIN Categories_LOH sub ON m.Category_LOH_Classifier_Sub = sub.ID
+        LEFT JOIN LOH_Languages_Translations t_sub ON sub.ID_Node = t_sub.ID_Node AND t_sub.ID_Language = 1
+        ORDER BY sr.Position ASC;
 
 CREATE VIEW View_Mods_Conflicts_FormID_Base AS
-WITH RawPairs AS (
-    SELECT DISTINCT
-        CASE WHEN mc1.Mod_ID < mc2.Mod_ID THEN mc1.Mod_ID ELSE mc2.Mod_ID END AS Mod_ID_A,
-        CASE WHEN mc1.Mod_ID < mc2.Mod_ID THEN mc2.Mod_ID ELSE mc1.Mod_ID END AS Mod_ID_B,
-        f1.Master_Component_ID,
-        f1.Master_Is_System,
-        f1.FormID_Local,
-        f1.Sig
-    FROM Components_ESM_FormIDs f1
-    JOIN Components_ESM_FormIDs f2
-      ON f1.Master_Component_ID = f2.Master_Component_ID
-     AND f1.FormID_Local = f2.FormID_Local
-     AND f1.Master_Is_System = f2.Master_Is_System
-     AND f1.Component_ID < f2.Component_ID
-    JOIN Mods_Components mc1 ON f1.Component_ID = mc1.Component_ID
-    JOIN Mods_Components mc2 ON f2.Component_ID = mc2.Component_ID
-    WHERE f1.Is_Override = 1 AND f2.Is_Override = 1 AND f1.Sig NOT IN ('TES4', 'NAVI')
-      AND mc1.Mod_ID != mc2.Mod_ID
-      AND NOT EXISTS (
-          SELECT 1 FROM Components_ESM_Dummies d
-          WHERE d.FormID_Local = f1.FormID_Local
-            AND (d.Component_ID = f1.Component_ID OR d.Component_ID = f2.Component_ID)
-      )
-)
-SELECT 
-    p.Mod_ID_A,
-    COALESCE(m1.Name_Online, m1.Name_ContentCatalog, 'Mod ' || p.Mod_ID_A) AS Mod_Name_A,
-    p.Mod_ID_B,
-    COALESCE(m2.Name_Online, m2.Name_ContentCatalog, 'Mod ' || p.Mod_ID_B) AS Mod_Name_B,
-    p.Sig,
-    p.FormID_Local AS FormID,
-    COALESCE(
-        NULLIF(f1.EDID, ''),
-        NULLIF(f2.EDID, ''),
-        NULLIF(sys.EDID, '')
-    ) AS EDID,
-    CASE 
-        WHEN p.Sig = 'CELL' THEN p.FormID_Local
-        ELSE COALESCE(f1.Cell_FormID, f2.Cell_FormID)
-    END AS Cell_FormID,
-    COALESCE(
-        NULLIF(c_mod.EDID, ''),
-        NULLIF(c_sys.EDID, '')
-    ) AS Cell_EDID,
-    COALESCE(f1.Base_FormID, f2.Base_FormID) AS Base_FormID,
-    COALESCE(
-        NULLIF(b_mod.EDID, ''),
-        NULLIF(b_sys.EDID, '')
-    ) AS Base_EDID
-FROM RawPairs p
-JOIN Mods m1 ON p.Mod_ID_A = m1.ID
-JOIN Mods m2 ON p.Mod_ID_B = m2.ID
-LEFT JOIN Components_ESM_FormIDs f1 
-  ON p.FormID_Local = f1.FormID_Local 
- AND f1.Component_ID IN (SELECT Component_ID FROM Mods_Components WHERE Mod_ID = p.Mod_ID_A)
- AND f1.Is_Override = 1
-LEFT JOIN Components_ESM_FormIDs f2 
-  ON p.FormID_Local = f2.FormID_Local 
- AND f2.Component_ID IN (SELECT Component_ID FROM Mods_Components WHERE Mod_ID = p.Mod_ID_B)
- AND f2.Is_Override = 1
-LEFT JOIN Components_System_FormIDs sys 
-  ON p.FormID_Local = sys.FormID_Local AND p.Sig = sys.Sig
-LEFT JOIN Components_ESM_FormIDs c_mod
-  ON c_mod.FormID_Local = (CASE WHEN p.Sig = 'CELL' THEN p.FormID_Local ELSE COALESCE(f1.Cell_FormID, f2.Cell_FormID) END)
- AND c_mod.Sig = 'CELL'
-LEFT JOIN Components_System_FormIDs c_sys
-  ON c_sys.FormID_Local = (CASE WHEN p.Sig = 'CELL' THEN p.FormID_Local ELSE COALESCE(f1.Cell_FormID, f2.Cell_FormID) END)
- AND c_sys.Sig = 'CELL'
-LEFT JOIN Components_ESM_FormIDs b_mod
-  ON b_mod.FormID_Local = COALESCE(f1.Base_FormID, f2.Base_FormID)
-LEFT JOIN Components_System_FormIDs b_sys
-  ON b_sys.FormID_Local = COALESCE(f1.Base_FormID, f2.Base_FormID)
-GROUP BY p.Mod_ID_A, p.Mod_ID_B, p.FormID_Local, p.Sig;
+        WITH RawPairs AS (
+            SELECT DISTINCT
+                CASE WHEN mc1.Mod_ID < mc2.Mod_ID THEN mc1.Mod_ID ELSE mc2.Mod_ID END AS Mod_ID_A,
+                CASE WHEN mc1.Mod_ID < mc2.Mod_ID THEN f1.Component_ID ELSE f2.Component_ID END AS Component_ID_A,
+                CASE WHEN mc1.Mod_ID < mc2.Mod_ID THEN mc2.Mod_ID ELSE mc1.Mod_ID END AS Mod_ID_B,
+                CASE WHEN mc1.Mod_ID < mc2.Mod_ID THEN f2.Component_ID ELSE f1.Component_ID END AS Component_ID_B,
+                f1.Master_Component_ID,
+                f1.Master_Is_System,
+                f1.FormID_Local,
+                f1.Sig
+            FROM Components_ESM_FormIDs f1
+            JOIN Components_ESM_FormIDs f2
+              ON f1.Master_Component_ID = f2.Master_Component_ID
+             AND f1.FormID_Local = f2.FormID_Local
+             AND f1.Master_Is_System = f2.Master_Is_System
+             AND f1.Component_ID < f2.Component_ID
+            JOIN Mods_Components mc1 ON f1.Component_ID = mc1.Component_ID
+            JOIN Mods_Components mc2 ON f2.Component_ID = mc2.Component_ID
+            WHERE f1.Is_Override = 1 AND f2.Is_Override = 1 AND f1.Sig NOT IN ('TES4', 'NAVI')
+              AND mc1.Mod_ID != mc2.Mod_ID
+              AND NOT EXISTS (
+                  SELECT 1 FROM Components_ESM_Dummies d
+                  WHERE d.FormID_Local = f1.FormID_Local
+                    AND (d.Component_ID = f1.Component_ID OR d.Component_ID = f2.Component_ID)
+              )
+        )
+        SELECT 
+            p.Mod_ID_A,
+            COALESCE(m1.Name_Online, m1.Name_ContentCatalog, 'Mod ' || p.Mod_ID_A) AS Mod_Name_A,
+            p.Component_ID_A,
+            c1.File AS Component_File_A,
+            p.Mod_ID_B,
+            COALESCE(m2.Name_Online, m2.Name_ContentCatalog, 'Mod ' || p.Mod_ID_B) AS Mod_Name_B,
+            p.Component_ID_B,
+            c2.File AS Component_File_B,
+            p.Sig,
+            p.FormID_Local AS FormID,
+            COALESCE(
+                NULLIF(f1.EDID, ''),
+                NULLIF(f2.EDID, ''),
+                NULLIF(sys.EDID, '')
+            ) AS EDID,
+            CASE 
+                WHEN p.Sig = 'CELL' THEN p.FormID_Local
+                ELSE COALESCE(f1.Cell_FormID, f2.Cell_FormID)
+            END AS Cell_FormID,
+            COALESCE(
+                NULLIF(c_mod.EDID, ''),
+                NULLIF(c_sys.EDID, '')
+            ) AS Cell_EDID,
+            COALESCE(f1.Base_FormID, f2.Base_FormID) AS Base_FormID,
+            COALESCE(
+                NULLIF(b_mod.EDID, ''),
+                NULLIF(b_sys.EDID, '')
+            ) AS Base_EDID
+        FROM RawPairs p
+        JOIN Mods m1 ON p.Mod_ID_A = m1.ID
+        JOIN Mods m2 ON p.Mod_ID_B = m2.ID
+        JOIN Components c1 ON p.Component_ID_A = c1.ID
+        JOIN Components c2 ON p.Component_ID_B = c2.ID
+        LEFT JOIN Components_ESM_FormIDs f1 
+          ON p.FormID_Local = f1.FormID_Local 
+         AND f1.Component_ID = p.Component_ID_A
+         AND f1.Is_Override = 1
+        LEFT JOIN Components_ESM_FormIDs f2 
+          ON p.FormID_Local = f2.FormID_Local 
+         AND f2.Component_ID = p.Component_ID_B
+         AND f2.Is_Override = 1
+        LEFT JOIN Components_System_FormIDs sys 
+          ON p.FormID_Local = sys.FormID_Local AND p.Sig = sys.Sig
+        LEFT JOIN Components_ESM_FormIDs c_mod
+          ON c_mod.FormID_Local = (CASE WHEN p.Sig = 'CELL' THEN p.FormID_Local ELSE COALESCE(f1.Cell_FormID, f2.Cell_FormID) END)
+         AND c_mod.Sig = 'CELL'
+        LEFT JOIN Components_System_FormIDs c_sys
+          ON c_sys.FormID_Local = (CASE WHEN p.Sig = 'CELL' THEN p.FormID_Local ELSE COALESCE(f1.Cell_FormID, f2.Cell_FormID) END)
+         AND c_sys.Sig = 'CELL'
+        LEFT JOIN Components_ESM_FormIDs b_mod
+          ON b_mod.FormID_Local = COALESCE(f1.Base_FormID, f2.Base_FormID)
+        LEFT JOIN Components_System_FormIDs b_sys
+          ON b_sys.FormID_Local = COALESCE(f1.Base_FormID, f2.Base_FormID)
+        GROUP BY p.Component_ID_A, p.Component_ID_B, p.FormID_Local, p.Sig;
 
-CREATE TABLE "Mods_Conflicts" (
-    "Mod_ID_A"       INTEGER NOT NULL,
-    "Mod_Name_A"     TEXT,
-    "Mod_ID_B"       INTEGER NOT NULL,
-    "Mod_Name_B"     TEXT,
-    "Sig"            TEXT NOT NULL,
-    "FormID"         INTEGER NOT NULL,
-    "EDID"           TEXT,
-    "Cell_FormID"    INTEGER,
-    "Cell_EDID"      TEXT,
-    "Base_FormID"    INTEGER,
-    "Base_EDID"      TEXT,
-    "Conflict_Type"  INTEGER NOT NULL DEFAULT 2,
-    PRIMARY KEY("Mod_ID_A", "Mod_ID_B", "FormID", "Sig")
-);
-
-CREATE INDEX "idx_mods_conflicts_pair" ON "Mods_Conflicts" ("Mod_ID_A", "Mod_ID_B");
-CREATE INDEX "idx_mods_conflicts_formid" ON "Mods_Conflicts" ("FormID");
-CREATE INDEX "idx_mods_conflicts_sig" ON "Mods_Conflicts" ("Sig");
-CREATE INDEX "idx_mods_conflicts_type" ON "Mods_Conflicts" ("Conflict_Type");
-
-CREATE TABLE "LOH_Executions_States" (
-    "ID"    INTEGER PRIMARY KEY,
-    "State" TEXT NOT NULL
-);
-
-CREATE TABLE "LOH_Executions" (
-    "Script_Name" TEXT PRIMARY KEY,
-    "Date"        TEXT NOT NULL,
-    "Time_Start"  TEXT NOT NULL,
-    "Time_End"    TEXT,
-    "State"       INTEGER,
-    FOREIGN KEY("State") REFERENCES "LOH_Executions_States"("ID")
-);
-
-CREATE TABLE "Mods_Updates_States" (
-    "ID"    INTEGER PRIMARY KEY,
-    "State" TEXT NOT NULL
-);
-
-CREATE TABLE "Mods_Updates" (
-    "Mod_ID"            INTEGER PRIMARY KEY,
-    "Date_installed"    TEXT,
-    "Version_installed" TEXT,
-    "Date_available"    TEXT,
-    "Version_available" TEXT,
-    "Date_update"       TEXT,
-    "Version_update"    TEXT,
-    "State_update"      INTEGER,
-    FOREIGN KEY("Mod_ID") REFERENCES "Mods"("ID"),
-    FOREIGN KEY("State_update") REFERENCES "Mods_Updates_States"("ID")
-);
-
-
-
-CREATE TABLE "LOH_Languages" (
-    "ID"                    INTEGER PRIMARY KEY,
-    "Language_Code"         TEXT NOT NULL UNIQUE,
-    "Language"              TEXT NOT NULL UNIQUE,
-    "IS_Supports_Creations" INTEGER NOT NULL DEFAULT 1,
-    "IS_Supports_Nexus"     INTEGER NOT NULL DEFAULT 1
-);
-
-CREATE TABLE "LOH_Languages_Nodes" (
-    "ID"      INTEGER PRIMARY KEY AUTOINCREMENT,
-    "Node"    TEXT NOT NULL,
-    "Module"  TEXT NOT NULL,
-    "Length"  INTEGER DEFAULT NULL,
-    UNIQUE("Module", "Node")
-);
-
-CREATE INDEX "idx_loh_languages_nodes_lookup" ON "LOH_Languages_Nodes" ("Module", "Node");
-
-CREATE TABLE "LOH_Languages_Translations" (
-    "ID_Node"     INTEGER NOT NULL REFERENCES "LOH_Languages_Nodes"("ID") ON DELETE CASCADE,
-    "ID_Language" INTEGER NOT NULL REFERENCES "LOH_Languages"("ID") ON DELETE CASCADE,
-    "Content"     TEXT NOT NULL,
-    PRIMARY KEY("ID_Node", "ID_Language")
-);
-
-CREATE INDEX "idx_loh_languages_translations_lang" ON "LOH_Languages_Translations" ("ID_Language");
-
-CREATE VIEW View_LoadOrder_Sorter_Results AS
-SELECT 
-    sr.Position,
-    m.ID AS Mod_ID,
-    m.Name_ContentCatalog AS Mod_Name,
-    c.ID AS Component_ID,
-    c.File AS Component_File,
-    cat.Position AS Category_Position,
-    t_cat.Content AS Category_Name,
-    sub.Position AS Sub_Category_Position,
-    t_sub.Content AS Sub_Category_Name,
-    sr.Step_ID,
-    sr.Step_Description,
-    sr.Reason
-FROM LoadOrder_Sorter_Results sr
-JOIN Components c ON sr.Component_ID = c.ID
-JOIN Mods_Components mc ON c.ID = mc.Component_ID
-JOIN Mods m ON mc.Mod_ID = m.ID
-LEFT JOIN Categories_LOH cat ON coalesce(m.Category_LOH, m.Category_LOH_Classifier) = cat.ID
-LEFT JOIN LOH_Languages_Translations t_cat ON cat.ID_Node = t_cat.ID_Node AND t_cat.ID_Language = 1
-LEFT JOIN Categories_LOH sub ON m.Category_LOH_Classifier_Sub = sub.ID
-LEFT JOIN LOH_Languages_Translations t_sub ON sub.ID_Node = t_sub.ID_Node AND t_sub.ID_Language = 1
-ORDER BY sr.Position ASC;
+CREATE VIEW View_Mods_Conflicts_Matrix AS
+    WITH RawPairs AS (
+        SELECT DISTINCT
+            CASE WHEN mc1.Mod_ID < mc2.Mod_ID THEN mc1.Mod_ID ELSE mc2.Mod_ID END AS Mod_ID_A,
+            CASE WHEN mc1.Mod_ID < mc2.Mod_ID THEN mc2.Mod_ID ELSE mc1.Mod_ID END AS Mod_ID_B,
+            f1.Master_Component_ID,
+            f1.FormID_Local,
+            f1.Sig
+        FROM Components_ESM_FormIDs f1
+        JOIN Components_ESM_FormIDs f2
+          ON f1.Master_Component_ID = f2.Master_Component_ID
+         AND f1.FormID_Local = f2.FormID_Local
+         AND f1.Master_Is_System = f2.Master_Is_System
+         AND f1.Component_ID < f2.Component_ID
+        JOIN Mods_Components mc1 ON f1.Component_ID = mc1.Component_ID
+        JOIN Mods_Components mc2 ON f2.Component_ID = mc2.Component_ID
+        WHERE f1.Is_Override = 1 AND f2.Is_Override = 1 AND f1.Sig NOT IN ('TES4', 'NAVI')
+          AND mc1.Mod_ID != mc2.Mod_ID
+          AND NOT EXISTS (
+              SELECT 1 FROM Components_ESM_Dummies d
+              WHERE d.FormID_Local = f1.FormID_Local
+                AND (d.Component_ID = f1.Component_ID OR d.Component_ID = f2.Component_ID)
+          )
+    )
+    SELECT 
+        p.Mod_ID_A,
+        COALESCE(m1.Name_Online, m1.Name_ContentCatalog, 'Mod ' || p.Mod_ID_A) AS Mod_Name_A,
+        p.Mod_ID_B,
+        COALESCE(m2.Name_Online, m2.Name_ContentCatalog, 'Mod ' || p.Mod_ID_B) AS Mod_Name_B,
+        SUM(CASE WHEN p.Sig IN ('WEAP', 'AMMO', 'PROJ') THEN 1 ELSE 0 END) AS cnt_weapons,
+        SUM(CASE WHEN p.Sig IN ('ARMO', 'LMSW') THEN 1 ELSE 0 END) AS cnt_clothing,
+        SUM(CASE WHEN p.Sig = 'OMOD' THEN 1 ELSE 0 END) AS cnt_modifications,
+        SUM(CASE WHEN p.Sig IN ('COBJ', 'ALCH', 'INGR') THEN 1 ELSE 0 END) AS cnt_recipes,
+        SUM(CASE WHEN p.Sig IN ('CELL', 'WRLD', 'LCTN', 'LAYR') THEN 1 ELSE 0 END) AS cnt_world,
+        SUM(CASE WHEN p.Sig = 'NAVM' THEN 1 ELSE 0 END) AS cnt_navmesh,
+        SUM(CASE WHEN p.Sig IN ('REFR', 'CONT', 'MISC') THEN 1 ELSE 0 END) AS cnt_objects,
+        SUM(CASE WHEN p.Sig IN ('NPC_', 'AFFE', 'DIAL') THEN 1 ELSE 0 END) AS cnt_actors,
+        SUM(CASE WHEN p.Sig IN ('QUST', 'SMQN') THEN 1 ELSE 0 END) AS cnt_quests,
+        SUM(CASE WHEN p.Sig IN ('PERK', 'SPEL', 'MGEF', 'GMST', 'GLOB') THEN 1 ELSE 0 END) AS cnt_gameplay,
+        SUM(CASE WHEN p.Sig NOT IN (
+            'WEAP', 'AMMO', 'PROJ', 'ARMO', 'LMSW', 'OMOD', 'COBJ', 'ALCH', 'INGR',
+            'CELL', 'WRLD', 'LCTN', 'LAYR', 'NAVM', 'REFR', 'CONT', 'MISC',
+            'NPC_', 'AFFE', 'DIAL', 'QUST', 'SMQN', 'PERK', 'SPEL', 'MGEF', 'GMST', 'GLOB'
+        ) THEN 1 ELSE 0 END) AS cnt_other,
+        COUNT(*) AS Total_Conflicts
+    FROM RawPairs p
+    JOIN Mods m1 ON p.Mod_ID_A = m1.ID
+    JOIN Mods m2 ON p.Mod_ID_B = m2.ID
+    GROUP BY p.Mod_ID_A, p.Mod_ID_B;

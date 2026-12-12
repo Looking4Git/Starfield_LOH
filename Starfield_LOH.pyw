@@ -31,6 +31,7 @@ DEFAULT_SETTINGS = {
     "nexus": {"api_key": ""},
     "settings": {
         "Auto_Save": 1,
+        "Language": "auto",
         "Link_Mod_Selection": 1,
         "Limit_Warning_Percentage": 90,
         "theme_mode": "mixed",
@@ -669,9 +670,12 @@ if __name__ == "__main__":
     setup_main_logging()
     logging.info(tr_status(545))  # Starfield Load Order Helper gestartet
     lang_mgr = get_language_manager()
+    lang_mgr.log_pending_auto_detect()  # Erststart-/Reset-Spracherkennung chronologisch vor Cache-Log
+    cov = lang_mgr.get_language_coverage()
     logging.info(
-        tr_status_fmt(1669, lang_name=lang_mgr.get_language_display_name(), lang_code=lang_mgr.active_code, fallback_code=lang_mgr.primary_fallback_code, gui_count=lang_mgr.gui.size(), status_count=lang_mgr.status.size())  # Aktive Sprache beim Start initialisiert
+        tr_status_fmt(1669, lang_name=lang_mgr.get_language_display_name(), lang_code=lang_mgr.active_code, fallback_code=lang_mgr.primary_fallback_code, gui_loaded=cov["gui_loaded"], gui_total=cov["gui_total"], status_loaded=cov["status_loaded"], status_total=cov["status_total"], total_loaded=cov["total_loaded"], total_nodes=cov["total_nodes"])  # Sprach-Caches beim Start geladen (Ist/Soll)
     )
+    lang_mgr.log_startup_diagnostics()
 
     setup_global_ui_scale()
 
@@ -710,6 +714,9 @@ if __name__ == "__main__":
     # 5. Hauptanwendungsfenster initialisieren (Submodule senden Status-Updates an Splash Screen)
     window = StarfieldLOH(splash_callback=splash.set_status)
     window.show()
+    logging.info(
+        tr_status_fmt(1677, lang_name=lang_mgr.get_language_display_name(), lang_code=lang_mgr.active_code)  # Benutzeroberfläche für aktive Sprache vollständig initialisiert
+    )
 
     # 6. Ladefenster sauber beenden und Hauptfenster in den Vordergrund bringen
     splash.finish(window)

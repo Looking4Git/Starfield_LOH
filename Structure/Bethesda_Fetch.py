@@ -8,7 +8,6 @@ Dokumentation: Documentation/Starfield_Get_Data_Documentation.md
 import os
 import sqlite3
 import re
-import locale
 import threading
 from contextlib import contextmanager
 from datetime import datetime
@@ -24,7 +23,7 @@ import urllib.parse
 from Structure.Database import record_script_start, record_script_end, get_db_connection
 from Structure.Paths import DB_FILE, LOGS_DIR, BETHESDA_FETCH_LOG_FILE
 from Structure.LOH_Logging import write_log_header
-from Structure.Language_Manager import LanguageManager, ScopedTranslations
+from Structure.Language_Manager import LanguageManager, ScopedTranslations, detect_os_language_code
 
 _scoped_tr_local = threading.local()
 
@@ -59,24 +58,6 @@ def _tr_fmt(node_id: int, **kwargs) -> str:
     return tr_obj.tr_fmt(node_id, **kwargs)
 
 
-def _detect_os_language_code() -> str:
-    """Ermittelt den zweistelligen ISO-639-1 Sprachcode des Betriebssystems (z. B. 'de' oder 'en')."""
-    try:
-        from PySide6.QtCore import QLocale
-        q_name = QLocale.system().name()
-        if q_name:
-            return re.split(r"[-_]", q_name)[0].strip().lower()
-    except Exception:
-        pass
-    try:
-        loc = locale.getlocale()[0] or ""
-        if loc:
-            return re.split(r"[-_]", loc)[0].strip().lower()
-    except Exception:
-        pass
-    return ""
-
-
 def resolve_creations_fetch_language() -> tuple[str, str, str]:
     """
     Ermittelt die Online-Abfragesprache für Bethesda Creations gemäß LOH_Languages_Platform.IS_Supports_Creations:
@@ -96,7 +77,7 @@ def resolve_creations_fetch_language() -> tuple[str, str, str]:
     if supported_creations.get(active_code):
         return active_code, "active", active_code
 
-    os_code = _detect_os_language_code()
+    os_code = detect_os_language_code()
     if os_code and supported_creations.get(os_code):
         return os_code, "os_fallback", active_code
 

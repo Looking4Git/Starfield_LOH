@@ -13,11 +13,14 @@ innerhalb jedes Teilmoduls greift der definierte Sprach-Fallback (active_code ->
 """
 
 import os
+import re
+import ctypes
+import locale
 import sqlite3
 import logging
 from typing import Optional, List, Dict, Any, Sequence, Union
 
-from PySide6.QtCore import QObject, Signal
+from PySide6.QtCore import QLocale, QObject, Signal
 from Structure.Paths import DATABASE_FILE, get_setting, set_setting
 
 
@@ -53,6 +56,64 @@ SCOPED_MODULES: tuple[str, ...] = (
     "Nexus_Fetch_API",
     "LOOT_Fetch",
 )
+
+
+def _extract_iso_code(raw: str) -> str:
+    """Extrahiert einen gültigen zweistelligen ISO-639-1-Sprachcode oder liefert einen Leerstring."""
+    text = str(raw or "").strip()
+    if not text:
+        return ""
+    lowered = text.lower()
+    if lowered in ("c", "posix") or lowered.startswith("c."):
+        return ""
+    primary = re.split(r"[-_]", lowered)[0].strip()
+    if len(primary) == 2 and primary.isalpha():
+        return primary
+    return ""
+
+
+def detect_os_language_code() -> str:
+    """
+    Ermittelt den zweistelligen ISO-639-1 Sprachcode des Betriebssystems (z. B. 'de' oder 'en').
+    Priorisiert die echte OS-Anzeigesprache, um Übersteuerungen durch Umgebungsvariablen wie LANG zu vermeiden.
+    """
+    # Stufe 1: Windows-UI-Anzeigesprache über Win32-API (immun gegen LANG und Regionalformat)
+    if os.name == "nt":
+        try:
+            lcid = ctypes.windll.kernel32.GetUserDefaultUILanguage()
+            win_loc = locale.windows_locale.get(lcid, "")
+            code = _extract_iso_code(win_loc)
+            if code:
+                return code
+        except Exception:
+            pass
+
+    # Stufe 2: Qt-UI-Sprachliste (unter Windows ebenfalls immun gegen LANG, plattformübergreifend)
+    try:
+        for ui_lang in QLocale.system().uiLanguages():
+            code = _extract_iso_code(ui_lang)
+            if code:
+                return code
+    except Exception:
+        pass
+
+    # Stufe 3: Fallbacks über Python-Locale und Qt-Systemlocale
+    try:
+        loc = locale.getlocale()[0] or ""
+        code = _extract_iso_code(loc)
+        if code:
+            return code
+    except Exception:
+        pass
+
+    try:
+        code = _extract_iso_code(QLocale.system().name())
+        if code:
+            return code
+    except Exception:
+        pass
+
+    return ""
 
 
 def _fetch_translations_from_db(
@@ -118,10 +179,11 @@ class _BaseTranslationCache:
 
     def __init__(self, scope_label: str):
         self._scope_label: str = scope_label
-        self._active_code: str = "de"
-        self._fallback_code: str = "de"
+        self._active_code: str = "en"
+        self._fallback_code: str = "en"
         self._cache: Dict[int, str] = {}
         self._fallback_cache: Dict[int, str] = {}
+        self._missing_fallback_ids: List[int] = []
 
     def _load_caches(
         self,
@@ -143,12 +205,25 @@ class _BaseTranslationCache:
         else:
             self._fallback_cache = self._cache
 
+        if self._fallback_cache and self._active_code != self._fallback_code:
+            self._missing_fallback_ids = sorted(
+                nid for nid, val in self._fallback_cache.items()
+                if val and not self._cache.get(nid)
+            )
+        else:
+            self._missing_fallback_ids = []
+
+    def get_missing_fallback_ids(self) -> List[int]:
+        """Gibt die IDs aller Nodes zurück, die in der aktiven Sprache fehlen und auf den Fallback ausweichen."""
+        return list(self._missing_fallback_ids)
+
     def clear(self):
         """Leert beide internen Dictionaries und gibt den Speicher frei."""
         self._cache.clear()
         if self._fallback_cache is not self._cache:
             self._fallback_cache.clear()
         self._fallback_cache = {}
+        self._missing_fallback_ids = []
 
     def size(self) -> int:
         """Gibt die Anzahl der im aktiven Ziel-Cache gehaltenen Nodes zurück."""
@@ -257,6 +332,12 @@ class ScopedTranslations(_BaseTranslationCache):
             self._target_fallback,
             include_modules=self._modules,
         )
+        missing_ids = self.get_missing_fallback_ids()
+        if missing_ids:
+            mgr = LanguageManager.get_instance()
+            logging.getLogger("Starfield_LOH").warning(
+                mgr.tr_status_fmt(1676, scope=self._scope_label, active_code=self._active_code, missing_count=len(missing_ids), fallback_code=self._fallback_code, sample_ids=", ".join(str(x) for x in missing_ids[:10]))  # Kompakter Hinweis auf fehlende Nodes im Scoped-Cache
+            )
         return self
 
     def __exit__(self, exc_type, exc_val, exc_tb):
@@ -281,8 +362,10 @@ class LanguageManager(QObject):
 
     def __init__(self, parent: Optional[QObject] = None):
         super().__init__(parent)
-        self._active_code: str = "de"
-        self._primary_fallback_code: str = "de"  # In Phase 1–3 de, ab AP 7 en
+        self._active_code: str = "en"
+        self._primary_fallback_code: str = "en"  # Internationaler Standard-Fallback (AP 7)
+        self._pending_auto_detect: Optional[tuple[str, str, str]] = None
+        self._coverage_cache: Optional[Dict[str, Any]] = None
         self._languages: List[Dict[str, Any]] = []
         self._platform_languages: List[Dict[str, Any]] = []
         self._language_markers: Dict[str, set[str]] = {}
@@ -304,8 +387,85 @@ class LanguageManager(QObject):
 
     def _reload_permanent_caches(self):
         """Stößt das Neuladen der permanenten Teilmodule an."""
+        self._coverage_cache = None
         self.gui.reload(self._active_code, self._primary_fallback_code)
         self.status.reload(self._active_code, self._primary_fallback_code)
+
+    def get_language_coverage(self, lang_code: Optional[str] = None) -> Dict[str, Any]:
+        """
+        Ermittelt Ist/Soll-Abdeckung (GUI, Status, Scoped und Gesamt) für eine Sprache
+        dynamisch gegen das Master-Verzeichnis LOH_Languages_Nodes.
+        """
+        code = (lang_code or self._active_code or "en").strip().lower()
+        if lang_code is None and self._coverage_cache is not None and self._coverage_cache.get("code") == code:
+            return dict(self._coverage_cache)
+
+        status_set = {m.strip().lower() for m in STATUS_MODULES}
+        scoped_set = {m.strip().lower() for m in SCOPED_MODULES}
+
+        cov: Dict[str, Any] = {
+            "code": code,
+            "gui_loaded": 0,
+            "gui_total": 0,
+            "status_loaded": 0,
+            "status_total": 0,
+            "scoped_loaded": 0,
+            "scoped_total": 0,
+            "total_loaded": 0,
+            "total_nodes": 0,
+            "missing_total": 0,
+            "is_complete": False,
+        }
+
+        if os.path.exists(DATABASE_FILE):
+            conn = None
+            try:
+                conn = sqlite3.connect(DATABASE_FILE)
+                cur = conn.cursor()
+                rows = cur.execute(
+                    """
+                    SELECT
+                        LOWER(COALESCE(n.Module, '')) AS mod_name,
+                        COUNT(n.ID) AS total_count,
+                        SUM(CASE WHEN t.Content IS NOT NULL AND TRIM(t.Content) != '' THEN 1 ELSE 0 END) AS loaded_count
+                    FROM LOH_Languages_Nodes n
+                    LEFT JOIN LOH_Languages l ON LOWER(l.Language_Code) = LOWER(?)
+                    LEFT JOIN LOH_Languages_Translations t
+                        ON t.ID_Node = n.ID AND t.ID_Language = l.ID
+                    GROUP BY LOWER(COALESCE(n.Module, ''))
+                    """,
+                    (code,),
+                ).fetchall()
+
+                for mod_name, total_cnt, loaded_cnt in rows:
+                    mod_key = str(mod_name or "").strip().lower()
+                    t_val = int(total_cnt or 0)
+                    l_val = int(loaded_cnt or 0)
+                    cov["total_nodes"] += t_val
+                    cov["total_loaded"] += l_val
+                    if mod_key in status_set:
+                        cov["status_total"] += t_val
+                        cov["status_loaded"] += l_val
+                    elif mod_key in scoped_set:
+                        cov["scoped_total"] += t_val
+                        cov["scoped_loaded"] += l_val
+                    else:
+                        cov["gui_total"] += t_val
+                        cov["gui_loaded"] += l_val
+            except Exception as e:
+                logging.getLogger("Starfield_LOH").error(
+                    f"Fehler beim Ermitteln der Sprachabdeckung für '{code}': {e}"
+                )
+            finally:
+                if conn:
+                    conn.close()
+
+        cov["missing_total"] = max(0, cov["total_nodes"] - cov["total_loaded"])
+        cov["is_complete"] = cov["total_nodes"] > 0 and cov["total_loaded"] >= cov["total_nodes"]
+
+        if lang_code is None:
+            self._coverage_cache = dict(cov)
+        return cov
 
     def set_primary_fallback_code(self, code: str):
         """Aktualisiert den primären Fallback-Sprachcode (z. B. bei AP 7 auf 'en')."""
@@ -330,25 +490,101 @@ class LanguageManager(QObject):
             self._load_language_markers()
         return {k: set(v) for k, v in self._language_markers.items()}
 
-    def reload_configuration(self):
-        """Lädt die Konfiguration aus den Settings und initialisiert die permanenten Caches."""
-        saved_lang = str(get_setting("Language", "de") or "de").strip().lower()
+    def _log_auto_detect_info(self, info: tuple[str, str, str]):
+        """Schreibt das Ergebnis der automatischen Spracherkennung ins Hauptprotokoll."""
+        mode, os_code, resolved_code = info
+        lang_name = self.get_language_display_name(resolved_code)
+        main_log = logging.getLogger("Starfield_LOH")
+        if mode == "os_matched":
+            main_log.info(
+                self.tr_status_fmt(1674, os_code=os_code, lang_name=lang_name, lang_code=resolved_code)  # Automatische Spracherkennung OS-Sprache aktiviert
+            )
+        else:
+            main_log.info(
+                self.tr_status_fmt(1675, os_code=os_code, lang_name=lang_name, lang_code=resolved_code)  # Automatische Spracherkennung Fallback auf Englisch
+            )
+
+    def _log_incomplete_permanent_caches(self):
+        """Loggt pro permanentem Cache genau eine kompakte Warnung, falls Fallback-Nodes genutzt werden."""
+        main_log = logging.getLogger("Starfield_LOH")
+        for cache in (self.gui, self.status):
+            missing_ids = cache.get_missing_fallback_ids()
+            if missing_ids:
+                main_log.warning(
+                    self.tr_status_fmt(1676, scope=cache._scope_label, active_code=cache._active_code, missing_count=len(missing_ids), fallback_code=cache._fallback_code, sample_ids=", ".join(str(x) for x in missing_ids[:10]))  # Kompakter Hinweis auf unvollständigen Übersetzungs-Cache
+                )
+
+    def log_pending_auto_detect(self):
+        """Protokolliert eine ausstehende Erststart-/Reset-Spracherkennung chronologisch vor den Cache-Meldungen."""
+        if self._pending_auto_detect is not None:
+            self._log_auto_detect_info(self._pending_auto_detect)
+            self._pending_auto_detect = None
+
+    def log_startup_diagnostics(self):
+        """Protokolliert ggf. ausstehende Auto-Erkennung sowie unvollständige Caches beim Programmstart."""
+        self.log_pending_auto_detect()
+        self._log_incomplete_permanent_caches()
+
+    def reload_configuration(self, emit_signal: bool = False):
+        """Lädt die Konfiguration aus den Settings, löst 'auto' ggf. über die OS-Sprache auf und initialisiert Caches."""
+        prev_code = self._active_code
+        prev_loaded = self.gui.size() > 0
+        saved_lang = str(get_setting("Language", "auto") or "auto").strip().lower()
         self._platform_languages = []
         self._language_markers = {}
         self._load_languages_list()
 
-        # Prüfen, ob gespeicherte Sprache in den DB-Sprachen existiert
         valid_codes = {lang["code"] for lang in self._languages}
-        if saved_lang in valid_codes:
-            self._active_code = saved_lang
-        elif "de" in valid_codes:
-            self._active_code = "de"
-        elif valid_codes:
-            self._active_code = next(iter(valid_codes))
-        else:
-            self._active_code = "de"
+        auto_info: Optional[tuple[str, str, str]] = None
 
-        self._reload_permanent_caches()
+        if saved_lang == "auto":
+            os_code = detect_os_language_code()
+            if os_code and os_code in valid_codes:
+                resolved_code = os_code
+                auto_info = ("os_matched", os_code, resolved_code)
+            else:
+                resolved_code = "en" if "en" in valid_codes else (next(iter(valid_codes)) if valid_codes else "en")
+                auto_info = ("fallback_en", os_code or "unknown", resolved_code)
+            set_setting("settings", "Language", resolved_code)
+        else:
+            if saved_lang in valid_codes:
+                resolved_code = saved_lang
+            elif "en" in valid_codes:
+                resolved_code = "en"
+            elif valid_codes:
+                resolved_code = next(iter(valid_codes))
+            else:
+                resolved_code = "en"
+
+        if emit_signal:
+            main_log = logging.getLogger("Starfield_LOH")
+            if auto_info is not None:
+                self._log_auto_detect_info(auto_info)
+            if prev_loaded and resolved_code != prev_code:
+                old_name = self.get_language_display_name(prev_code)
+                new_name = self.get_language_display_name(resolved_code)
+                self._active_code = resolved_code
+                main_log.info(
+                    self.tr_status_fmt(1670, old_name=old_name, old_code=prev_code, new_name=new_name, new_code=resolved_code)  # Sprachwechsel im laufenden Betrieb gestartet
+                )
+                self._reload_permanent_caches()
+                cov = self.get_language_coverage()
+                main_log.info(
+                    self.tr_status_fmt(1671, new_name=new_name, new_code=resolved_code, gui_loaded=cov["gui_loaded"], gui_total=cov["gui_total"], status_loaded=cov["status_loaded"], status_total=cov["status_total"], total_loaded=cov["total_loaded"], total_nodes=cov["total_nodes"])  # Permanente Übersetzungs-Caches neu geladen (Ist/Soll)
+                )
+                self.language_changed.emit(self._active_code)
+                main_log.info(
+                    self.tr_status_fmt(1672, new_name=new_name, new_code=resolved_code)  # Sprachwechsel nach GUI-Aktualisierung abgeschlossen
+                )
+            else:
+                self._active_code = resolved_code
+                self._reload_permanent_caches()
+
+            self._log_incomplete_permanent_caches()
+        else:
+            self._active_code = resolved_code
+            self._reload_permanent_caches()
+            self._pending_auto_detect = auto_info
 
     def get_language_display_name(self, lang_code: Optional[str] = None) -> str:
         """Gibt den Anzeigenamen einer Sprache aus LOH_Languages zurück (z. B. 'Deutsch')."""
@@ -389,11 +625,13 @@ class LanguageManager(QObject):
         )
 
         self._reload_permanent_caches()
+        cov = self.get_language_coverage()
 
         # Nach Cache-Reload bereits in der neuen Zielsprache protokollieren
         main_log.info(
-            self.tr_status_fmt(1671, new_name=new_name, new_code=clean_code, gui_count=self.gui.size(), status_count=self.status.size())  # Permanente Übersetzungs-Caches neu geladen
+            self.tr_status_fmt(1671, new_name=new_name, new_code=clean_code, gui_loaded=cov["gui_loaded"], gui_total=cov["gui_total"], status_loaded=cov["status_loaded"], status_total=cov["status_total"], total_loaded=cov["total_loaded"], total_nodes=cov["total_nodes"])  # Permanente Übersetzungs-Caches neu geladen (Ist/Soll)
         )
+        self._log_incomplete_permanent_caches()
 
         # Signal an die GUI senden
         self.language_changed.emit(self._active_code)

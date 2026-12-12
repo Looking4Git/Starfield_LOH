@@ -12,7 +12,6 @@ import ssl
 import json
 import time
 import math
-import locale
 import logging
 import threading
 import urllib.request
@@ -35,7 +34,7 @@ from Structure.Database import (
     save_mod_image_file
 )
 from Structure.File_ESM_Parser import parse_tes4_header
-from Structure.Language_Manager import LanguageManager, ScopedTranslations
+from Structure.Language_Manager import LanguageManager, ScopedTranslations, detect_os_language_code
 
 _scoped_tr_local = threading.local()
 
@@ -642,24 +641,6 @@ def validate_nexus_api_key(api_key: str, timeout: int = 8) -> dict:
 _GENERIC_LOCALIZATION_MARKERS = {"loc"}
 
 
-def _detect_os_language_code() -> str:
-    """Ermittelt den zweistelligen ISO-639-1 Sprachcode des Betriebssystems (z. B. 'de' oder 'en')."""
-    try:
-        from PySide6.QtCore import QLocale
-        q_name = QLocale.system().name()
-        if q_name:
-            return re.split(r"[-_]", q_name)[0].strip().lower()
-    except Exception:
-        pass
-    try:
-        loc = locale.getlocale()[0] or ""
-        if loc:
-            return re.split(r"[-_]", loc)[0].strip().lower()
-    except Exception:
-        pass
-    return ""
-
-
 def resolve_nexus_target_language() -> tuple[str, str, str]:
     """
     Ermittelt die Zielsprache für Nexus-Übersetzungen gemäß LOH_Languages_Platform.IS_Supports_Nexus:
@@ -679,7 +660,7 @@ def resolve_nexus_target_language() -> tuple[str, str, str]:
     if supported_nexus.get(active_code):
         return active_code, "active", active_code
 
-    os_code = _detect_os_language_code()
+    os_code = detect_os_language_code()
     if os_code and supported_nexus.get(os_code):
         return os_code, "os_fallback", active_code
 

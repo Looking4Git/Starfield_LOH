@@ -314,9 +314,15 @@ class Page_Settings_General(QWidget):
         self._populate_language_combo()
         self.cb_language.currentIndexChanged.connect(self.on_language_changed)
         lang_row.addWidget(self.cb_language)
-        lang_row.addStretch()
+
+        self.lbl_language_status = QLabel()
+        self.lbl_language_status.setObjectName("lbl_language_status")
+        self.lbl_language_status.setWordWrap(True)
+        lang_row.addSpacing(12)
+        lang_row.addWidget(self.lbl_language_status, 1, alignment=Qt.AlignmentFlag.AlignVCenter)
 
         layout.addLayout(lang_row)
+        self.update_language_status_display()
         layout.addSpacing(10)
 
         self.chk_auto_save = QCheckBox(tr(290))
@@ -597,6 +603,7 @@ class Page_Settings_General(QWidget):
         self.update_status_display(self.inp_starfield_data.text())
         self.update_data_status_display(self.inp_data_path.text())
         self.update_nexus_status_display(self.inp_nexus_api_key.text())
+        self.update_language_status_display()
 
     def on_auto_save_changed(self, state):
         """Speichert die Präferenz für automatisches Speichern in den Settings."""
@@ -739,6 +746,28 @@ class Page_Settings_General(QWidget):
             self.inp_nexus_api_key.setEchoMode(QLineEdit.EchoMode.Password)
             self.btn_toggle_api_key.setIcon(QIcon(os.path.join(GRAPHICS_DIR, "Icon_Eye.svg")))
             self.btn_toggle_api_key.setToolTip(tr(302))
+
+    def update_language_status_display(self):
+        """Aktualisiert die Vollständigkeitsanzeige der aktiven Sprachdatei über Design-System-Statusfarben."""
+        mgr = get_language_manager()
+        cov = mgr.get_language_coverage()
+        loaded = cov["total_loaded"]
+        total = cov["total_nodes"]
+
+        if cov["is_complete"]:
+            set_status_label(
+                self.lbl_language_status,
+                tr_fmt(1678, loaded=loaded, total=total),  # Alle Sprachinhalte vollständig geladen
+                "status_success",
+            )
+            return
+
+        variant = "status_critical" if loaded == 0 else "status_warning"
+        if loaded == 0 or mgr.active_code == mgr.primary_fallback_code:
+            text = tr_fmt(1680, loaded=loaded, total=total)  # Übersetzungstabelle unvollständig (Platzhalter-Hinweis)
+        else:
+            text = tr_fmt(1679, loaded=loaded, total=total)  # Übersetzungstabelle unvollständig (Englisch-Fallback-Hinweis)
+        set_status_label(self.lbl_language_status, text, variant)
 
     def update_status_display(self, path: str):
         """Aktualisiert die Statusanzeige mit offiziellen Starfield-Statusfarben."""
@@ -1049,6 +1078,9 @@ class Page_Settings_General(QWidget):
                     json.dump(cfg, f, indent=2)
             except Exception as e:
                 print(tr_fmt(1649, err=e))  # Fehler beim Zurücksetzen der Settings
+
+            # Sprache gemäß Default-Vorlage ("auto" -> OS-Sprache oder Englisch) direkt auflösen und anwenden
+            get_language_manager().reload_configuration(emit_signal=True)
 
             # 3. Pfadanzeige und Checkboxen auf Seite aktualisieren
             def_settings = cfg.get("settings", {})

@@ -153,15 +153,15 @@ Wir arbeiten iterativ und meilensteinorientiert. Die KI und der Entwickler gener
   - [X] Erstellen der Betaversion
     - [X] Release der Betaversion via `Build_Release.py`
 
+- [X] **Phase 14: Mehrsprachigkeit (i18n)**
+  - [X] Konzeption und Bereitstellung einer mehrsprachigen Benutzeroberfläche (Deutsch & Englisch)
+  - [X] Relationale Datenhaltung in `LOH_Languages`, `LOH_Languages_Nodes`, `LOH_Languages_Translations`, `LOH_Languages_Platform` und `LOH_Languages_Markers` mit 3-Stufen-In-Memory-Caching
+  - [X] Dynamisches Umschalten der UI-Sprache über die Programmeinstellungen, automatische Erststart-/Reset-OS-Spracherkennung und globaler Fallback auf Englisch
+  - [X] Mehrsprachige Generierung dynamischer Meldungen und Protokolle in allen Kern-, Datenbank- und GUI-Modulen (Option A mit `{variablen}`)
+
 ---
 
-## 3. Aktuelle Phase: Phase 14 – Mehrsprachigkeit der Oberfläche (i18n)
-
-- [ ] **Phase 14: Mehrsprachigkeit (i18n) & Community-Sprachpakete**
-  - [ ] Konzeption und Bereitstellung einer mehrsprachigen Benutzeroberfläche (Deutsch & Englisch)
-  - [ ] Relationale Datenhaltung in `LOH_Languages`, `LOH_Languages_Nodes`, `LOH_Languages_Translations` mit In-Memory-Caching
-  - [ ] Dynamisches Umschalten der UI-Sprache über die Programmeinstellungen mit Fallback auf Englisch
-  - [ ] Mehrsprachige Generierung dynamischer Meldungen in Kernmodulen (Option A mit `{variablen}`)
+## 3. Aktuelle Phase: (Nächste Phase aus dem Backlog in Abstimmung)
 
 ---
 
@@ -207,6 +207,7 @@ Wir arbeiten iterativ und meilensteinorientiert. Die KI und der Entwickler gener
 - [ ] **Phase ??: Community Translation Tooling:**
   - [ ] Export-Funktion von Sprachdateien (JSON/XML) für Englisch und Deutsch direkt aus der Datenbank als Übersetzungsvorlage
   - [ ] Bereitstellung eines eigenständigen Übersetzungs-Tools zur Bearbeitung und Validierung von Sprachdateien durch die Community
+  - [ ] Vollständigkeits- und Integritätsprüfung für Sprachpakete (Abgleich fehlender `ID_Node`-Einträge sowie Platzhalter-Parität gegenüber dem englischen Referenzstand)
   - [ ] In-App Import-Funktion innerhalb von Starfield LOH zum einfachen Einbinden und Aktivieren selbsterstellter Community-Sprachpakete (auf Anwenderverantwortung)
 
 - [ ] **Phase ??: Tooltips & UI-Bedienhilfen**
